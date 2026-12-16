@@ -206,15 +206,16 @@ function migrateFromGemini(t) {
 function installSkills(name, a, done) {
   const dir = H(a.skills);
   // Avoid loading the same skill twice: skip if this agent already reads a folder that has them.
+  // Linked to the shared folder by `npx skills`: same content, so leave the links for
+  // `npx skills update` to manage (and for apps that only read this folder).
+  if (hasPodsSkills(dir) && SKILLS.every((s) => real(path.join(dir, s)) === real(H(`.agents/skills/${s}`)))) {
+    log(`  ok      ${dir} (linked to ~/.agents/skills by npx skills)`); done.add(real(dir)); return;
+  }
   const covered = a.readsSkills.find((rel) => done.has(real(H(rel))) || hasPodsSkills(H(rel)));
   if (covered) {
     log(`  ok      ${name} already loads the skills from ~/${covered} (no duplicate copy)`);
     if (real(dir) !== real(H(covered))) removeCopies(dir, 'duplicate');
     return;
-  }
-  // Linked to the shared folder by `npx skills`: leave the links for `npx skills update` to manage.
-  if (hasPodsSkills(dir) && SKILLS.every((s) => real(path.join(dir, s)) === real(H(`.agents/skills/${s}`)))) {
-    log(`  ok      ${dir} (linked to ~/.agents/skills by npx skills)`); done.add(real(dir)); return;
   }
   if (done.has(real(dir))) { log(`  ok      ${dir} (same folder as another agent, already done)`); return; }
   done.add(real(dir));
