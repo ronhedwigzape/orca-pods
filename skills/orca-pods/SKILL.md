@@ -1,6 +1,6 @@
 ---
 name: orca-pods
-description: Opinionated team policy layered on Orca's built-in orchestration skill — maker-checker pods (explorer, planner, plan-critic, test-writer, implementer, verifier) across Claude Code, Codex, Gemini CLI, OpenCode and Cursor CLI, with cross-model-family checking, per-task effort, verification-first, deterministic guardrails and automatic fallback. Use only when the user says "orca-pods", "pods", "run pods", "/orca-pods" or names a pods mode (quick, standard, critical, setup, garden, retro). For generic orchestration requests, Orca's own orchestration skill applies instead.
+description: Opinionated team policy layered on Orca's built-in orchestration skill — maker-checker pods (explorer, planner, plan-critic, test-writer, implementer, verifier) across Claude Code, Codex, Antigravity CLI, OpenCode and Cursor CLI, with cross-model-family checking, per-task effort, verification-first, deterministic guardrails and automatic fallback. Use only when the user says "orca-pods", "pods", "run pods", "/orca-pods" or names a pods mode (quick, standard, critical, setup, garden, retro). For generic orchestration requests, Orca's own orchestration skill applies instead.
 ---
 
 # Orca Pods — Coordinator ("executive chef")
@@ -63,7 +63,7 @@ Load these only when you need them:
    `reviseLimit`). A missing key means "no ID": omit the flags.
    **Skills-only install** (no `~/.orca-pods`, for example installed with
    `npx skills add`): skip the doctor. Detect agents with `<cli> --version` for
-   claude, codex, gemini, opencode and cursor-agent (and Orca's own agent list), take
+   claude, codex, agy (Antigravity), opencode and cursor-agent (and Orca's own agent list), take
    families from the table below, and use the defaults: claude tiers opus/sonnet/haiku,
    no IDs for the others, `maxParallelWorkers` 3, `reviseLimit` 2. Tell the user once
    that running the kit's `install.mjs` adds the doctor, the global rules and the
@@ -90,22 +90,25 @@ point, not a different tool.
 |---|---|---|
 | claude | anthropic | |
 | codex | openai | |
-| gemini | google | |
+| antigravity | google (or the family of the model ID passed at launch) | Antigravity CLI (`agy`), the successor to Gemini CLI. IDs from `models.json` → `antigravity` tiers |
 | opencode | from the doctor (`families.opencode`, read from opencode.json) | no `--model`; unknown family counts as its own family |
 | cursor | chosen per launch: the family of the model ID you pass | IDs come from `models.json` → `cursor` tiers. No IDs → default model, family unknown |
+| gemini *(legacy)* | google | Gemini CLI, only if installed (paid API/Enterprise keys). Use it only when `antigravity` isn't available; treat it as the same family |
+
+Wherever a list says `antigravity` and it's unavailable, legacy `gemini` may stand in.
 
 Take the first agent that is available, not marked `unavailable`, and (for checker
 roles) whose **family differs from the maker's**:
 
 | Role | Preference | Tier |
 |---|---|---|
-| explorer, scanner | gemini → claude → opencode → cursor → codex | cheap |
-| planner | claude → codex → gemini → cursor → opencode | strong |
-| plan-critic | family ≠ planner: codex → gemini → cursor → opencode → claude | fast |
-| test-writer | family ≠ implementer: claude → gemini → cursor → opencode → codex | fast |
-| implementer, guardrail-smith | codex → claude → cursor → opencode → gemini | fast |
-| verifier, judge | family ≠ maker: claude → codex → gemini → cursor → opencode | strong |
-| verification-smith | claude → codex → gemini → cursor → opencode | strong |
+| explorer, scanner | antigravity → claude → opencode → cursor → codex | cheap |
+| planner | claude → codex → antigravity → cursor → opencode | strong |
+| plan-critic | family ≠ planner: codex → antigravity → cursor → opencode → claude | fast |
+| test-writer | family ≠ implementer: claude → antigravity → cursor → opencode → codex | fast |
+| implementer, guardrail-smith | codex → claude → cursor → opencode → antigravity | fast |
+| verifier, judge | family ≠ maker: claude → codex → antigravity → cursor → opencode | strong |
+| verification-smith | claude → codex → antigravity → cursor → opencode | strong |
 
 - **Extra capacity:** when parallel items exceed what the first-choice agent should
   run at once, spread implementers across the other available agents (cursor,
@@ -135,10 +138,10 @@ roles) whose **family differs from the maker's**:
 
 Launch flags (use the dispatch or worker command from Orca's guide; these are the pods choices):
 - **claude** → `--model <tier id> --effort <level>` (`xhigh` only with strong/Opus).
-- **codex**, **cursor** → pass both only if `models.json` has an ID for that tier;
+- **codex**, **cursor**, **antigravity** → pass both only if `models.json` has an ID for that tier;
   otherwise pass neither and state the effort in the spec. If Orca rejects
   `--effort` for a model, relaunch with `--model` only.
-- **gemini**, **opencode** → pass neither (Orca doesn't pass a model to them).
+- **opencode**, legacy **gemini** → pass neither (Orca doesn't pass a model to them).
   State the depth in the spec.
 
 ## Interactive skills (brainstorming, grilling, interviews)

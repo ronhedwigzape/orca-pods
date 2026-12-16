@@ -62,21 +62,25 @@ try { models = JSON.parse(read(modelsFile)); report.models = models; } catch {
 
 for (const [name, a] of Object.entries(AGENTS)) {
   const installed = onPath(a.bin);
+  if (a.legacy && !installed) continue; // only show legacy Gemini CLI when it's actually there
   const skillsVia = [a.skills, ...a.readsSkills].find(hasSkills) || null;
   let rules;
   if (a.rulesMode === 'none') rules = 'n/a (task header carries protocol)';
   else if (read(H(a.rules)).includes(MARK_START)) rules = 'yes';
+  else if ((a.alsoReadsRules || []).some((rel) => read(H(rel)).includes(MARK_START))) rules = `yes (via ~/${a.alsoReadsRules.find((rel) => read(H(rel)).includes(MARK_START))})`;
   else if (a.rulesMode === 'fallback' && !fs.existsSync(H(a.rules)) && read(H(a.fallbackRules)).includes(MARK_START)) rules = `yes (via ~/${a.fallbackRules})`;
   else rules = 'no';
 
   let family;
-  if (name === 'claude') family = 'anthropic';
-  else if (name === 'codex') family = 'openai';
-  else if (name === 'gemini') family = 'google';
+  if (name === 'antigravity') {
+    const ids = models.antigravity ? [models.antigravity.strong, models.antigravity.fast, models.antigravity.cheap].filter(Boolean) : [];
+    const fams = [...new Set(ids.map(familyOf))];
+    family = fams.length > 1 ? `per launch (${fams.join('/')})` : fams[0] || a.family;
+  } else if (a.family) family = a.family;
   else if (name === 'opencode') { const m = opencodeModel(); family = familyOf(m); report.agents.opencodeModel = m || '(not set in opencode.json)'; }
   else family = 'chosen per launch via models.json cursor tiers';
 
-  report.agents[name] = { installed, version: installed ? run(a.bin, ['--version']).out : '', skills: skillsVia ? `yes (~/${skillsVia})` : 'no', rules, family };
+  report.agents[name] = { legacy: !!a.legacy, installed, version: installed ? run(a.bin, ['--version']).out : '', skills: skillsVia ? `yes (~/${skillsVia})` : 'no', rules, family };
   report.available[name] = installed;
   if (installed) report.families[name] = family;
   if (installed && !skillsVia) warnings.push(`${name}: orca-pods skills not found — run the installer (add --with ${name} for extras).`);
@@ -109,7 +113,9 @@ if (ORCA) {
   if (!ok) warnings.push(`Orca's built-in orchestration skill isn't available (\`${ORCA} skills get orchestration\` failed). ${ENABLE_HINT} Pods relies on it for the mechanics.`);
 } else warnings.push('`orca` CLI not on PATH in this shell — run the doctor from a terminal inside Orca.');
 
-const fams = new Set(Object.values(report.families).filter((f) => !f.startsWith('chosen')));
+const fams = new Set(Object.values(report.families).filter((f) => !f.startsWith('chosen') && !f.startsWith('per launch')));
+if (Object.values(report.families).some((f) => f.startsWith('per launch'))) fams.add('multi');
+if (report.available.gemini) warnings.push('Gemini CLI is legacy (consumer access ended June 2026). Prefer Antigravity CLI (agy); keep gemini only if you use a paid Gemini API or Enterprise key.');
 if (report.available.cursor) fams.add('cursor-any');
 const count = Object.values(report.available).filter(Boolean).length;
 report.mode = count === 0 ? 'none' : fams.size >= 2 ? 'multi-family' : 'single-family';
@@ -119,7 +125,7 @@ else {
   console.log(`orca-pods doctor — ${report.platform}, Node ${report.node}`);
   for (const [n, c] of Object.entries(report.agents)) {
     if (typeof c !== 'object') continue;
-    console.log(`  ${c.installed ? '✔' : '✘'} ${n.padEnd(8)} ${(c.installed ? c.version : 'not installed').padEnd(26)} family:${c.installed ? c.family : '-'}  skills:${c.skills}  rules:${c.rules}`);
+    console.log(`  ${c.installed ? '✔' : '✘'} ${(n + (c.legacy ? '*' : '')).padEnd(11)} ${(c.installed ? c.version : 'not installed').padEnd(26)} family:${c.installed ? c.family : '-'}  skills:${c.skills}  rules:${c.rules}`);
   }
   console.log(`  orca CLI: ${report.orca.cli || 'not found'}${report.orca.status ? `  status: ${report.orca.status}` : ''}${report.orca.orchestrationSkill ? `  orchestration skill: ${report.orca.orchestrationSkill}` : ''}`);
   console.log(`  mode: ${report.mode}`);

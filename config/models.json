@@ -10,8 +10,14 @@
     "fast": "",
     "cheap": ""
   },
+  "antigravity": {
+    "_note": "Antigravity CLI (agy). Fill IDs from its model picker to give Antigravity workers per-task model/effort. Blank = its own default (a Gemini model). If you set a non-Gemini model here, the doctor uses that model's family.",
+    "strong": "",
+    "fast": "",
+    "cheap": ""
+  },
   "gemini": {
-    "_note": "Orca doesn't pass --model/--effort to Gemini. Set Gemini CLI to Auto with /model."
+    "_note": "Legacy Gemini CLI (only with install --with gemini). Orca doesn't pass --model/--effort to it."
   },
   "cursor": {
     "_note": "Cursor CLI can run several model families. Fill IDs from `cursor-agent --list-models` (or its /model menu). The family is inferred from the ID (claude/gpt/gemini/grok/composer).",

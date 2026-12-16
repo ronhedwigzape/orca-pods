@@ -1,4 +1,4 @@
-# Orca Pods v1.3 — multi-agent, cross-checking setup for Orca
+# Orca Pods v1.4 — multi-agent, cross-checking setup for Orca
 
 **Orca Pods** turns Orca's orchestration feature into a small software team.
 One agent coordinates. Every role is filled by a pair of agents: one builds and
@@ -6,7 +6,8 @@ another, preferably running a model from a different **model family**, checks th
 Effort is chosen per task, and the setup keeps working when any agent is missing,
 logged out or out of quota.
 
-**Supported agents:** Claude Code, Codex CLI and Gemini CLI (core), plus OpenCode
+**Supported agents:** Claude Code, Codex CLI and Antigravity CLI (`agy`, the successor
+to Gemini CLI) as core, plus OpenCode
 and Cursor CLI (extras, installed when detected or requested with `--with`). The
 skills are standard `SKILL.md` folders, so any other agent that reads Agent Skills
 can load them too (see §9).
@@ -108,7 +109,7 @@ launches each worker with that effort:
 |---|---|
 | Claude | `--model opus/sonnet/haiku --effort <level>` per worker |
 | Codex | `--model <id> --effort <level>` if you fill Codex model IDs in `~/.orca-pods/models.json`. If they're blank, it uses `~/.codex/config.toml` (medium; high in plan mode; low for helpers) |
-| Gemini | Gemini CLI's own **Auto** routing (Flash for simple, Pro for complex). Orca doesn't pass model or effort to Gemini |
+| Antigravity | `--model <id> --effort <level>` per worker if you fill Antigravity model IDs in `models.json`. If they're blank, it uses its own default model |
 
 Planner and verifier run one level above the implementer. A task that comes back
 REVISE or failed is retried one level higher.
@@ -158,14 +159,14 @@ It fills each role from a preference list, skipping agents that aren't there:
 
 | Role | Preference |
 |---|---|
-| explorer, scanner | gemini → claude → opencode → cursor → codex |
-| planner | claude → codex → gemini → cursor → opencode |
-| implementer | codex → claude → cursor → opencode → gemini |
+| explorer, scanner | antigravity → claude → opencode → cursor → codex |
+| planner | claude → codex → antigravity → cursor → opencode |
+| implementer | codex → claude → cursor → opencode → antigravity |
 | plan-critic, test-writer, verifier, judge | first available agent whose **family differs from the maker's** |
 
 | Agent | Model family |
 |---|---|
-| Claude Code / Codex / Gemini CLI | Anthropic / OpenAI / Google |
+| Claude Code / Codex / Antigravity CLI | Anthropic / OpenAI / Google (Antigravity: or the family of the model ID you configure) |
 | OpenCode | whatever `"model"` says in `~/.config/opencode/opencode.json` (the doctor reads it) |
 | Cursor CLI | the family of the model ID passed at launch (`models.json` → `cursor` tiers). Cursor can switch the family: with only Claude installed, Cursor running a GPT or Gemini model still gives you a cross-family checker |
 
@@ -203,10 +204,11 @@ between your machines through git.
 
 | Location | Change |
 |---|---|
-| `~/.claude/skills/`, `~/.codex/skills/`, `~/.gemini/skills/` | adds `orca-pods/` (coordinator) and `orca-pods-worker/` (worker protocol). Your existing skills aren't touched. Shared or symlinked folders are handled once |
+| `~/.claude/skills/`, `~/.codex/skills/`, `~/.gemini/config/skills/` (Antigravity, shared with the Antigravity App) | adds `orca-pods/` (coordinator) and `orca-pods-worker/` (worker protocol). Your existing skills aren't touched. Shared or symlinked folders are handled once |
 | `~/.config/opencode/skills/`, `~/.cursor/skills/` (extras) | same skills, **only if** that agent doesn't already load them from Claude's or Codex's folder (OpenCode reads `~/.claude/skills`; Cursor CLI reads `~/.claude/skills` and `~/.codex/skills`), to avoid duplicates |
-| `~/.claude/CLAUDE.md`, `~/.codex/AGENTS.md`, `~/.gemini/GEMINI.md` | appends a short rules block between `<!-- orca-pods:start/end -->` markers. Your own text is kept. Re-running updates only that block |
+| `~/.claude/CLAUDE.md`, `~/.codex/AGENTS.md`, `~/.gemini/AGENTS.md` (Antigravity) | appends a short rules block between `<!-- orca-pods:start/end -->` markers. Your own text is kept. Re-running updates only that block |
 | `~/.config/opencode/AGENTS.md` (OpenCode) | gets the block **only if the file already exists**. If it doesn't, OpenCode falls back to `~/.claude/CLAUDE.md` (which has the block), and creating the file would stop OpenCode from reading your CLAUDE.md |
+| Upgrading from Gemini CLI (v1.3 and earlier) | Antigravity also reads `~/.gemini/skills` and `~/.gemini/GEMINI.md`, so the installer removes the old Gemini copies of the pods skills and rules. It skips any folder or file that another agent shares (for example a symlink to a common `~/.agents` folder) |
 | Cursor CLI | Cursor CLI has no global rules file, so nothing is written. The `[ORCA-PODS]` header in every task spec carries the same protocol |
 | `~/.claude/settings.json` | adds `"effortLevel": "medium"` **only if you have no effortLevel** |
 | `~/.codex/config.toml` | adds, only if missing: `model_reasoning_effort = "medium"`, `plan_mode_reasoning_effort = "high"`, `[agents] default_subagent_reasoning_effort = "low"` (each tagged `# orca-pods`) |
@@ -239,7 +241,7 @@ and follow the steps below.
 
 Requirements: **Node 18+** (you already have it if you installed the CLIs with npm),
 Orca, and at least one supported agent CLI, signed in (Claude Code, Codex CLI,
-Gemini CLI, OpenCode or Cursor CLI `cursor-agent`).
+Antigravity CLI `agy`, OpenCode or Cursor CLI `cursor-agent`).
 
 ### macOS
 ```bash
@@ -258,7 +260,8 @@ node install.mjs
 ```
 
 Options:
-- `--all`: include Claude, Codex and Gemini even if their CLI isn't installed yet.
+- `--all`: include Claude, Codex and Antigravity even if their CLI isn't installed yet.
+- `--with gemini`: also install for **legacy Gemini CLI**. Google ended consumer access in June 2026; it still works with paid Gemini API or Enterprise keys.
 - `--with opencode,cursor`: include the extras even if their CLI isn't on PATH yet.
   If they are on PATH, they're detected automatically.
 - `--force`: replace Codex agent files.
@@ -270,8 +273,10 @@ Upgrading from v1.0/v1.1: just run `node install.mjs` again.
 1. **Remove `CLAUDE_CODE_EFFORT_LEVEL`** if you ever set it (macOS: `~/.zshrc`;
    Windows: System → Environment Variables). It overrides per-task effort. The
    doctor warns you if it's set.
-2. **Gemini:** run `gemini`, then `/model`, then choose **Auto (Gemini 3)**. Check
-   `gemini skills list` shows `orca-pods`.
+2. **Antigravity:** install Antigravity CLI and run `agy` once. If you used Gemini CLI
+   before, it offers to migrate your config. In `agy`, run `/skills` and check that
+   `orca-pods` is listed. Optionally fill `antigravity` model IDs in `models.json` so the
+   coordinator can choose model and effort per task.
 3. **Codex (optional but recommended):** put your Codex model IDs in
    `~/.orca-pods/models.json` (`codex.strong`, `codex.fast`, `codex.cheap`) so
    Codex gets per-task effort too. Use the IDs your `codex` `/model` menu shows.
@@ -294,7 +299,7 @@ Upgrading from v1.0/v1.1: just run `node install.mjs` again.
    orchestration.) If the Agents pane offers to **Update** global skills, do it so
    Orca's own skills are current.
 2. **Settings → Agents → Installed agents:** make sure Claude Code, Codex and
-   Gemini (whichever you have) are enabled.
+   Antigravity (whichever you have) are enabled.
 3. **Settings → Agents → Agent permissions:** **Auto** is recommended. With
    **Manual**, the coordinator approves or denies each worker's permission
    prompts within the task's scope. Avoid **Yolo** for pods.
@@ -320,7 +325,7 @@ Upgrading from v1.0/v1.1: just run `node install.mjs` again.
    against it. (If you skip this, the first standard run does it for you.)
 1. Open your repo in Orca and make sure the working tree is clean (commit or stash).
 2. Start a **new agent session** in the repo's main worktree. Use Claude if you
-   have it. Otherwise use Codex or Gemini; any of them can coordinate.
+   have it. Otherwise use Codex or Antigravity; any of them can coordinate.
 3. Send one of these prompts:
 
 ```
@@ -350,7 +355,7 @@ what to avoid, what "done" looks like, a good example). The coordinator then ask
 any remaining questions in one batch and shows you the plan before anything runs.
 
 Shortcuts: in Claude Code you can type `/orca-pods`. In Codex, mention
-`$orca-pods`. In Gemini, the skill activates from the request (approve it if asked).
+`$orca-pods`. In Antigravity, type `/orca-pods` or ask for it by name.
 
 4. **What happens next:**
    - The coordinator runs preflight, creates `pods/<slug>`, and writes `.pods/RUN.md`
@@ -378,7 +383,7 @@ To stop a run, tell the coordinator "stop the run". It stops its workers with
 - Model IDs per tier, as above.
 
 Role preferences, the effort rubric and the pipeline live in
-`~/.claude|.codex|.gemini/skills/orca-pods/SKILL.md`. Edit `skills/orca-pods/SKILL.md`
+each agent's skills folder (`orca-pods/SKILL.md`). Edit `skills/orca-pods/SKILL.md`
 in this kit and re-run `node install.mjs` to push the change to all three CLIs.
 
 To keep both machines identical, put this kit folder in a private git repo, then
@@ -410,7 +415,8 @@ note it in a `retro` and decide whether to keep it.
 | A flag is rejected | Tell the coordinator to re-read `orca skills get orchestration --full`. Pods takes its commands from that guide, so update Orca's skills if the guide looks old |
 | Codex can't commit | Expected in Codex's sandbox. The coordinator commits worker changes with `git -C <worktree>` |
 | Effort seems ignored in Claude | `CLAUDE_CODE_EFFORT_LEVEL` is set somewhere. Remove it |
-| Gemini always uses one model | Set `/model` → Auto in Gemini CLI |
+| Antigravity always uses one model | Fill `antigravity` tiers in `~/.orca-pods/models.json` |
+| Doctor shows `gemini*` with a legacy warning | You still have Gemini CLI installed. Pods uses Antigravity first. Remove `gemini` unless you rely on a paid Gemini API or Enterprise key |
 | An agent keeps failing | It's marked unavailable for that run automatically. Check its login or quota with `pods-doctor` |
 | A worker sits waiting for input | It probably started an interactive skill. The coordinator reads its terminal (`worker-read`) and answers through `ask` or relaunches it. If it happens often, check that the rules block is in that agent's rules file (doctor shows `rules:`) |
 | Cursor lists the pods skills twice | Cursor CLI loads both `~/.claude/skills` and `~/.codex/skills`. It's the same content, so this is harmless |
