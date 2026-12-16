@@ -4,6 +4,24 @@ All notable changes to this project are documented here. The format is based on
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project follows
 [Semantic Versioning](https://semver.org/).
 
+## [1.5.0] - 2026-12-16
+
+### Added
+- Pods reads the objective and mode from the prompt, in any wording. No need to say "pods".
+- Each work item is rated light, normal, serious or critical, which sets the model tier and effort.
+- The doctor finds installed agents and their models through Orca and picks the newest model per tier.
+- The installer reuses skills installed with `npx skills` and removes duplicate copies.
+
+### Changed
+- This reverses 1.3.0's rule that pods triggers only on its own name. Plain splits and hand-offs still go to Orca.
+- The installer no longer writes `effortLevel` to Claude's settings, because current Claude models ignore it there.
+- Leftover config folders no longer count as an installed agent.
+
+### Fixed
+- Rejecting an item reverts only that item, instead of `git reset --hard`, which could drop parallel work.
+- An unknown model family no longer counts as an independent checker.
+- The coordinator commits only files in the item's scope, not everything in the worktree.
+
 ## [1.4.0] - 2026-12-16
 
 ### Added

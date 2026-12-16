@@ -1,33 +1,38 @@
 {
-  "_help": "Model IDs the orca-pods coordinator passes to Orca's --model flag, per agent and tier. Blank = don't pass --model/--effort; the agent's own config decides.",
+  "_help": "Optional. Blank = pods picks from the models Orca lists for that agent (see `tiers` in pods-doctor). Fill an ID to pin it. cheap = light work, fast = normal work, strong = planning, checking, serious and critical work, top = only when strong wasn't enough.",
   "claude": {
-    "strong": "opus",
-    "fast": "sonnet",
-    "cheap": "haiku"
+    "strong": "",
+    "fast": "",
+    "cheap": "",
+    "top": ""
   },
   "codex": {
     "strong": "",
     "fast": "",
-    "cheap": ""
+    "cheap": "",
+    "top": ""
   },
   "antigravity": {
-    "_note": "Antigravity CLI (agy). Fill IDs from its model picker to give Antigravity workers per-task model/effort. Blank = its own default (a Gemini model). If you set a non-Gemini model here, the doctor uses that model's family.",
-    "strong": "",
-    "fast": "",
-    "cheap": ""
-  },
-  "gemini": {
-    "_note": "Legacy Gemini CLI (only with install --with gemini). Orca doesn't pass --model/--effort to it."
-  },
-  "cursor": {
-    "_note": "Cursor CLI can run several model families. Fill IDs from `cursor-agent --list-models` (or its /model menu). The family is inferred from the ID (claude/gpt/gemini/grok/composer).",
+    "_note": "Gemini through Antigravity. altFamily: optional non-Gemini model ID it also offers, for when that family's own agent is out of quota.",
     "strong": "",
     "fast": "",
     "cheap": "",
+    "top": "",
+    "altFamily": ""
+  },
+  "gemini": {
+    "_note": "Gemini CLI only. Orca doesn't pass a model to it; set it to Auto with /model."
+  },
+  "cursor": {
+    "_note": "The family is inferred from the model ID (claude/gpt/gemini/grok/composer).",
+    "strong": "",
+    "fast": "",
+    "cheap": "",
+    "top": "",
     "altFamily": ""
   },
   "opencode": {
-    "_note": "Orca doesn't pass --model to OpenCode. Its family comes from \"model\" in ~/.config/opencode/opencode.json."
+    "_note": "Its family comes from \"model\" in ~/.config/opencode/opencode.json(c)."
   },
   "maxParallelWorkers": 4,
   "reviseLimit": 2

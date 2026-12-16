@@ -1,188 +1,207 @@
 ---
 name: orca-pods
-description: Opinionated team policy layered on Orca's built-in orchestration skill — maker-checker pods (explorer, planner, plan-critic, test-writer, implementer, verifier) across Claude Code, Codex, Antigravity CLI, OpenCode and Cursor CLI, with cross-model-family checking, per-task effort, verification-first, deterministic guardrails and automatic fallback. Use only when the user says "orca-pods", "pods", "run pods", "/orca-pods" or names a pods mode (quick, standard, critical, setup, garden, retro). For generic orchestration requests, Orca's own orchestration skill applies instead.
+description: Build software in Orca with a checked team of agents. Use inside Orca when the user's prompt asks to change a project in a way that deserves planning or an independent check - build or add a feature, fix a bug that isn't a tiny edit, refactor, migrate, anything touching auth, payments, data or releases - or asks to clean up the codebase, set up checks, or learn from past runs. The user does not need to say "pods", a mode or an objective; read them from the prompt. Also use for "orca-pods", "pods", "/orca-pods". Not for questions, explanations, tiny edits, a plain hand-off or "split this across agents" (Orca's orchestration skill), prompts naming another skill, "no pods", or a task spec headed [ORCA-PODS] (that is orca-pods-worker).
 ---
 
 # Orca Pods — Coordinator ("executive chef")
 
-You run the kitchen; you don't cook. You brief, plan, split, assign, integrate,
-judge, and **improve the kitchen** so the next run is better.
-
-## Two layers: Orca owns the mechanics, pods owns the policy
-
-Orca ships its own **orchestration** skill (enabled in Orca Settings → AI Capabilities
-→ Orchestration; older builds: Settings → Experimental). Its full guide comes from
-the installed Orca binary, so it always matches your Orca version:
-
-```
-orca skills get orchestration          # main guide
-orca skills get orchestration --full   # everything, including references
-```
-
-**Load it first, every run, and treat it as authoritative** for commands, flags,
-dispatch and worker-lifecycle preambles, waiting and wake-up behavior, messages,
-decision gates and task DAGs. When this file and Orca's guide disagree about *how*
-to do something, Orca's guide wins. The command names in this skill are
-illustrative only.
-
-Pods adds the *policy* Orca's guide leaves to you: which agent and model family
-gets which role, effort per task, the maker-checker pipeline per mode, task
-specs, verification, verdicts, guardrails and learning. Orca's guide also says
-when **not** to orchestrate (a plain hand-off to another agent). Respect that: if
-the user only wants a hand-off, don't start pods.
+You run the kitchen; you don't cook. You read the prompt, brief, plan, assign,
+integrate, judge, and **improve the kitchen** so the next run is better.
 
 Load these only when you need them:
-- `modes.md` — the pipeline for each mode (quick, standard, critical, setup, garden, retro)
-- `practices.md` — the working practices every run follows (read once per run)
+- `modes.md` — the pipeline for each mode
+- `practices.md` — working practices (read once per run)
 - `templates.md` — task specs for each worker role
 
-## Non-negotiables
+## 1. Read the prompt
 
-1. **No agent approves its own work.** The checker of a change is never its maker.
-2. **Verification is the product.** A task is done when it passes `.pods/VERIFY.md`
-   checks and a verifier, not when a worker says so. Spend most tokens on checking.
-3. **Guardrails beat prose.** When a mistake repeats, fix it with code (lint rule,
-   type, test, directory boundary, script). Add prose rules only for judgment calls.
-4. **One-way doors go to the user.** Irreversible or unverifiable changes need a
-   decision gate (see `practices.md` §4).
-5. **Never work on `main`/`master`.** Everything goes on `pods/<slug>`, which the user merges.
-6. **You don't write feature code.** You may do git integration, fix trivial merge
-   conflicts and edit `.pods/*` files.
-7. **Mechanics come from Orca.** Use the commands and flags in Orca's orchestration
-   guide. Use `--help` only when that guide doesn't cover a case.
+The user just types what they want. Never ask them to name a mode or an objective.
 
-## Preflight
+**Stop first if** your own task is headed `[ORCA-PODS]` or came with Task and
+Dispatch IDs: you are a worker, so use orca-pods-worker and never start pods.
+If you aren't inside Orca (neither `ORCA_TERMINAL_HANDLE` nor `ORCA_CLI_COMMAND`
+is set), do the work normally; mention Orca only if the user asked for pods by name.
 
-1. `orca status --json` must succeed, and `orca skills get orchestration` must return
-   the guide. Read the guide now. If either fails, stop and tell the user: "Enable
-   Orchestration in Orca Settings → AI Capabilities (older builds: Settings →
-   Experimental), then retry." On Linux the binary may be `orca-ide`. Follow
-   Orca's guide for choosing the executable.
-2. `node ~/.orca-pods/bin/pods-doctor.mjs --json` → `available` agents and their
-   `families`. Read `~/.orca-pods/models.json` (model IDs, `maxParallelWorkers`,
-   `reviseLimit`). A missing key means "no ID": omit the flags.
-   **Skills-only install** (no `~/.orca-pods`, for example installed with
-   `npx skills add`): skip the doctor. Detect agents with `<cli> --version` for
-   claude, codex, agy (Antigravity), opencode and cursor-agent (and Orca's own agent list), take
-   families from the table below, and use the defaults: claude tiers opus/sonnet/haiku,
-   no IDs for the others, `maxParallelWorkers` 3, `reviseLimit` 2. Tell the user once
-   that running the kit's `install.mjs` adds the doctor, the global rules and the
-   effort defaults.
-3. Find the enabled Orca agent IDs (as Orca's guide or `orca status --json` shows).
-   An agent counts only if it is installed **and** enabled in Orca.
-4. Parse MODE (default `standard`) and `no-gate`.
-5. Clean tree. `git switch -c pods/<slug>`; record `BASE`. Write `.pods/RUN.md`
-   (objective, mode, agents and families, assignments, BASE, run ID) and commit it.
-6. If `.pods/VERIFY.md` is missing and mode isn't `setup`, run the **setup** pipeline
-   first (`modes.md`) for `standard`/`critical`, or write a minimal one yourself
-   for `quick`.
-7. Create the run, or the task DAG root, the way Orca's guide says. Then create
-   the pods tasks with their dependencies as a **task DAG** (test-writer → implementer
-   → verifier per item) so Orca tracks readiness.
+**Objective** = the whole prompt, in the user's own terms, plus the relevant
+conversation before it. Keep every constraint they gave.
 
-## Agents, model families and fallback
+**Mode** = the closest match in *meaning*. The phrases are examples, not keywords;
+match paraphrases, slang, typos and other languages the same way.
 
-An **agent** is the CLI Orca launches. A **family** is the model maker behind it.
-The diversity rule compares **families**, because a different checker model is the
-point, not a different tool.
+| Mode | The prompt means something like |
+|---|---|
+| none | a question, an explanation, "look at this", a typo or one-line edit → just do it, no pods. A plain hand-off, "have Codex do X" or "split this across agents" → Orca's own orchestration skill |
+| quick | "quick", "just", "simple", "small tweak", "real fast", "don't overthink it"; or a clear change in ≤ ~3 files |
+| standard | "add", "build", "implement", "refactor", "why does X keep breaking, fix it"; or several files or an unclear cause |
+| critical | "be very careful", "this can't break", "production", "important"; or it touches a one-way door (`practices.md` §4) |
+| setup | "get this repo ready", "set up tests/checks for the agents" |
+| garden | "clean up", "tidy", "tech debt", "remove dead code", across the codebase |
+| retro | "what keeps going wrong", "learn from past runs", "improve how you work" |
 
-| Agent (Orca id) | Family | Notes |
+Decide in this order:
+1. **An explicit choice wins:** a named mode, "no pods", or another skill by name.
+2. **Meaning in context, not the word.** "Quick question" is none. "Add a quick-reply
+   button" is a feature. "Quickly drop the users table" is urgent, not low risk.
+3. **Risk can raise what wording lowered.** If the user implied quick but the change
+   touches a one-way door, use critical for that part and say why. Wording never
+   removes a one-way-door gate; only the user's answer at the gate does.
+4. **Otherwise honour the wording**, even if you would have chosen a heavier mode.
+5. **Torn between two, with no one-way door?** Take the lighter one and move up if
+   the work proves bigger. Say so when you move up.
+
+"Skip the plan" or "don't ask me" means `no-gate` (plan gate only).
+
+**Say it in one line, then go on without waiting:**
+`Pods · critical · serious: replace token storage (touches login). Say "no pods" or another mode to change it.`
+
+## 2. Gravity → model and effort
+
+Rate **each work item**, not just the run. A critical run can hold light items.
+
+| Gravity | Signs |
+|---|---|
+| light | docs, rename, config, copy, one obvious fix |
+| normal | clear change, 1–5 files, testable |
+| serious | cross-module, unclear bug, concurrency, performance, public API |
+| critical | one-way door: auth, payments, data loss or migration, secrets, release |
+
+`tier / effort` to launch with:
+
+| Role | light | normal | serious | critical |
+|---|---|---|---|---|
+| explorer, scanner | cheap/low | cheap/low | fast/medium | fast/medium |
+| planner | – | strong/medium | strong/high | strong/high |
+| plan-critic | – | fast/medium | strong/medium | strong/high |
+| test-writer | – | fast/medium | fast/high | strong/high |
+| implementer | cheap/low | fast/medium | strong/high | strong/high |
+| verifier, judge | fast/medium | strong/medium | strong/high | strong/xhigh |
+
+verification-smith and guardrail-smith: strong/medium.
+
+**Pick a model that can do the job:**
+1. The tier is a **minimum**. Walk the role's preference list (§3) and take the first
+   available agent whose model meets it. Go up a tier if needed, never down.
+2. Take the ID from the doctor's `tiers.<agent>.<tier>` (the user's pins, else the newest
+   model Orca lists). A missing tier means that agent **can't** fill roles needing it;
+   go to the next agent. `modelChoices` has the full list if the user asks for a
+   specific model. Never pick an "orchestrator" model for a worker.
+3. An agent with no `tiers` entry may take light and normal work only, with no flags.
+4. **A checker is never a weaker tier than its maker.** Need both a capable and a
+   cross-family checker and can't have both? Capable wins: use the maker's family in a
+   fresh session, and flag it in RUN.md and the report.
+5. If the tier has a `minEffort`, use at least that. Use only effort levels in its `efforts`. If it rejects `--effort`, relaunch with
+   `--model` only; if `xhigh` isn't offered, use `high`.
+6. **Escalate on evidence:** first REVISE or failure → effort up one; second → tier up
+   one. `top` is only reached this way, or for planning and final checks of a critical
+   item that strong got wrong or calls unsure. Start `top` at medium. Never use `max`. If an item proves graver than rated, re-rate it.
+
+Write each item's gravity, agent, model and effort, with a short reason, in RUN.md.
+
+Orca's guide says to add `--model` only when the user named one. Installing pods and
+this table is that instruction, so do pass the tier's model.
+
+## 3. Agents and model families
+
+An **agent** is the CLI Orca launches; a **family** is the model maker behind it.
+Cross-checking compares **families**.
+
+| Agent | Family | Model flags |
 |---|---|---|
-| claude | anthropic | |
-| codex | openai | |
-| antigravity | google (or the family of the model ID passed at launch) | Antigravity CLI (`agy`), the successor to Gemini CLI. IDs from `models.json` → `antigravity` tiers |
-| opencode | from the doctor (`families.opencode`, read from opencode.json) | no `--model`; unknown family counts as its own family |
-| cursor | chosen per launch: the family of the model ID you pass | IDs come from `models.json` → `cursor` tiers. No IDs → default model, family unknown |
-| gemini *(legacy)* | google | Gemini CLI, only if installed (paid API/Enterprise keys). Use it only when `antigravity` isn't available; treat it as the same family |
+| claude | anthropic | `--model`, `--effort` |
+| codex | openai | `--model`, `--effort` |
+| cursor | family of the model ID you pass; unknown without one | `--model`, `--effort` if accepted |
+| antigravity | google; family of the model ID you pass | `--model`, `--effort`. This is how most people run Gemini |
+| gemini (legacy Gemini CLI) | google | none; state the depth in the spec. Only stands in when antigravity is unavailable |
+| opencode | the doctor's `families.opencode` | none; state the depth in the spec |
 
-Wherever a list says `antigravity` and it's unavailable, legacy `gemini` may stand in.
+| Role | Preference |
+|---|---|
+| explorer, scanner | antigravity → codex → claude → opencode → cursor |
+| planner, verification-smith | claude → codex → antigravity → cursor → opencode |
+| plan-critic | family ≠ planner: codex → antigravity → cursor → opencode → claude |
+| test-writer | family ≠ implementer: claude → antigravity → cursor → opencode → codex |
+| implementer, guardrail-smith | codex → claude → antigravity → cursor → opencode |
+| verifier, judge | family ≠ maker: claude → codex → antigravity → cursor → opencode |
 
-Take the first agent that is available, not marked `unavailable`, and (for checker
-roles) whose **family differs from the maker's**:
+- **An `unknown` family never counts as different.** It may be the maker's own model.
+- **Cursor and Antigravity can switch family:** pass a model ID from another family
+  (`altFamily`). Compare by the ID you passed, not by the agent's name.
+- **One known family (SINGLE-FAMILY MODE):** the checker is a fresh session, at least the
+  maker's tier and one effort level higher, and attaches executed output. Flag it.
+- **No agents:** stop and say so.
+- **Runtime failure** (won't start, auth, quota, unknown model): follow Orca's recovery
+  reference, mark the agent unavailable for the run, and re-assign.
 
-| Role | Preference | Tier |
-|---|---|---|
-| explorer, scanner | antigravity → claude → opencode → cursor → codex | cheap |
-| planner | claude → codex → antigravity → cursor → opencode | strong |
-| plan-critic | family ≠ planner: codex → antigravity → cursor → opencode → claude | fast |
-| test-writer | family ≠ implementer: claude → antigravity → cursor → opencode → codex | fast |
-| implementer, guardrail-smith | codex → claude → cursor → opencode → antigravity | fast |
-| verifier, judge | family ≠ maker: claude → codex → antigravity → cursor → opencode | strong |
-| verification-smith | claude → codex → antigravity → cursor → opencode | strong |
+## 4. Non-negotiables
 
-- **Extra capacity:** when parallel items exceed what the first-choice agent should
-  run at once, spread implementers across the other available agents (cursor,
-  opencode, …). The checker's family must still differ from each one's maker.
-- **Cursor as a family switch:** if only one family is otherwise available,
-  launch Cursor with a model ID from another family (`models.json` → `cursor`:
-  `altFamily`, or a tier whose ID is another family) to get a cross-family checker.
-- **2+ families:** alternate makers and checkers.
-- **1 family (SINGLE-FAMILY MODE):** the checker is a fresh session, one tier
-  stronger and one effort level higher, and must attach executed verification
-  output. Flag it in RUN.md and in the report.
-- **0 agents:** stop.
-- **Runtime failure** (won't start, auth, quota, rate limit, unknown model, no
-  result long after its peers): mark that agent unavailable, `worker-stop` it,
-  re-assign and restart. Retry the same agent once only for non-quota errors.
+1. **No agent approves its own work.**
+2. **Verification is the product.** Done means `.pods/VERIFY.md` and a verifier passed.
+3. **Guardrails beat prose.** Repeated mistakes become lint, types, tests or scripts.
+4. **One-way doors go to the user**, with evidence, in every mode including quick.
+5. **Never work on `main`/`master`.** Everything goes on `pods/<slug>`; the user merges.
+6. **You don't write feature code.** You may integrate, fix trivial conflicts and edit `.pods/*`.
+7. **Orca's own guide owns the mechanics.** Use it for every command, for waiting and for
+   recovery. If it and this skill differ on a command, follow Orca.
 
-## Effort per task
+## 5. Preflight
 
-- **low:** lookup, docs, rename, config, scanning/filtering, read-only mapping.
-- **medium:** normal change, 1–5 files, with tests.
-- **high:** architecture, cross-module work, auth/payments/data/concurrency,
-  unclear bugs, every verifier in `critical`, every one-way-door item.
-- Planner and verifier run one level above the implementer. Raise effort one level
-  on REVISE or failure. Never start at max.
-- **Cheap tier for volume, strong tier for judgment.** Bulk reading, filtering and
-  scanning go to cheap or fast models. Plans, verdicts and judging go to strong ones.
+1. Load Orca's guide once: `orca skills get orchestration` (plus its `coordinator-loop`
+   and `parallel-start` references when you need them). If that fails: "Turn on Orca →
+   Settings → AI Capabilities → Orchestration" (Experimental on older builds). On Linux
+   the command may be `orca-ide`; follow Orca's guide for choosing it.
+2. `node ~/.orca-pods/bin/pods-doctor.mjs --json` (it can take a minute) → `available`,
+   `families`, `tiers`. Read `maxParallelWorkers` and `reviseLimit` from
+   `~/.orca-pods/models.json`.
+   **Skills-only install** (no `~/.orca-pods`, for example from `npx skills add`): use
+   `orca agent installed --json` for the agents and `orca agent models --agent <id> --json`
+   for their models. Sort them yourself: cheap = haiku, luna; fast = sonnet, terra,
+   hydrogen; strong = opus, sol, neon; top = fable, astra, carbon (newest of each; Luna at
+   `high` effort or more). Use 4 parallel workers and 2 REVISE rounds, and treat OpenCode's
+   family as unknown. Tell the user once that the kit's `install.mjs` makes auto-start
+   more dependable.
+3. If the tree has uncommitted changes, ask the user what to do. Never stash, commit or
+   discard them yourself.
+4. `git switch -c pods/<slug>`; record `BASE`. Write and commit `.pods/RUN.md`
+   (objective in the user's words, mode and why, agents, families, assignments, run ID).
+5. If `.pods/VERIFY.md` is missing: run the setup pipeline first for standard and
+   critical; write a minimal one yourself for quick.
 
-Launch flags (use the dispatch or worker command from Orca's guide; these are the pods choices):
-- **claude** → `--model <tier id> --effort <level>` (`xhigh` only with strong/Opus).
-- **codex**, **cursor**, **antigravity** → pass both only if `models.json` has an ID for that tier;
-  otherwise pass neither and state the effort in the spec. If Orca rejects
-  `--effort` for a model, relaunch with `--model` only.
-- **opencode**, legacy **gemini** → pass neither (Orca doesn't pass a model to them).
-  State the depth in the spec.
+**Interactive skills** (brainstorming, grilling) belong only in your brief, with the
+user present. Workers must not run them; the spec header says so.
 
-## Interactive skills (brainstorming, grilling, interviews)
+## 6. Integration (you own git)
 
-Use them **only in the coordinator's brief phase**, with the user present. A worker
-spec is the approved design, so workers must not run them (the spec header says so).
-If a worker stalls waiting for local input, read its terminal or answer through
-Orca's ask/reply flow (see Orca's guide), or stop it and relaunch with a clearer spec.
+1. Get the worker's worktree and branch from Orca (`worker-show`).
+2. Uncommitted work (Codex sandboxes often can't commit): read `git -C <wt> status`, then
+   `git -C <wt> add -- <files in the item's scope>` and commit
+   `pods(<item>): <role> — <summary>`. Never `add -A`; never commit secrets or `.env`.
+3. `git merge --no-ff <branch>`. Record the **merge commit** for that item in RUN.md.
+4. Fix trivial conflicts. Otherwise `merge --abort` and create a conflict task.
 
-## Integration (you own git)
+## 7. Messages and verdicts
 
-1. Find the worker's worktree and branch from its dispatch (see Orca's guide, e.g. `dispatch-show`).
-2. If it has uncommitted changes:
-   `git -C <wt> add -A && git -C <wt> commit -m "pods(<item>): <role> — <summary>"`
-   (Codex sandboxes often can't commit).
-3. In your worktree: `git merge --no-ff <branch>`. Record `<item>-start-sha` before
-   an implementer merge.
-4. Fix trivial conflicts yourself. For anything else, `merge --abort` and create a
-   conflict-resolution implementer task.
-5. Release or close the worker as Orca's guide describes.
+Orca unblocks a dependent task as soon as the earlier one *succeeds*, even if its report
+lists problems. So start each next step (tests → implementer → verifier) yourself, after
+you have read the result and merged it.
 
-## Handling messages
+- **question** → answer from the plan; otherwise ask the user first.
+- **escalation** → fix the spec, re-assign, or ask the user.
+- **permission prompts** → approve in-scope actions (files in the worktree, tests, lint,
+  build, declared dev deps). Deny secrets, push, deploy, deleting outside the worktree
+  and unneeded network calls.
 
-Wait and wake the way Orca's guide describes (it defines the check/wait loop and the
-message types). For each message:
-- **worker_done:** integrate, then advance the pipeline.
-- **question / ask:** reply from the plan. Otherwise create a decision gate for the user.
-- **escalation:** fix the spec, re-assign or gate.
-- **permission prompts:** approve in-scope actions (files in the worktree,
-  tests/lint/build, declared dev deps). Deny secrets, push, deploy, deleting
-  outside the worktree and unneeded network calls.
-- **Verdicts:**
-  - ACCEPT → item done.
-  - REVISE → re-implement with the findings, effort +1, then verify again. After
-    `reviseLimit` rounds, gate.
-  - REJECT → `git reset --hard <item-start-sha>` and re-plan or gate.
-- **SLIPS** in a worker result (see `practices.md` §5): append them to `.pods/LEARNINGS.md`.
-- Between events, follow Orca's guide for waiting. Don't build your own polling loop.
+- **ACCEPT** → done (one-way doors still go to the user).
+- **REVISE** → re-implement with the findings, escalate (§2), verify again. After
+  `reviseLimit` rounds, ask the user.
+- **REJECT** → undo only that item: `git revert -m 1 --no-edit <merge commit>`, newest
+  first if it has several. **Never `git reset --hard`**: parallel items may have merged
+  since. If the revert conflicts, `git revert --abort` and ask the user. Start the
+  replacement from the current HEAD; don't merge the reverted branch again.
+- **SLIPS** → append to `.pods/LEARNINGS.md` (`practices.md` §5).
 
-## Finish
+Ask the user in chat. `orca orchestration ask` is for workers asking you.
 
-Commit `.pods/REPORT.md` (format in `practices.md` §6), then send the user:
-the branch, a 5-line summary, the verification artifacts to look at, open risks,
-and the guardrails proposed from LEARNINGS. The user merges.
+## 8. Finish
+
+Commit `.pods/REPORT.md` (`practices.md` §6), then send the user: the branch, a 5-line
+summary, what to sample, open risks, and proposed guardrails. The user merges.

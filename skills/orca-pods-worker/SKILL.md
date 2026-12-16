@@ -15,8 +15,10 @@ This skill adds the pods *craft rules* and the *result format* that goes in your
 completion message.
 
 ## Protocol
-1. Read the header: ROLE, ITEM, EFFORT (low = direct; medium = normal care; high =
-   explore alternatives, test edge cases, double-check), and DOOR.
+1. Read the header: ROLE, ITEM, GRAVITY, EFFORT (low = direct; medium = normal care;
+   high/xhigh = explore alternatives, test edge cases, double-check), and DOOR. If the
+   work is graver than its GRAVITY says, report that instead of pressing on.
+   **Never start pods yourself**, whatever the task wording suggests.
 2. **One task.** Stay in scope: only the files the spec allows. No drive-by
    refactors, pushes, deploys, secrets/.env edits, or deletes outside your worktree.
 3. Read `.pods/VERIFY.md` and the exemplar files first. **Copy their patterns.**

@@ -5,30 +5,32 @@
 // readsSkills: other global skill folders this agent also loads (used to avoid duplicates)
 // rules:       global rules file, or null if the agent has none
 // rulesMode:   'always'   → write our block into the rules file
-//              'fallback' → write only if the file exists; otherwise the agent already
-//                           reads fallbackRules (don't create a file that would hide it)
+//              'fallback' → OpenCode: write only if its own file exists; otherwise it
+//                           already reads ~/.claude/CLAUDE.md (don't create a file that
+//                           would hide your CLAUDE.md from OpenCode)
 //              'none'     → no global rules file (Cursor CLI); the task spec header carries the protocol
-// core:        installed when the CLI or its config folder is detected (or --all)
-//              extras and legacy agents are installed only when their CLI is on PATH or named in --with
-// family:      model family when it is fixed by the agent (otherwise worked out by the doctor)
+// core:        included by --all. Every agent is set up when Orca lists it as installed, its CLI
+//              is on PATH, it is named in --with, or an earlier install included it
+import { spawnSync } from 'node:child_process';
+
 export const AGENTS = {
   claude: {
-    bin: 'claude', core: true, dir: '.claude', family: 'anthropic',
+    bin: 'claude', core: true, dir: '.claude',
     skills: '.claude/skills', readsSkills: [],
     rules: '.claude/CLAUDE.md', rulesMode: 'always',
   },
   codex: {
-    bin: 'codex', core: true, dir: '.codex', family: 'openai',
-    skills: '.codex/skills', readsSkills: [],
+    bin: 'codex', core: true, dir: '.codex',
+    skills: '.codex/skills', readsSkills: ['.agents/skills'],
     rules: '.codex/AGENTS.md', rulesMode: 'always',
   },
-  // Antigravity CLI (agy) replaced Gemini CLI in 2026. Global skills in ~/.gemini/config/skills
-  // are shared with the Antigravity App; the CLI also reads ~/.gemini/antigravity-cli/skills and
-  // ~/.gemini/skills. Global rules: ~/.gemini/AGENTS.md and ~/.gemini/GEMINI.md (both read).
+  // Gemini through Antigravity CLI (agy), the successor to Gemini CLI. ~/.gemini/config/skills is
+  // shared with the desktop app; the CLI also reads the folders in readsSkills, and both GEMINI.md
+  // and AGENTS.md in ~/.gemini.
   antigravity: {
-    bin: 'agy', core: true, dir: '.gemini', family: 'google',
-    skills: '.gemini/config/skills', readsSkills: ['.gemini/antigravity-cli/skills', '.gemini/skills'],
-    rules: '.gemini/AGENTS.md', rulesMode: 'always', alsoReadsRules: ['.gemini/GEMINI.md'],
+    bin: 'agy', core: true, dir: '.gemini',
+    skills: '.gemini/config/skills', readsSkills: ['.agents/skills'],
+    rules: '.gemini/AGENTS.md', rulesMode: 'always',
   },
   opencode: {
     bin: 'opencode', core: false, dir: '.config/opencode',
@@ -40,13 +42,22 @@ export const AGENTS = {
     skills: '.cursor/skills', readsSkills: ['.claude/skills', '.codex/skills'],
     rules: null, rulesMode: 'none',
   },
-  // Legacy: Gemini CLI still runs for paid Gemini API / Enterprise keys. Only with --with gemini.
+  // Legacy: only with --with gemini (paid Gemini API or Enterprise keys).
   gemini: {
-    bin: 'gemini', core: false, legacy: true, dir: '.gemini', family: 'google',
+    bin: 'gemini', core: false, legacy: true, dir: '.gemini',
     skills: '.gemini/skills', readsSkills: [],
     rules: '.gemini/GEMINI.md', rulesMode: 'always',
   },
 };
+
+// The Orca command: `orca-ide` on Linux, where bare `orca` can be the GNOME screen reader.
+export const ORCA = process.platform === 'linux' ? 'orca-ide' : 'orca';
+
+// Agent IDs Orca reports as installed, or null if Orca can't be asked.
+export function orcaAgents() {
+  const r = spawnSync(ORCA, ['agent', 'installed', '--json'], { encoding: 'utf8', timeout: 20000, shell: process.platform === 'win32' });
+  try { const j = JSON.parse(r.stdout); return j.ok ? j.result.agents.map((a) => a.id) : null; } catch { return null; }
+}
 
 export const SKILLS = ['orca-pods', 'orca-pods-worker'];
 export const MARK_START = '<!-- orca-pods:start -->';

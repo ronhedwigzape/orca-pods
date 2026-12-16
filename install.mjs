@@ -1,11 +1,11 @@
 #!/usr/bin/env node
-// orca-pods installer v1.4 — macOS, Windows, Linux. Requires Node 18+.
+// orca-pods installer v1.5 — macOS, Windows, Linux. Requires Node 18+.
 //
 //   node install.mjs                      install / update (safe to re-run)
 //   node install.mjs --dry-run            preview, change nothing
 //   node install.mjs --all                include claude, codex and antigravity even if not detected
 //   node install.mjs --with opencode,cursor   include extra agents even if their CLI isn't on PATH
-//   node install.mjs --with gemini        also install for legacy Gemini CLI (paid API / Enterprise keys only)
+//   node install.mjs --with gemini        also install for legacy Gemini CLI
 //   node install.mjs --force              replace Codex agent files you already have
 //   node install.mjs --uninstall          remove everything this kit added
 //
@@ -15,10 +15,10 @@ import path from 'node:path';
 import os from 'node:os';
 import { fileURLToPath } from 'node:url';
 import { spawnSync } from 'node:child_process';
-import { AGENTS, SKILLS, MARK_START, MARK_END } from './bin/agents.mjs';
+import { AGENTS, SKILLS, orcaAgents, MARK_START, MARK_END } from './bin/agents.mjs';
 
 const KIT = path.dirname(fileURLToPath(import.meta.url));
-const VERSION = '1.4.0';
+const VERSION = '1.5.0';
 const args = process.argv.slice(2);
 const has = (n) => args.includes(n);
 const opt = (n) => { const i = args.indexOf(n); return i >= 0 ? args[i + 1] : undefined; };
@@ -69,11 +69,11 @@ const hasBlock = (file) => read(file).includes(MARK_START);
 const hasPodsSkills = (dir) => SKILLS.every((s) => fs.existsSync(path.join(dir, s, 'SKILL.md')));
 
 function targets() {
-  return Object.entries(AGENTS).filter(([name, a]) => {
-    if (a.legacy) return WITH.includes(name);
-    if (a.core) return ALL || onPath(a.bin) || fs.existsSync(H(a.dir));
-    return WITH.includes(name) || onPath(a.bin);
-  });
+  // A leftover config folder alone doesn't count: the agent may no longer be installed.
+  const inOrca = orcaAgents() || [];
+  const before = loadState().agents || [];
+  return Object.entries(AGENTS).filter(([name, a]) => (a.legacy ? WITH.includes(name) : (ALL && a.core)
+    || WITH.includes(name) || inOrca.includes(name) || before.includes(name) || onPath(a.bin)));
 }
 
 // ---------- rules block ----------
@@ -101,21 +101,8 @@ function removeBlock(file) {
 }
 
 // ---------- Claude settings.json ----------
-function editClaudeSettings(state) {
-  const file = H('.claude/settings.json');
-  let obj = {};
-  if (fs.existsSync(file)) {
-    try { obj = JSON.parse(read(file) || '{}'); } catch {
-      log(`  SKIP    ${file} isn't plain JSON; add "effortLevel": "medium" yourself.`); return;
-    }
-  }
-  if ('effortLevel' in obj) { log(`  ok      ${file} (effortLevel already "${obj.effortLevel}", left as is)`); return; }
-  obj.effortLevel = 'medium';
-  backup(file);
-  write(file, `${JSON.stringify(obj, null, 2)}\n`);
-  if (!state.claudeKeys.includes('effortLevel')) state.claudeKeys.push('effortLevel');
-  log(`  set     ${file} effortLevel = "medium"`);
-}
+// Earlier versions added effortLevel here. Current Claude models ignore that key in the user
+// settings file and already default to medium, so it's no longer written; uninstall still cleans it up.
 function revertClaudeSettings(state) {
   const file = H('.claude/settings.json');
   if (!fs.existsSync(file) || !state.claudeKeys?.length) return;
@@ -148,11 +135,11 @@ function editCodexToml() {
     let end = lines.findIndex((l, i) => i > agentsIdx && isTable(l));
     if (end < 0) end = lines.length;
     if (!lines.slice(agentsIdx + 1, end).some((l) => /^\s*default_subagent_reasoning_effort\s*=/.test(l))) {
-      lines.splice(agentsIdx + 1, 0, `default_subagent_reasoning_effort = "low" ${TOML_TAG}`); added++;
+      lines.splice(agentsIdx + 1, 0, `default_subagent_reasoning_effort = "medium" ${TOML_TAG}`); added++;
     }
   } else {
     while (lines.length && lines[lines.length - 1].trim() === '') lines.pop();
-    lines.push('', `[agents] ${TOML_TAG}`, `default_subagent_reasoning_effort = "low" ${TOML_TAG}`);
+    lines.push('', `[agents] ${TOML_TAG}`, `default_subagent_reasoning_effort = "medium" ${TOML_TAG}`);
     added++;
   }
   if (!added) { log(`  ok      ${file} (effort keys already set, left as is)`); return; }
@@ -192,11 +179,43 @@ function mergeModels() {
 }
 
 // ---------- install ----------
+function removeCopies(dir, why) {
+  for (const s of SKILLS) {
+    const d = path.join(dir, s);
+    if (!fs.existsSync(d)) continue;
+    if (!DRY) fs.rmSync(d, { recursive: true, force: true });
+    log(`  removed ${d} (${why})`);
+  }
+}
+// Earlier versions used ~/.gemini/skills and ~/.gemini/GEMINI.md. Antigravity reads those too, so
+// leftovers would load twice. Skip anything another selected agent shares through a symlink.
+function migrateFromGemini(t) {
+  const names = t.map(([n]) => n);
+  if (names.includes('gemini') || !names.includes('antigravity')) return;
+  const others = t.filter(([n]) => n !== 'antigravity').map(([, a]) => a);
+  const dirs = new Set([...others.flatMap((a) => [a.skills, ...a.readsSkills]), '.agents/skills'].map((rel) => real(H(rel))));
+  const files = new Set([...others.map((a) => a.rules).filter(Boolean), '.gemini/AGENTS.md'].map((rel) => real(H(rel))));
+  if (!dirs.has(real(H('.gemini/skills')))) removeCopies(H('.gemini/skills'), 'moved to ~/.gemini/config/skills');
+  const old = H('.gemini/GEMINI.md');
+  if (hasBlock(old) && !files.has(real(old))) {
+    removeBlock(old);
+    if (!DRY && !read(old).trim()) fs.rmSync(old);
+  }
+}
+
 function installSkills(name, a, done) {
   const dir = H(a.skills);
   // Avoid loading the same skill twice: skip if this agent already reads a folder that has them.
   const covered = a.readsSkills.find((rel) => done.has(real(H(rel))) || hasPodsSkills(H(rel)));
-  if (covered) { log(`  ok      ${name} already loads the skills from ~/${covered} (no duplicate copy)`); return; }
+  if (covered) {
+    log(`  ok      ${name} already loads the skills from ~/${covered} (no duplicate copy)`);
+    if (real(dir) !== real(H(covered))) removeCopies(dir, 'duplicate');
+    return;
+  }
+  // Linked to the shared folder by `npx skills`: leave the links for `npx skills update` to manage.
+  if (hasPodsSkills(dir) && SKILLS.every((s) => real(path.join(dir, s)) === real(H(`.agents/skills/${s}`)))) {
+    log(`  ok      ${dir} (linked to ~/.agents/skills by npx skills)`); done.add(real(dir)); return;
+  }
   if (done.has(real(dir))) { log(`  ok      ${dir} (same folder as another agent, already done)`); return; }
   done.add(real(dir));
   for (const s of SKILLS) {
@@ -223,39 +242,9 @@ function installRules(name, a, block, done) {
       return;
     }
   }
-  // Antigravity reads ~/.gemini/GEMINI.md as well as ~/.gemini/AGENTS.md: one copy of the block is enough.
-  const other = (a.alsoReadsRules || []).find((rel) => hasBlock(H(rel)) || done.has(real(H(rel))));
-  if (other && real(H(other)) !== real(file)) {
-    log(`  ok      ${name} already reads the rules from ~/${other}`);
-    if (!done.has(real(file))) removeBlock(file); // avoid a second copy from an earlier install
-    return;
-  }
   if (done.has(real(file))) { log(`  ok      ${file} (same file as another agent, already done)`); return; }
   done.add(real(file));
   upsertBlock(file, block);
-}
-
-// v1.3 → v1.4: Gemini CLI is legacy. Antigravity also reads ~/.gemini/skills and ~/.gemini/GEMINI.md,
-// so leftovers from the old Gemini install would load twice. Remove them — but never from a
-// folder or file that another selected agent uses (e.g. a symlink to a shared ~/.agents folder).
-function migrateFromGemini(t) {
-  const names = t.map(([n]) => n);
-  if (names.includes('gemini') || !names.includes('antigravity')) return;
-  const others = t.filter(([n]) => n !== 'antigravity');
-  const otherSkillDirs = new Set(others.flatMap(([, a]) => [a.skills, ...a.readsSkills]).map((rel) => real(H(rel))));
-  const otherRuleFiles = new Set(others.map(([, a]) => a.rules).filter(Boolean).map((rel) => real(H(rel))));
-  let said = false;
-  const say = () => { if (!said) { log('• migrate from Gemini CLI'); said = true; } };
-  const oldSkills = H('.gemini/skills');
-  if (hasPodsSkills(oldSkills) && !otherSkillDirs.has(real(oldSkills))) {
-    say();
-    for (const s of SKILLS) { if (!DRY) fs.rmSync(path.join(oldSkills, s), { recursive: true, force: true }); log(`  removed ${path.join(oldSkills, s)} (old Gemini CLI copy)`); }
-  }
-  const oldRules = H('.gemini/GEMINI.md');
-  if (hasBlock(oldRules) && !otherRuleFiles.has(real(oldRules))) {
-    say();
-    removeBlock(oldRules);
-  }
 }
 
 function install() {
@@ -279,13 +268,11 @@ function install() {
   const doneSkills = new Set();
   const doneRules = new Set();
   migrateFromGemini(t);
-  // legacy first, then core, then extras, so later agents can reuse folders that already have the skills
-  const rank = ([, a]) => (a.legacy ? 0 : a.core ? 1 : 2);
-  for (const [name, a] of [...t].sort((x, y) => rank(x) - rank(y))) {
+  // core agents first so extras can reuse their folders
+  for (const [name, a] of [...t].sort((x, y) => Number(y[1].core) - Number(x[1].core))) {
     log(`• ${name}`);
     installSkills(name, a, doneSkills);
     installRules(name, a, block, doneRules);
-    if (name === 'claude') editClaudeSettings(state);
     if (name === 'codex') {
       editCodexToml();
       for (const f of fs.readdirSync(path.join(KIT, 'codex-agents'))) {
@@ -305,7 +292,7 @@ function install() {
 
   console.log('\n— doctor —');
   if (!DRY) spawnSync(process.execPath, [path.join(POD_HOME, 'bin', 'pods-doctor.mjs'), '--home', HOME], { stdio: 'inherit' });
-  console.log('\nNext: Orca → Settings → Experimental → enable orchestration, then see README "Run it in Orca".');
+  console.log('\nNext: in Orca, turn on Settings → AI Capabilities → Orchestration, restart your agent sessions, then just type what you want built.');
 }
 
 // ---------- uninstall ----------

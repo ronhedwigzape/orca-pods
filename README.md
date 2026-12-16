@@ -6,7 +6,7 @@
 
 [![skills.sh](https://skills.sh/b/ronhedwigzape/orca-pods)](https://skills.sh/ronhedwigzape/orca-pods)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
-![Version](https://img.shields.io/badge/version-1.4.0-green.svg)
+![Version](https://img.shields.io/badge/version-1.5.0-green.svg)
 ![Node](https://img.shields.io/badge/node-%E2%89%A518-339933.svg)
 ![Platforms](https://img.shields.io/badge/platform-macOS%20%7C%20Windows%20%7C%20Linux-lightgrey.svg)
 
@@ -51,8 +51,10 @@ with nothing to add per repo.
   issues ACCEPT / REVISE / REJECT.
 - **Cross-model-family checking.** Checkers run a different family (Anthropic, OpenAI,
   Google, …) from makers, because different models catch different mistakes.
-- **Per-task effort.** Each task is rated low / medium / high and launched with that
-  model tier and effort. Planners and verifiers run a level higher, and failures retry a level higher.
+- **Just type what you want.** Pods reads the objective and the mode from your prompt, in any
+  wording. You don't have to say "pods".
+- **Model and effort by gravity.** Each work item is rated light / normal / serious / critical,
+  which sets the minimum model tier and the effort. Failures retry with more effort, then a stronger model.
 - **Verification-first.** A `setup` mode builds a deterministic pass/fail recipe and a
   feature map for your repo. Every implementer and verifier runs it and saves evidence.
 - **Guardrails over prose.** Repeated mistakes become lint rules, types, tests or verify
@@ -110,10 +112,13 @@ Linux. The coordinator then detects your agents on its own and uses default sett
 - Requires Node.js 22.20+ (the skills CLI's minimum).
 - To choose agents yourself, drop `-y` and pick from the list.
 
+Automatic start then relies on the skill's description alone, so it's less dependable than
+with the full install. You can use both: the installer reuses skills already in `~/.agents/skills`.
+
 ### Full install (recommended)
 
-Adds the global worker rules (so workers skip interactive skills), effort defaults,
-Codex helper agents, `models.json` and the health-check doctor.
+Adds the global worker rules (auto-start, and workers skip interactive skills),
+Codex effort defaults and helper agents, `models.json` and the health-check doctor.
 
 **macOS / Linux**
 
@@ -153,8 +158,8 @@ No git? Download the ZIP from GitHub (**Code → Download ZIP**), extract it, an
    Windows: System → Environment Variables). It overrides per-task effort, and the doctor warns you about it.
 2. **Antigravity:** run `agy` once (it offers to migrate an old Gemini CLI config), then
    `/skills` to check that `orca-pods` is listed.
-3. **Fill in model IDs** in `~/.orca-pods/models.json` for the agents you use (see
-   [Configuration](#configuration)). This is optional, but it enables per-task model and effort.
+3. **Models (optional):** run the doctor and look at "Models pods will use". To pin a different
+   one, see [Configuration](#configuration).
 4. **OpenCode:** make sure `"model"` is set in `~/.config/opencode/opencode.json`.
 5. Restart Orca and any open agent sessions.
 
@@ -180,44 +185,46 @@ Once per machine:
 
 ## Usage
 
-### First run in a repo
-
-```text
-Use the orca-pods skill. Mode: setup.
-```
-
-This builds the repo's verification recipe and feature map. Review and merge the
-`pods/setup-…` branch. From then on, every run verifies against it. If you skip
-this step, the first `standard` run does it for you.
-
-### Everyday runs
-
 Open the repo in Orca with a clean working tree, start an agent session in the main
-worktree (Claude if you have it; any supported agent can coordinate), and send a prompt:
+worktree (any supported agent can coordinate), and type what you want:
 
 ```text
-Use the orca-pods skill. Mode: standard.
-Objective: Add offline sync to the React Native app — queue writes while offline,
-replay on reconnect, show sync status in the header.
+Add offline sync: queue writes while offline, replay on reconnect, show status in the header.
 ```
 
 ```text
-Use the orca-pods skill. Mode: quick, no-gate.
-Objective: Fix the date formatting bug in OrderCard (shows UTC instead of local time).
+quick one: OrderCard shows UTC instead of local time
 ```
 
 ```text
-Use the orca-pods skill. Mode: critical.
-Objective: Replace the auth token storage with secure storage and add refresh-token rotation.
+Move the auth token into secure storage and rotate refresh tokens
 ```
 
 ```text
-Use the orca-pods skill. Mode: garden.     # weekly upkeep
-Use the orca-pods skill. Mode: retro.      # every few runs: turn slips into guardrails
-Use the orca-pods skill. Resume from .pods/HANDOFF.md
+this codebase is getting messy, tidy it up
 ```
 
-Shortcuts: `/orca-pods` in Claude Code and Antigravity, `$orca-pods` in Codex.
+The whole prompt is the objective, and the mode is the closest match in meaning:
+
+| You type something like | What happens |
+|---|---|
+| a question, an explanation, a typo or one-line edit | no pods; the agent just does it |
+| "quick", "just", "simple", "small tweak", or a clear small change | `quick` |
+| "add", "build", "refactor", "why does X keep breaking" | `standard` |
+| "be very careful", "this can't break", or anything touching login, payments, data loss or releases | `critical` |
+| "get this repo ready for agents" | `setup` |
+| "clean up", "tech debt", "remove dead code" | `garden` |
+| "what keeps going wrong", "learn from past runs" | `retro` |
+| "have Codex do X", "split this across agents" | Orca's own orchestration skill |
+
+- Pods announces its choice in one line and carries on. Reply "no pods" or another mode to change it.
+- Risk beats wording: "quickly drop the users table" is still `critical`.
+- Torn between two modes, it takes the lighter one and moves up if the work proves bigger.
+- It's the model's judgment, so it can be wrong. It only triggers inside Orca.
+
+The first bigger run in a repo builds its verification recipe first (`setup`). You can still be
+explicit: "use pods, critical", "no pods", "skip the plan" or "Resume from .pods/HANDOFF.md".
+`/orca-pods` works in Claude Code and Antigravity, `$orca-pods` in Codex.
 
 > **Tip:** for a cold start, dictate a couple of minutes of context (goal, what to
 > avoid, what "done" looks like, a good example). The coordinator asks any remaining
@@ -228,13 +235,13 @@ Shortcuts: `/orca-pods` in Claude Code and Antigravity, `$orca-pods` in Codex.
 | Mode | Pipeline | Use for |
 |---|---|---|
 | `quick` | implement → verify | small fixes, ≤ ~3 files |
-| `standard` *(default)* | explore → plan ⇄ critique → **your approval** → per item: tests → implement → verify → final verify | normal features |
+| `standard` | explore → plan ⇄ critique → **your approval** → per item: tests → implement → verify → final verify | normal features |
 | `critical` | standard + best-of-two implementations judged on high-risk items + double final verification | auth, payments, data, architecture |
 | `setup` | builds `.pods/VERIFY.md` + `scripts/verify/*`, a feature map, and the first lint/boundary guardrails | once per repo, before the first real run |
 | `garden` | a scanner logs anti-patterns to `.pods/GARDEN.md`; repeated patterns become guardrails, then get cleaned up | weekly, or after a big push |
 | `retro` | mines learnings and REVISE findings for repeated slips, then proposes the smallest guardrail at the lowest layer | every few runs |
 
-Add `no-gate` to skip the plan-approval step.
+Say "skip the plan" to skip the plan-approval step. Irreversible changes still come to you.
 
 ### What happens during a run
 
@@ -281,15 +288,14 @@ your Orca version. Pods is a policy layer on top of it:
 | Verification recipe, feature map, guardrails, gardening, retro | – | ✅ |
 | Fallback when an agent or family is missing | – | ✅ |
 
-Ask for orchestration *without* saying "pods" and Orca's skill works on its own. Say
-"orca-pods" or name a pods mode and the coordinator loads Orca's guide first, then runs
-the pods pipeline through it. If the two disagree on *how* to run a command, Orca's guide wins.
+Ask for a plain split or hand-off and Orca's skill works on its own. For project work, the
+pods coordinator loads Orca's guide first, then runs the pods pipeline through it. If the two disagree on *how* to run a command, Orca's guide wins.
 
 ### The team
 
 ```text
                          YOU
-                          │  "Use orca-pods. Mode: standard. Objective: …"
+                          │  "Add offline sync to the app"
                           ▼
                   ┌───────────────┐
                   │  COORDINATOR  │  plans the run, assigns agents + effort, owns git,
@@ -329,15 +335,30 @@ up to `maxParallelWorkers`.
 - **Revision loops are capped.** After 2 REVISE rounds the coordinator asks you.
 - **`main` is never touched.** Everything lands on `pods/<slug>`, and you merge it.
 
-### Effort per task
+### Model and effort by gravity
 
-| Agent | How effort is applied |
-|---|---|
-| Claude Code | `--model opus/sonnet/haiku --effort <level>` per worker |
-| Codex | `--model <id> --effort <level>` when Codex model IDs are set; otherwise `~/.codex/config.toml` (medium, high in plan mode, low for helpers) |
-| Antigravity | `--model <id> --effort <level>` when Antigravity model IDs are set; otherwise its default model |
-| Cursor | `--model <id> --effort <level>` when Cursor model IDs are set |
-| OpenCode | its own configured model (Orca doesn't pass a model) |
+| Role | light | normal | serious | critical |
+|---|---|---|---|---|
+| implementer | cheap / low | fast / medium | strong / high | strong / high |
+| verifier | fast / medium | strong / medium | strong / high | strong / xhigh |
+| planner | – | strong / medium | strong / high | strong / high |
+
+The full table is in `skills/orca-pods/SKILL.md` §2. The doctor reads the models Orca lists on
+your machine and sorts them into tiers, taking the newest of each line:
+
+| Tier | Claude | Codex | Gemini (Antigravity) |
+|---|---|---|---|
+| cheap | Haiku | Luna (at least `high` effort, as OpenAI suggests) | – |
+| fast | Sonnet | Terra | Hydrogen |
+| strong | Opus | Sol | Neon |
+| top (only when strong wasn't enough) | Fable | Astra | Carbon |
+
+An agent with no model in the needed tier is skipped for that role. The sorting follows vendor
+guidance as of December 2026 ([Claude](https://code.claude.com/docs/en/model-config),
+[OpenAI](https://learn.chatgpt.com/docs/models),
+[Gemini](https://blog.google/innovation-and-ai/models-and-research/gemini-models/introducing-gemini-4-neon/));
+placing Sol in strong and Astra in top is this kit's reading. Cursor's tiers aren't verified, so
+pin them. OpenCode uses its own configured model.
 
 ### Resilience: when an agent is missing
 
@@ -346,13 +367,14 @@ family each runs, and which ones Orca has enabled. It then fills each role from 
 
 | Role | Preference |
 |---|---|
-| explorer, scanner | antigravity → claude → opencode → cursor → codex |
+| explorer, scanner | antigravity → codex → claude → opencode → cursor |
 | planner | claude → codex → antigravity → cursor → opencode |
-| implementer | codex → claude → cursor → opencode → antigravity |
+| implementer | codex → claude → antigravity → cursor → opencode |
 | plan-critic, test-writer, verifier, judge | first available agent whose **family differs from the maker's** |
 
 - **3+ families:** full diversity, and extra agents add parallel capacity.
 - **2 families:** makers and checkers alternate between them.
+- **Unknown family:** an agent whose model can't be identified never counts as a different family.
 - **1 family:** the checker is still a separate session, uses a stronger tier (for example,
   Opus checks Sonnet) and higher effort, and must show executed test output. The report is flagged SINGLE-FAMILY MODE.
 - **Cursor as a family switch:** with only one family installed, Cursor running a model
@@ -387,9 +409,8 @@ Lauren Tan (pstack, and the GrokBot team's 11,000 PRs a month):
 
 | Key | Purpose |
 |---|---|
-| `claude.strong / fast / cheap` | model aliases or IDs per tier (defaults: `opus`, `sonnet`, `haiku`; set `strong` to `sonnet` on a plan without Opus) |
-| `codex.*`, `antigravity.*`, `cursor.*` | model IDs per tier, taken from each CLI's model menu. Blank = don't pass `--model`/`--effort` |
-| `cursor.altFamily` | a model from a family you don't otherwise have, so Cursor can be your cross-family checker |
+| `<agent>.cheap / fast / strong / top` | pin a model ID for a tier. Blank = the newest one Orca lists. `orca agent models --agent <id>` shows the IDs |
+| `cursor.altFamily`, `antigravity.altFamily` | a model from another family that agent can run, for cross-family checks |
 | `maxParallelWorkers` | parallel workers (start at 3–4) |
 | `reviseLimit` | REVISE rounds before you're asked (default 2) |
 
@@ -410,8 +431,7 @@ reorder the preference table to match.
 | `~/.claude/CLAUDE.md`, `~/.codex/AGENTS.md`, `~/.gemini/AGENTS.md` | appends a short rules block between `<!-- orca-pods:start/end -->` markers; your own text is kept |
 | `~/.config/opencode/AGENTS.md` | gets the block **only if the file already exists** (otherwise OpenCode reads `~/.claude/CLAUDE.md`) |
 | Cursor CLI | nothing (it has no global rules file); the `[ORCA-PODS]` header in each task spec carries the protocol |
-| `~/.claude/settings.json` | adds `"effortLevel": "medium"` only if you have no `effortLevel` |
-| `~/.codex/config.toml` | adds, only if missing: `model_reasoning_effort = "medium"`, `plan_mode_reasoning_effort = "high"`, `[agents] default_subagent_reasoning_effort = "low"` (tagged `# orca-pods`) |
+| `~/.codex/config.toml` | adds, only if missing: `model_reasoning_effort = "medium"`, `plan_mode_reasoning_effort = "high"`, `[agents] default_subagent_reasoning_effort = "medium"` (tagged `# orca-pods`) |
 | `~/.codex/agents/` | adds `explorer_fast.toml` and `reviewer_deep.toml` (kept if present, unless `--force`) |
 | `~/.orca-pods/` | `models.json` (re-installs only **add** keys), `bin/pods-doctor.mjs`, `bin/agents.mjs`, `state.json`, a copy of this README |
 | Old Gemini CLI copies | when upgrading from v1.3 or earlier, removes the pods skills and rules from `~/.gemini/skills` and `~/.gemini/GEMINI.md`, except where another agent shares them |
@@ -423,13 +443,13 @@ Every modified file is backed up first as `<file>.bak-orca-pods-<timestamp>`.
 | Symptom | Fix |
 |---|---|
 | `orca status --json` fails | Open Orca, enable Settings → AI Capabilities → Orchestration (older: Experimental), and run it from a terminal inside Orca |
-| Doctor says `orchestration skill: missing` | Same setting, then **Update** global skills in Orca's Agents settings and restart your sessions |
-| The agent used plain Orca orchestration instead of pods | Say "orca-pods" or a pods mode explicitly; pods only triggers on those words |
+| Doctor says `orchestration skill: not available` | Same setting, then **Update** global skills in Orca's Agents settings and restart your sessions |
+| Pods didn't start when it should have | Say "use pods". If it happens often, check that the doctor shows `rules:yes` for that agent |
+| Pods started for something small | Say "no pods" |
 | A flag is rejected | Tell the coordinator to re-read `orca skills get orchestration --full`, and update Orca's skills if the guide looks old |
 | Codex can't commit | Expected in Codex's sandbox; the coordinator commits worker changes with `git -C <worktree>` |
 | Effort seems ignored in Claude | `CLAUDE_CODE_EFFORT_LEVEL` is set somewhere. Remove it |
-| Antigravity always uses one model | Fill the `antigravity` tiers in `~/.orca-pods/models.json` |
-| Doctor shows `gemini*` with a legacy warning | Gemini CLI is still installed. Pods uses Antigravity first; remove `gemini` unless you rely on a paid Gemini API or Enterprise key |
+| An agent never gets planning or checking work | The doctor found no strong model for it. Pin one in `models.json` if your plan has it |
 | An agent keeps failing | It's marked unavailable for that run automatically. Check its login or quota with the doctor |
 | A worker sits waiting for input | It probably started an interactive skill. Check that the doctor shows `rules: yes` for that agent |
 | Cursor lists the pods skills twice | Cursor loads both `~/.claude/skills` and `~/.codex/skills`; same content, harmless |

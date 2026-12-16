@@ -6,7 +6,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import os from 'node:os';
 import { spawnSync } from 'node:child_process';
-import { AGENTS, SKILLS, MARK_START } from './agents.mjs';
+import { AGENTS, SKILLS, MARK_START, orcaAgents, ORCA } from './agents.mjs';
 
 const args = process.argv.slice(2);
 const opt = (n) => { const i = args.indexOf(n); return i >= 0 ? args[i + 1] : undefined; };
@@ -24,19 +24,56 @@ function onPath(cmd) {
 }
 function run(cmd, cmdArgs, timeout = 8000) {
   const r = spawnSync(cmd, cmdArgs, { encoding: 'utf8', timeout, shell: IS_WIN });
-  return { ok: r.status === 0, out: `${r.stdout || ''}${r.stderr || ''}`.trim().split('\n')[0] || '' };
+  return { ok: r.status === 0, stdout: r.stdout || '', out: `${r.stdout || ''}${r.stderr || ''}`.trim().split('\n')[0] || '' };
 }
 const hasSkills = (rel) => SKILLS.every((s) => fs.existsSync(path.join(H(rel), s, 'SKILL.md')));
 
 // Model family from a model id or "provider/model" string.
 export function familyOf(id = '') {
   const s = id.toLowerCase();
-  if (/anthropic|claude|opus|sonnet|haiku/.test(s)) return 'anthropic';
+  if (/anthropic|claude|opus|sonnet|haiku|fable/.test(s)) return 'anthropic';
   if (/openai|gpt|codex|\bo\d/.test(s)) return 'openai';
   if (/google|gemini/.test(s)) return 'google';
   if (/xai|grok/.test(s)) return 'xai';
   if (/composer|cursor/.test(s)) return 'cursor';
-  return s ? 'other' : 'unknown';
+  const other = s.match(/deepseek|qwen|glm|kimi|mistral|llama|minimax/);
+  return other ? other[0] : 'unknown';
+}
+
+// Which tier a listed model suits. Known model lines first, then the provider's own description.
+export function tierOf(id, desc = '') {
+  const s = id.toLowerCase();
+  if (/orchestrator/.test(s)) return null; // runs its own team
+  // From each vendor's own model guidance, December 2026 (README §6).
+  if (/fable|carbon|astra/.test(s)) return 'top';
+  if (/opus|neon|\bsol\b/.test(s)) return 'strong';
+  if (/sonnet|hydrogen|terra/.test(s)) return 'fast';
+  if (/haiku|luna/.test(s)) return 'cheap';
+  if (/affordable|easier|simpler|quick/i.test(desc)) return 'cheap';
+  if (/balanced|everyday/i.test(desc)) return 'fast';
+  if (/most capable|frontier|complex|toughest/i.test(desc)) return 'strong';
+  return null;
+}
+const version = (id) => (id.match(/\d+/g) || []).slice(0, 2).map(Number);
+const newer = (a, b) => { const x = version(a.id), y = version(b.id); return (y[0] || 0) - (x[0] || 0) || (y[1] || 0) - (x[1] || 0); };
+
+function modelsOf(name) {
+  const r = run(ORCA, ['agent', 'models', '--agent', name, '--json'], 60000);
+  try {
+    const j = JSON.parse(r.stdout);
+    return j.ok ? j.result.models.map((m) => ({ id: m.id, description: m.description || m.label || '', efforts: (m.efforts || []).map((e) => e.value) })) : [];
+  } catch { return []; }
+}
+// Pinned IDs win; otherwise the newest listed model of each tier, from the agent's own family.
+function tiersOf(name, choices, pins = {}) {
+  const home = { claude: 'anthropic', codex: 'openai', antigravity: 'google' }[name];
+  const out = {};
+  for (const tier of ['cheap', 'fast', 'strong', 'top']) {
+    const listed = choices.filter((m) => tierOf(m.id, m.description) === tier && (!home || familyOf(m.id) === home)).sort(newer);
+    const id = pins[tier] || listed[0]?.id;
+    if (id) out[tier] = { id, family: familyOf(id) === 'unknown' && home ? home : familyOf(id), efforts: choices.find((m) => m.id === id)?.efforts || [], pinned: Boolean(pins[tier]), ...(/luna/i.test(id) ? { minEffort: 'high' } : {}) }; // OpenAI suggests High for Luna
+  }
+  return out;
 }
 
 function opencodeModel() {
@@ -51,7 +88,7 @@ function opencodeModel() {
 }
 
 const warnings = [];
-const report = { platform: process.platform, node: process.version, home: HOME, available: {}, families: {}, agents: {}, orca: {}, warnings };
+const report = { platform: process.platform, node: process.version, home: HOME, available: {}, families: {}, tiers: {}, modelChoices: {}, agents: {}, orca: {}, warnings };
 if (Number(process.versions.node.split('.')[0]) < 18) warnings.push(`Node ${process.version} is old; use Node 18+.`);
 
 let models = {};
@@ -60,63 +97,59 @@ try { models = JSON.parse(read(modelsFile)); report.models = models; } catch {
   warnings.push(`${modelsFile} missing or invalid — run the installer.`);
 }
 
+report.orca.cli = onPath(ORCA);
+const inOrca = report.orca.cli ? orcaAgents() : null;
+if (inOrca) report.otherAgents = inOrca.filter((id) => !AGENTS[id]);
+
 for (const [name, a] of Object.entries(AGENTS)) {
-  const installed = onPath(a.bin);
-  if (a.legacy && !installed) continue; // only show legacy Gemini CLI when it's actually there
+  const onShell = onPath(a.bin);
+  const installed = inOrca ? inOrca.includes(name) : onShell;
+  if (a.legacy && !installed) continue;
   const skillsVia = [a.skills, ...a.readsSkills].find(hasSkills) || null;
   let rules;
   if (a.rulesMode === 'none') rules = 'n/a (task header carries protocol)';
   else if (read(H(a.rules)).includes(MARK_START)) rules = 'yes';
-  else if ((a.alsoReadsRules || []).some((rel) => read(H(rel)).includes(MARK_START))) rules = `yes (via ~/${a.alsoReadsRules.find((rel) => read(H(rel)).includes(MARK_START))})`;
   else if (a.rulesMode === 'fallback' && !fs.existsSync(H(a.rules)) && read(H(a.fallbackRules)).includes(MARK_START)) rules = `yes (via ~/${a.fallbackRules})`;
   else rules = 'no';
 
   let family;
-  if (name === 'antigravity') {
-    const ids = models.antigravity ? [models.antigravity.strong, models.antigravity.fast, models.antigravity.cheap].filter(Boolean) : [];
-    const fams = [...new Set(ids.map(familyOf))];
-    family = fams.length > 1 ? `per launch (${fams.join('/')})` : fams[0] || a.family;
-  } else if (a.family) family = a.family;
+  if (name === 'claude') family = 'anthropic';
+  else if (name === 'codex') family = 'openai';
+  else if (name === 'gemini' || name === 'antigravity') family = 'google';
   else if (name === 'opencode') { const m = opencodeModel(); family = familyOf(m); report.agents.opencodeModel = m || '(not set in opencode.json)'; }
   else family = 'chosen per launch via models.json cursor tiers';
 
-  report.agents[name] = { legacy: !!a.legacy, installed, version: installed ? run(a.bin, ['--version']).out : '', skills: skillsVia ? `yes (~/${skillsVia})` : 'no', rules, family };
+  report.agents[name] = { installed, version: !installed ? '' : onShell ? run(a.bin, ['--version']).out : 'installed (found by Orca)', skills: skillsVia ? `yes (~/${skillsVia})` : 'no', rules, family };
   report.available[name] = installed;
   if (installed) report.families[name] = family;
+  if (installed && inOrca && ['claude', 'codex', 'antigravity', 'cursor'].includes(name)) {
+    const choices = modelsOf(name);
+    report.modelChoices[name] = choices;
+    report.tiers[name] = tiersOf(name, choices, models[name]);
+    if (!choices.length) warnings.push(`${name}: Orca returned no model list, so it only gets light and normal work unless you pin models in models.json.`);
+    else if (!report.tiers[name].strong && !report.tiers[name].top) warnings.push(`${name}: no model rated strong is listed, so it won't get planning, checking or serious work. Pin one in models.json if you have it.`);
+  }
   if (installed && !skillsVia) warnings.push(`${name}: orca-pods skills not found — run the installer (add --with ${name} for extras).`);
   if (installed && rules === 'no') warnings.push(`${name}: rules block missing in ~/${a.rules} — run the installer.`);
 }
 
-if (report.available.opencode && ['unknown', 'other'].includes(report.families.opencode)) {
-  warnings.push('opencode: couldn\'t tell its model family from opencode.json; the coordinator will treat it as a separate family. Set "model" in ~/.config/opencode/opencode.json.');
-}
-if (report.available.cursor && !(models.cursor && (models.cursor.strong || models.cursor.fast))) {
-  warnings.push('cursor: no model IDs in models.json "cursor" tiers, so Cursor workers use their default model and the coordinator can\'t pick their family. Fill them in to use Cursor for cross-family checks.');
-}
-if (report.available.codex && !(models.codex && models.codex.fast)) {
-  warnings.push('codex: model IDs blank in models.json, so Codex uses ~/.codex/config.toml effort (no per-task effort).');
+if (report.available.opencode && report.families.opencode === 'unknown') {
+  warnings.push('opencode: couldn\'t tell its model family from opencode.json; so it never counts as a cross-family checker. Set "model" in ~/.config/opencode/opencode.json(c).');
 }
 if (process.env.CLAUDE_CODE_EFFORT_LEVEL) {
   warnings.push(`CLAUDE_CODE_EFFORT_LEVEL=${process.env.CLAUDE_CODE_EFFORT_LEVEL} is set and overrides per-task effort. Remove it.`);
 }
 
-const ORCA = ['orca', 'orca-ide'].find(onPath);
-report.orca.cli = ORCA || false;
-const ENABLE_HINT = 'Enable Orchestration in Orca Settings → AI Capabilities (older builds: Settings → Experimental).';
-if (ORCA) {
+if (report.orca.cli) {
   const s = run(ORCA, ['status', '--json']);
   report.orca.status = s.ok ? 'ok' : `failed: ${s.out}`;
-  if (!s.ok) warnings.push(`\`${ORCA} status --json\` failed: open Orca. ${ENABLE_HINT}`);
-  const g = spawnSync(ORCA, ['skills', 'get', 'orchestration'], { encoding: 'utf8', timeout: 8000, shell: IS_WIN });
-  const ok = g.status === 0 && (g.stdout || '').trim().length > 50;
-  report.orca.orchestrationSkill = ok ? 'available' : 'missing';
-  if (!ok) warnings.push(`Orca's built-in orchestration skill isn't available (\`${ORCA} skills get orchestration\` failed). ${ENABLE_HINT} Pods relies on it for the mechanics.`);
+  if (!s.ok) warnings.push('`orca status --json` failed: open Orca and try again.');
+  report.orca.orchestration = /^name: orchestration/m.test(run(ORCA, ['skills', 'get', 'orchestration'], 20000).stdout);
+  if (!report.orca.orchestration) warnings.push('Orca\'s orchestration guide is not available: turn on Settings → AI Capabilities → Orchestration (Experimental on older builds), or update Orca.');
 } else warnings.push('`orca` CLI not on PATH in this shell — run the doctor from a terminal inside Orca.');
 
-const fams = new Set(Object.values(report.families).filter((f) => !f.startsWith('chosen') && !f.startsWith('per launch')));
-if (Object.values(report.families).some((f) => f.startsWith('per launch'))) fams.add('multi');
-if (report.available.gemini) warnings.push('Gemini CLI is legacy (consumer access ended June 2026). Prefer Antigravity CLI (agy); keep gemini only if you use a paid Gemini API or Enterprise key.');
-if (report.available.cursor) fams.add('cursor-any');
+const fams = new Set(Object.values(report.families).filter((f) => !f.startsWith('chosen') && f !== 'unknown'));
+for (const t of Object.values(report.tiers)) for (const m of Object.values(t)) if (m.family !== 'unknown') fams.add(m.family);
 const count = Object.values(report.available).filter(Boolean).length;
 report.mode = count === 0 ? 'none' : fams.size >= 2 ? 'multi-family' : 'single-family';
 
@@ -125,10 +158,13 @@ else {
   console.log(`orca-pods doctor — ${report.platform}, Node ${report.node}`);
   for (const [n, c] of Object.entries(report.agents)) {
     if (typeof c !== 'object') continue;
-    console.log(`  ${c.installed ? '✔' : '✘'} ${(n + (c.legacy ? '*' : '')).padEnd(11)} ${(c.installed ? c.version : 'not installed').padEnd(26)} family:${c.installed ? c.family : '-'}  skills:${c.skills}  rules:${c.rules}`);
+    console.log(`  ${c.installed ? '✔' : '✘'} ${n.padEnd(11)} ${(c.installed ? c.version : 'not installed').padEnd(26)} family:${c.installed ? c.family : '-'}  skills:${c.skills}  rules:${c.rules}`);
   }
-  console.log(`  orca CLI: ${report.orca.cli || 'not found'}${report.orca.status ? `  status: ${report.orca.status}` : ''}${report.orca.orchestrationSkill ? `  orchestration skill: ${report.orca.orchestrationSkill}` : ''}`);
+  console.log(`  orca CLI: ${report.orca.cli ? 'found' : 'not found'}${report.orca.status ? `  status: ${report.orca.status}` : ''}`);
+  console.log(`  orchestration skill: ${report.orca.orchestration ? 'available' : 'not available'}`);
   console.log(`  mode: ${report.mode}`);
+  if (Object.keys(report.tiers).length) console.log('\nModels pods will use:');
+  for (const [n, t] of Object.entries(report.tiers)) console.log(`  ${n.padEnd(11)} ${['cheap', 'fast', 'strong', 'top'].map((k) => `${k}: ${t[k]?.id || '-'}${t[k]?.pinned ? ' (pinned)' : ''}`).join('   ')}`);
   if (warnings.length) { console.log('\nWarnings:'); warnings.forEach((w) => console.log(`  - ${w}`)); }
 }
 process.exit(count === 0 ? 2 : 0);

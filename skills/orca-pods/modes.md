@@ -1,9 +1,12 @@
 # Orca Pods — modes
 
-Pick the mode from the user's request. Default: `standard`.
+The mode comes from the prompt's meaning (`SKILL.md` §1). Models and effort come from
+each item's gravity (`SKILL.md` §2).
 
 ## quick — small change, ≤ ~3 files, low risk
 `implement → verify`. No brief, no plan gate. The verifier writes any missing tests.
+If it turns out to touch a one-way door, stop and gate it. If it outgrows ~3 files,
+say so and continue as `standard`.
 
 ## standard — normal feature or fix
 1. **Brief (cold start).** If the request is short or ambiguous, ask the user the
@@ -19,7 +22,7 @@ Pick the mode from the user's request. Default: `standard`.
    group them by shared root cause first, so two workers never fix the same cause.
 4. **Plan** (planner) ⇄ **critique** (plan-critic, other family). Merge both into
    `.pods/PLAN.md`: work items with files, testable acceptance criteria, risk,
-   effort, dependencies, parallel-safe, **door type** (one-way/two-way), and the
+   gravity, dependencies, parallel-safe, **door type** (one-way/two-way), and the
    exemplars to follow.
 5. **Plan gate** (unless `no-gate`) → the user approves PLAN.md.
 6. **Per item** (parallel-safe items run in parallel, up to `maxParallelWorkers`):

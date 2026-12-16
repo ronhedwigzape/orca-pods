@@ -5,7 +5,7 @@ workers with Orca's dispatch path that injects its lifecycle preamble (see Orca'
 guide), then put this pods header first in the task text:
 
 ```
-[ORCA-PODS] ROLE: <role>  ITEM: <item-id>  EFFORT: <low|medium|high>  DOOR: <one-way|two-way>
+[ORCA-PODS] ROLE: <role>  ITEM: <item-id>  GRAVITY: <light|normal|serious|critical>  EFFORT: <low|medium|high|xhigh>  DOOR: <one-way|two-way>
 Follow Orca's orchestration lifecycle (from your launch preamble, or
 `orca skills get orchestration`) and the orca-pods-worker skill. One task, this
 session only. Stay in scope. This spec is the approved design: don't run
@@ -32,7 +32,7 @@ you saw; risks.
 <header>
 Objective + brief: <paste BRIEF>   Map: <paste MAP>
 Plan small work items: id, title, files, testable acceptance criteria, risk,
-effort, depends-on, parallel-safe, door type, exemplars. Group issues by root
+gravity, depends-on, parallel-safe, door type, exemplars. Group issues by root
 cause. No code. RESULT: PLAN
 ```
 
