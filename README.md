@@ -6,7 +6,7 @@
 
 [![skills.sh](https://skills.sh/b/ronhedwigzape/orca-pods)](https://skills.sh/ronhedwigzape/orca-pods)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
-![Version](https://img.shields.io/badge/version-1.5.0-green.svg)
+![Version](https://img.shields.io/badge/version-1.6.0-green.svg)
 ![Node](https://img.shields.io/badge/node-%E2%89%A518-339933.svg)
 ![Platforms](https://img.shields.io/badge/platform-macOS%20%7C%20Windows%20%7C%20Linux-lightgrey.svg)
 
@@ -150,6 +150,8 @@ No git? Download the ZIP from GitHub (**Code → Download ZIP**), extract it, an
 | `--with opencode,cursor` | Include extras even if their CLI isn't on `PATH` yet (they're auto-detected when they are) |
 | `--with gemini` | Also install for legacy Gemini CLI. Google ended consumer access in June 2026; it still works with paid Gemini API or Enterprise keys |
 | `--force` | Replace Codex agent files you already have |
+| `--auto-update` | Opt in to weekly automatic updates (needs a git clone). See [Updating](#updating-and-uninstalling) |
+| `--no-auto-update` | Turn weekly automatic updates off again |
 | `--uninstall` | Remove everything the kit added |
 
 ### After installing
@@ -482,16 +484,55 @@ and doctor to handle it.
 
 ## Updating and uninstalling
 
-```bash
-cd orca-pods
-git pull
-node install.mjs              # update; safe to re-run
-node install.mjs --uninstall  # remove everything the kit added
+### Update notice
+
+Orca Pods tells you when a new version is out. At the start of a run, at most once a day,
+the coordinator checks the latest version on GitHub. If yours is older, it shows one line
+like this and carries on:
+
+```text
+Orca Pods v1.7.0 is available (you have v1.6.0). Update: npx skills update -g orca-pods orca-pods-worker …
 ```
 
-Uninstalling removes the skills, rules blocks, Codex agents, `~/.orca-pods` and the
-settings keys the installer added. Backups stay next to the files that changed.
-See [CHANGELOG.md](CHANGELOG.md) for what changed in each version.
+It never updates anything by itself, and it stays silent when you're offline. The doctor shows
+your version too. To turn the check off, set `ORCA_PODS_NO_UPDATE_CHECK=1`.
+
+### Update by hand
+
+```bash
+# Installed with npx skills
+npx skills check                                  # see whether updates are available
+npx skills update -g orca-pods orca-pods-worker   # update both skills
+
+# Installed with the full installer
+cd orca-pods && git pull && node install.mjs      # safe to re-run
+```
+
+### Automatic updates (opt-in)
+
+```bash
+cd orca-pods
+node install.mjs --auto-update      # turn on
+node install.mjs --no-auto-update   # turn off
+```
+
+Once a week (Monday 10:17 local time) this runs `git pull --ff-only` in your clone, then
+the installer, and `npx skills update` if you also installed with npx. It uses launchd on
+macOS, Task Scheduler on Windows and cron on Linux, and logs to `~/.orca-pods/autoupdate.log`.
+It needs the kit as a git clone (not a ZIP) and stops harmlessly if you've changed files in the clone.
+
+> **Note:** automatic updates mean new skill instructions reach your agents without you
+> reviewing them first. If you'd rather read each release, keep this off and update by hand
+> after checking the [changelog](CHANGELOG.md).
+
+### Uninstall
+
+```bash
+cd orca-pods && node install.mjs --uninstall
+```
+
+This removes the skills, rules blocks, Codex agents, the auto-update job, `~/.orca-pods`, and
+the settings keys the installer added. Backups stay next to the files that changed.
 
 ## Contributing
 

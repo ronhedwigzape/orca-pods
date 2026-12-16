@@ -4,6 +4,17 @@ All notable changes to this project are documented here. The format is based on
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project follows
 [Semantic Versioning](https://semver.org/).
 
+## [1.6.0] - 2026-12-16
+
+### Added
+- Update notice: at the start of a run (at most once a day) the coordinator checks GitHub and,
+  if a newer version exists, shows one line with the update command. It never installs anything,
+  and it's silent offline. Opt out with `ORCA_PODS_NO_UPDATE_CHECK=1`.
+- Version numbers: a `VERSION` file and a version marker in both skills; the doctor shows the
+  installed version and whether an update is available.
+- Opt-in weekly auto-update: `node install.mjs --auto-update` (launchd on macOS, Task Scheduler on
+  Windows, cron on Linux), turned off with `--no-auto-update` or `--uninstall`.
+
 ## [1.5.0] - 2026-12-16
 
 ### Added
@@ -67,4 +78,5 @@ All notable changes to this project are documented here. The format is based on
 - First release: coordinator and worker skills, maker–checker pipeline, per-task effort,
   vendor fallback, cross-platform installer with backup and uninstall, and the doctor.
 
+[1.6.0]: https://github.com/ronhedwigzape/orca-pods/releases/tag/v1.6.0
 [1.4.0]: https://github.com/ronhedwigzape/orca-pods/releases/tag/v1.4.0

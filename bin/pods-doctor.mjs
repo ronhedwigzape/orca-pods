@@ -148,6 +148,19 @@ if (report.orca.cli) {
   if (!report.orca.orchestration) warnings.push('Orca\'s orchestration guide is not available: turn on Settings → AI Capabilities → Orchestration (Experimental on older builds), or update Orca.');
 } else warnings.push('`orca` CLI not on PATH in this shell — run the doctor from a terminal inside Orca.');
 
+// Update notice: ask the installed skill's own checker (once-a-day cache, silent offline).
+{
+  const rel = Object.values(AGENTS).flatMap((a) => [a.skills, ...a.readsSkills]).find((r) => fs.existsSync(path.join(H(r), 'orca-pods', 'scripts', 'check-update.mjs')));
+  if (rel) {
+    const r = spawnSync(process.execPath, [path.join(H(rel), 'orca-pods', 'scripts', 'check-update.mjs'), '--json'], { encoding: 'utf8', timeout: 10000 });
+    try { report.update = JSON.parse(r.stdout); } catch { /* offline */ }
+  }
+  let state = {};
+  try { state = JSON.parse(read(H('.orca-pods/state.json')) || '{}'); } catch { /* none */ }
+  report.autoUpdate = state.autoUpdate || null;
+  if (report.update?.update) warnings.push(`Orca Pods v${report.update.latest} is available (you have v${report.update.installed}). Update: npx skills update -g orca-pods orca-pods-worker, or git pull && node install.mjs.`);
+}
+
 const fams = new Set(Object.values(report.families).filter((f) => !f.startsWith('chosen') && f !== 'unknown'));
 for (const t of Object.values(report.tiers)) for (const m of Object.values(t)) if (m.family !== 'unknown') fams.add(m.family);
 const count = Object.values(report.available).filter(Boolean).length;
@@ -163,6 +176,7 @@ else {
   console.log(`  orca CLI: ${report.orca.cli ? 'found' : 'not found'}${report.orca.status ? `  status: ${report.orca.status}` : ''}`);
   console.log(`  orchestration skill: ${report.orca.orchestration ? 'available' : 'not available'}`);
   console.log(`  mode: ${report.mode}`);
+  if (report.update?.installed) console.log(`  version: ${report.update.installed}${report.update.update ? `  →  v${report.update.latest} available` : report.update.latest ? '  (up to date)' : ''}   auto-update: ${report.autoUpdate ? `on (${report.autoUpdate.schedule})` : 'off'}`);
   if (Object.keys(report.tiers).length) console.log('\nModels pods will use:');
   for (const [n, t] of Object.entries(report.tiers)) console.log(`  ${n.padEnd(11)} ${['cheap', 'fast', 'strong', 'top'].map((k) => `${k}: ${t[k]?.id || '-'}${t[k]?.pinned ? ' (pinned)' : ''}`).join('   ')}`);
   if (warnings.length) { console.log('\nWarnings:'); warnings.forEach((w) => console.log(`  - ${w}`)); }

@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// orca-pods installer v1.5 — macOS, Windows, Linux. Requires Node 18+.
+// orca-pods installer v1.6 — macOS, Windows, Linux. Requires Node 18+.
 //
 //   node install.mjs                      install / update (safe to re-run)
 //   node install.mjs --dry-run            preview, change nothing
@@ -7,6 +7,8 @@
 //   node install.mjs --with opencode,cursor   include extra agents even if their CLI isn't on PATH
 //   node install.mjs --with gemini        also install for legacy Gemini CLI
 //   node install.mjs --force              replace Codex agent files you already have
+//   node install.mjs --auto-update        opt in: update weekly by itself (needs a git clone)
+//   node install.mjs --no-auto-update     turn weekly auto-update off again
 //   node install.mjs --uninstall          remove everything this kit added
 //
 // Every file it modifies is backed up first as <file>.bak-orca-pods-<timestamp>.
@@ -18,7 +20,7 @@ import { spawnSync } from 'node:child_process';
 import { AGENTS, SKILLS, orcaAgents, MARK_START, MARK_END } from './bin/agents.mjs';
 
 const KIT = path.dirname(fileURLToPath(import.meta.url));
-const VERSION = '1.5.0';
+const VERSION = '1.6.0';
 const args = process.argv.slice(2);
 const has = (n) => args.includes(n);
 const opt = (n) => { const i = args.indexOf(n); return i >= 0 ? args[i + 1] : undefined; };
@@ -26,6 +28,8 @@ const opt = (n) => { const i = args.indexOf(n); return i >= 0 ? args[i + 1] : un
 const HOME = path.resolve(opt('--home') || os.homedir());
 const DRY = has('--dry-run');
 const FORCE = has('--force');
+const AUTO_ON = has('--auto-update');
+const AUTO_OFF = has('--no-auto-update');
 const ALL = has('--all');
 const WITH = (opt('--with') || '').split(',').map((s) => s.trim()).filter(Boolean);
 const UNINSTALL = has('--uninstall');
@@ -178,6 +182,98 @@ function mergeModels() {
   log(`  merged  ${file} (added: ${added.join(', ')}; your values kept)`);
 }
 
+// ---------- opt-in weekly auto-update ----------
+// Runs `git pull --ff-only` in this clone, then this installer (and `npx skills update` for
+// skills installed with npx). Never on by default; --no-auto-update or --uninstall removes it.
+const JOB = 'com.orca-pods.autoupdate';
+const WIN_TASK = 'OrcaPodsAutoUpdate';
+const CRON_TAG = '# orca-pods-autoupdate';
+const SCHEDULE = 'weekly, Monday 10:17 local time';
+
+function which(cmd) {
+  const r = IS_WIN ? spawnSync('where', [cmd], { encoding: 'utf8' }) : spawnSync('sh', ['-c', `command -v ${cmd}`], { encoding: 'utf8' });
+  return r.status === 0 ? r.stdout.split(/\r?\n/)[0].trim() : null;
+}
+function sh(cmd, cmdArgs, input) {
+  if (DRY) { log(`  would run: ${cmd} ${cmdArgs.join(' ')}`); return { status: 0, stdout: '', stderr: '' }; }
+  return spawnSync(cmd, cmdArgs, { encoding: 'utf8', input });
+}
+
+function enableAutoUpdate(state) {
+  log('• auto-update');
+  if (!fs.existsSync(path.join(KIT, '.git'))) {
+    log('  SKIP    auto-update needs this kit as a git clone: git clone https://github.com/ronhedwigzape/orca-pods.git, then run --auto-update from there.');
+    return;
+  }
+  const git = which('git');
+  if (!git) { log('  SKIP    git not found on PATH.'); return; }
+  const node = process.execPath;
+  const npx = which('npx');
+  const npxSkills = npx && SKILLS.every((s) => fs.existsSync(H(`.agents/skills/${s}/SKILL.md`)));
+  const logFile = path.join(POD_HOME, 'autoupdate.log');
+  const dirs = [...new Set([path.dirname(node), path.dirname(git), npx && path.dirname(npx)].filter(Boolean))];
+  let script;
+  if (IS_WIN) {
+    script = path.join(POD_HOME, 'autoupdate.cmd');
+    write(script, ['@echo off', 'REM orca-pods weekly auto-update. Turn off: node install.mjs --no-auto-update',
+      `set "PATH=${dirs.join(';')};%PATH%"`, `echo == %date% %time% >> "${logFile}"`,
+      `"${git}" -C "${KIT}" pull --ff-only >> "${logFile}" 2>&1 && "${node}" "${path.join(KIT, 'install.mjs')}" >> "${logFile}" 2>&1`,
+      ...(npxSkills ? [`call "${npx}" -y skills update -g orca-pods orca-pods-worker >> "${logFile}" 2>&1`] : []), ''].join('\r\n'));
+    const r = sh('schtasks', ['/Create', '/F', '/SC', 'WEEKLY', '/D', 'MON', '/ST', '10:17', '/TN', WIN_TASK, '/TR', script]);
+    if (r.status !== 0) { log(`  FAILED  Task Scheduler: ${(r.stderr || r.stdout).trim()}`); return; }
+  } else {
+    script = path.join(POD_HOME, 'autoupdate.sh');
+    write(script, ['#!/bin/sh', '# orca-pods weekly auto-update. Turn off: node install.mjs --no-auto-update',
+      `export PATH="${dirs.join(':')}:$PATH"`, `echo "== $(date)" >> "${logFile}"`,
+      `"${git}" -C "${KIT}" pull --ff-only >> "${logFile}" 2>&1 && "${node}" "${path.join(KIT, 'install.mjs')}" >> "${logFile}" 2>&1`,
+      ...(npxSkills ? [`"${npx}" -y skills update -g orca-pods orca-pods-worker >> "${logFile}" 2>&1`] : []), ''].join('\n'));
+    if (!DRY) fs.chmodSync(script, 0o755);
+    if (process.platform === 'darwin') {
+      const plist = H(`Library/LaunchAgents/${JOB}.plist`);
+      write(plist, `<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0"><dict>
+  <key>Label</key><string>${JOB}</string>
+  <key>ProgramArguments</key><array><string>/bin/sh</string><string>${script}</string></array>
+  <key>StartCalendarInterval</key><dict><key>Weekday</key><integer>1</integer><key>Hour</key><integer>10</integer><key>Minute</key><integer>17</integer></dict>
+  <key>RunAtLoad</key><false/>
+</dict></plist>
+`);
+      const uid = String(process.getuid());
+      sh('launchctl', ['bootout', `gui/${uid}/${JOB}`]);
+      let r = sh('launchctl', ['bootstrap', `gui/${uid}`, plist]);
+      if (r.status !== 0) r = sh('launchctl', ['load', '-w', plist]);
+      if (r.status !== 0) { log(`  FAILED  launchd: ${(r.stderr || r.stdout).trim()}`); return; }
+    } else {
+      if (!which('crontab')) { log('  SKIP    crontab not found; add this weekly job yourself: ' + script); return; }
+      const cur = DRY ? '' : spawnSync('crontab', ['-l'], { encoding: 'utf8' }).stdout || '';
+      const kept = cur.split('\n').filter((l) => l.trim() && !l.includes(CRON_TAG));
+      const r = sh('crontab', ['-'], [...kept, `17 10 * * 1 /bin/sh "${script}" ${CRON_TAG}`, ''].join('\n'));
+      if (r.status !== 0) { log(`  FAILED  crontab: ${(r.stderr || r.stdout).trim()}`); return; }
+    }
+  }
+  state.autoUpdate = { schedule: SCHEDULE, script, log: logFile, kit: KIT, npxSkills: Boolean(npxSkills) };
+  log(`  on      ${SCHEDULE}. Log: ${logFile}. Turn off: node install.mjs --no-auto-update`);
+}
+
+function disableAutoUpdate(state) {
+  if (!state.autoUpdate && !AUTO_OFF) return;
+  log('• auto-update');
+  if (IS_WIN) sh('schtasks', ['/Delete', '/F', '/TN', WIN_TASK]);
+  else if (process.platform === 'darwin') {
+    const plist = H(`Library/LaunchAgents/${JOB}.plist`);
+    const r = sh('launchctl', ['bootout', `gui/${String(process.getuid())}/${JOB}`]);
+    if (r.status !== 0) sh('launchctl', ['unload', '-w', plist]);
+    if (fs.existsSync(plist) && !DRY) fs.rmSync(plist);
+  } else if (which('crontab')) {
+    const cur = DRY ? '' : spawnSync('crontab', ['-l'], { encoding: 'utf8' }).stdout || '';
+    if (cur.includes(CRON_TAG)) sh('crontab', ['-'], cur.split('\n').filter((l) => !l.includes(CRON_TAG)).join('\n'));
+  }
+  for (const f of ['autoupdate.sh', 'autoupdate.cmd']) { const p = path.join(POD_HOME, f); if (fs.existsSync(p) && !DRY) fs.rmSync(p); }
+  delete state.autoUpdate;
+  log('  off     weekly auto-update removed');
+}
+
 // ---------- install ----------
 function removeCopies(dir, why) {
   for (const s of SKILLS) {
@@ -289,6 +385,9 @@ function install() {
   state.installedAt = new Date().toISOString();
   state.kitVersion = VERSION;
   state.agents = t.map(([n]) => n);
+  if (AUTO_OFF) disableAutoUpdate(state);
+  else if (AUTO_ON) enableAutoUpdate(state);
+  else if (state.autoUpdate) log(`• auto-update: on (${state.autoUpdate.schedule}). Turn off: node install.mjs --no-auto-update`);
   write(STATE_FILE, `${JSON.stringify(state, null, 2)}\n`);
 
   console.log('\n— doctor —');
@@ -300,6 +399,7 @@ function install() {
 function uninstall() {
   const state = loadState();
   log(`Removing orca-pods from ${HOME}`);
+  disableAutoUpdate(state);
   const seen = new Set();
   for (const [name, a] of Object.entries(AGENTS)) {
     const dir = H(a.skills);
