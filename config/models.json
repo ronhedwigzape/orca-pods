@@ -1,0 +1,28 @@
+{
+  "_help": "Model IDs the orca-pods coordinator passes to Orca's --model flag, per agent and tier. Blank = don't pass --model/--effort; the agent's own config decides.",
+  "claude": {
+    "strong": "opus",
+    "fast": "sonnet",
+    "cheap": "haiku"
+  },
+  "codex": {
+    "strong": "",
+    "fast": "",
+    "cheap": ""
+  },
+  "gemini": {
+    "_note": "Orca doesn't pass --model/--effort to Gemini. Set Gemini CLI to Auto with /model."
+  },
+  "cursor": {
+    "_note": "Cursor CLI can run several model families. Fill IDs from `cursor-agent --list-models` (or its /model menu). The family is inferred from the ID (claude/gpt/gemini/grok/composer).",
+    "strong": "",
+    "fast": "",
+    "cheap": "",
+    "altFamily": ""
+  },
+  "opencode": {
+    "_note": "Orca doesn't pass --model to OpenCode. Its family comes from \"model\" in ~/.config/opencode/opencode.json."
+  },
+  "maxParallelWorkers": 4,
+  "reviseLimit": 2
+}

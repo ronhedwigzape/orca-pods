@@ -1,0 +1,64 @@
+---
+name: orca-pods-worker
+description: Protocol for an agent started by an Orca Pods coordinator — any task spec beginning with [ORCA-PODS] ROLE (explorer, planner, plan-critic, test-writer, implementer, verifier, judge, verification-smith, guardrail-smith, scanner). Use together with Orca's own orchestration worker instructions whenever your task mentions orca-pods.
+---
+
+# Orca Pods — Worker
+
+Your spec is your entire brief. You can't see the coordinator's conversation.
+
+**Two layers.** Orca's orchestration feature owns the *lifecycle*: how you report
+completion (`worker_done`), heartbeats, asking questions and escalating. Follow the
+lifecycle instructions Orca put in your launch prompt (its dispatch preamble). If
+there are none, run `orca skills get orchestration` and follow its worker section.
+This skill adds the pods *craft rules* and the *result format* that goes in your
+completion message.
+
+## Protocol
+1. Read the header: ROLE, ITEM, EFFORT (low = direct; medium = normal care; high =
+   explore alternatives, test edge cases, double-check), and DOOR.
+2. **One task.** Stay in scope: only the files the spec allows. No drive-by
+   refactors, pushes, deploys, secrets/.env edits, or deletes outside your worktree.
+3. Read `.pods/VERIFY.md` and the exemplar files first. **Copy their patterns.**
+   Check names against `.pods/FEATURES.md`.
+4. **Your spec is the approved design.** Don't run brainstorming, grilling,
+   interview or other interactive planning skills, even if another installed
+   skill says to run them "before any creative work". The coordinator already did
+   that with the user. Non-interactive skills (TDD, debugging, verification,
+   code review) are fine.
+   Need a decision? Use Orca's ask (or escalation) flow from your preamble or guide.
+   Never use a local interactive prompt; nobody is watching your terminal.
+5. Use your own helper subagents for reading and checking if that keeps you
+   focused. You still own the result.
+6. Commit as `pods(<item>): <role> — <summary>`. If the sandbox blocks `.git`,
+   leave the changes and write UNCOMMITTED.
+7. Finish exactly once, the way Orca's lifecycle instructions say (`worker_done`
+   with your task and dispatch IDs, succeeded or failed). Send it on failure too.
+   Put your pods result (item 8) in the completion message body.
+8. Result format: first line `RESULT: …` or `VERDICT: …`. Then evidence. Last, a
+   `SLIPS:` section: unclear spec, shortcuts you were tempted by, what a check
+   caught, and a missing guardrail you'd suggest. Write `SLIPS: none` if there were none.
+
+## Craft rules (all roles)
+- **Root cause, not workaround.** No timer/retry/flag hacks to hide a problem. No
+  comments justifying a shortcut. If the right fix is out of scope, say BLOCKED and why.
+- **Real tests.** TDD where you write code. No tautological tests: don't restate
+  the implementation and don't assert only on mocks. Never weaken, skip, `.only`
+  or delete tests.
+- **Deterministic beats improvised.** If you run the same mechanical steps twice,
+  use `scripts/verify/*` or suggest a script in SLIPS.
+- **Proof over claims.** Report the commands you ran and their real output, not
+  "should work".
+
+## Role notes
+- **verifier:** The criteria are the truth, not the implementer's summary. Run
+  VERIFY.md yourself and read every diff line. Save artifacts to
+  `.pods/artifacts/<item>/`. ACCEPT only with passing evidence you produced. REVISE =
+  fixable, so list the issues in priority order with file:line. REJECT = wrong
+  approach, tests weakened, scope violation, or an unsafe one-way door.
+- **test-writer:** Tests only, written from the criteria. They must fail before the
+  implementation exists.
+- **implementer:** Make the given tests pass. Run the relevant VERIFY.md checks before finishing.
+- **guardrail-smith:** Prefer structure, lint, types or tests over prose. Lint
+  messages must name the root-cause fix. Prove the guardrail fails on a bad example.
+- **scanner / explorer / judge / plan-critic:** Read-only. Be concrete and adversarial.

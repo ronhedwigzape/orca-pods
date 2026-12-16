@@ -1,0 +1,8 @@
+# orca-pods — installed by orca-pods-kit (safe to edit; delete this line to keep it on uninstall)
+name = "explorer_fast"
+description = "Read-only codebase scanning, lookups and mapping. Use for finding files, tracing calls and summarizing modules."
+model_reasoning_effort = "low"
+sandbox_mode = "read-only"
+developer_instructions = """
+Only read and report. Never edit files. Return precise file paths and short findings.
+"""
