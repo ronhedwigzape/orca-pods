@@ -1,0 +1,34 @@
+# Contributing to Orca Pods
+
+Thanks for helping improve Orca Pods.
+
+## Reporting issues
+
+Open an issue with:
+- your OS, Orca version and the agent CLIs you use (`node ~/.orca-pods/bin/pods-doctor.mjs` prints all of this)
+- the pods mode and prompt you ran
+- what happened, and what you expected (the relevant part of `.pods/REPORT.md` or `.pods/RUN.md` helps a lot)
+
+## Proposing changes
+
+1. Fork the repo and create a branch.
+2. Keep skill changes **small and specific**: each new rule should prevent one mistake
+   you actually saw. Where possible, prefer a deterministic check (a script or lint) to new prose.
+3. Don't hard-code Orca orchestration commands in the skills. They come from
+   `orca skills get orchestration`, so they stay in step with Orca.
+4. Test the installer against a throwaway home folder before opening a pull request:
+
+   ```bash
+   node install.mjs --home /tmp/pods-test --all --dry-run
+   node install.mjs --home /tmp/pods-test --all
+   node install.mjs --home /tmp/pods-test --uninstall
+   ```
+
+5. Add an entry under a new version in `CHANGELOG.md`.
+6. Open a pull request that explains the problem and how you tested the change.
+
+## Adding an agent
+
+Add it to `bin/agents.mjs` (skills folder, rules file, model family) and to the
+agent and role tables in `skills/orca-pods/SKILL.md`, then update the README's
+*Supported agents* table.

@@ -1,0 +1,52 @@
+# Changelog
+
+All notable changes to this project are documented here. The format is based on
+[Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project follows
+[Semantic Versioning](https://semver.org/).
+
+## [1.4.0] - 2026-12-16
+
+### Added
+- Antigravity CLI (`agy`) as a core agent. Skills go in `~/.gemini/config/skills`, rules in `~/.gemini/AGENTS.md`.
+- `--with gemini` to install for legacy Gemini CLI (paid API / Enterprise keys only).
+- The doctor works out Antigravity's model family from the configured model IDs, and warns about legacy Gemini CLI.
+
+### Changed
+- Gemini CLI is now legacy; Antigravity takes its place in every role preference list.
+- The README follows standard GitHub conventions; this changelog and CONTRIBUTING.md were added.
+
+### Fixed
+- Upgrades no longer load skills or rules twice: old Gemini CLI copies are removed,
+  except where another agent shares the folder or file.
+
+## [1.3.0] - 2026-12-16
+
+### Changed
+- Pods is now a policy layer on Orca's built-in orchestration skill
+  (`orca skills get orchestration`). All commands, flags and worker-lifecycle mechanics come from Orca's version-matched guide.
+- Pods triggers only on "orca-pods", "pods" or a pods mode, so Orca's generic orchestration isn't taken over.
+
+### Added
+- The doctor checks that Orca's orchestration skill is available.
+- A skills-only install (`npx skills add`) works without the installer; the coordinator detects agents and uses defaults.
+
+## [1.2.0] - 2026-12-16
+
+### Added
+- OpenCode and Cursor CLI as extra agents, with duplicate-free skill installs and careful handling of OpenCode's rules fallback.
+- Checker diversity by model family, not by tool; Cursor can act as a cross-family checker.
+- A global rule that keeps workers out of interactive skills (brainstorming, grilling, interviews).
+
+## [1.1.0] - 2026-12-16
+
+### Added
+- `setup`, `garden` and `retro` modes; verification recipe, feature map, artifacts and learnings.
+- Working practices: guardrails over prose, root-cause grouping, one-way-door gates, one task per session.
+
+## [1.0.0] - 2026-12-16
+
+### Added
+- First release: coordinator and worker skills, maker–checker pipeline, per-task effort,
+  vendor fallback, cross-platform installer with backup and uninstall, and the doctor.
+
+[1.4.0]: https://github.com/ronhedwigzape/orca-pods/releases/tag/v1.4.0
