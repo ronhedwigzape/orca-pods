@@ -8,10 +8,10 @@ import { spawnSync } from 'node:child_process';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ADD_CMD = 'npx skills add ronhedwigzape/orca-pods -g -y';
-const HELP = `Usage: orca-pods <command> [options]
+const HELP = `Usage: orca-pods [command] [options]
 
 Commands:
-  setup             Set up Orca Pods, or update it if there's a newer version
+  (none), setup     Set up Orca Pods, or update it if there's a newer version
   doctor            Check your agents, models and setup
   auto-update on    Update by itself once a week
   auto-update off   Stop weekly updates
@@ -25,7 +25,10 @@ Options:
 More setup options: https://github.com/ronhedwigzape/orca-pods#setup-options
 Install the skills first: ${ADD_CMD}`;
 
-const [command, ...rest] = process.argv.slice(2);
+const argv = process.argv.slice(2);
+// No command means setup, so `orca-pods --dry-run` works too.
+const bare = !argv.length || (argv[0].startsWith('-') && !['--help', '-h', '--version', '-v'].includes(argv[0]));
+const [command, ...rest] = bare ? ['setup', ...argv] : argv;
 const homeAt = rest.indexOf('--home');
 const HOME = path.resolve((homeAt >= 0 && rest[homeAt + 1]) || os.homedir());
 
@@ -65,7 +68,7 @@ function main() {
     case '--version': case '-v':
       console.log(JSON.parse(fs.readFileSync(path.join(HERE, 'package.json'), 'utf8')).version);
       return 0;
-    case undefined: case 'help': case '--help': case '-h': console.log(HELP); return 0;
+    case 'help': case '--help': case '-h': console.log(HELP); return 0;
     default: console.error(`Unknown command: ${command}\n\n${HELP}`); return 1;
   }
 }

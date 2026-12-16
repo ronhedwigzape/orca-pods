@@ -6,7 +6,7 @@
 
 [![skills.sh](https://skills.sh/b/ronhedwigzape/orca-pods)](https://skills.sh/ronhedwigzape/orca-pods)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
-![Version](https://img.shields.io/badge/version-1.8.0-green.svg)
+![Version](https://img.shields.io/badge/version-1.9.0-green.svg)
 ![Node](https://img.shields.io/badge/node-%E2%89%A518-339933.svg)
 ![Platforms](https://img.shields.io/badge/platform-macOS%20%7C%20Windows%20%7C%20Linux-lightgrey.svg)
 
@@ -117,11 +117,11 @@ auto-start, and workers skip interactive skills), Codex effort defaults and help
 and `models.json`. Preview it, then run it:
 
 ```bash
-npx github:ronhedwigzape/orca-pods setup --dry-run
+npx ronhedwigzape/orca-pods --dry-run
 ```
 
 ```bash
-npx github:ronhedwigzape/orca-pods setup
+npx ronhedwigzape/orca-pods
 ```
 
 If you skip this, the coordinator offers it on your first run. Pods works without it, but
@@ -131,16 +131,16 @@ automatic start then relies on the skill's description alone.
 
 | Command | What it does |
 |---|---|
-| `npx github:ronhedwigzape/orca-pods setup` | Set up, or update if there's a newer version |
-| `npx github:ronhedwigzape/orca-pods doctor` | Check your agents, models and setup |
-| `npx github:ronhedwigzape/orca-pods auto-update on` / `off` | Turn weekly updates on or off |
-| `npx github:ronhedwigzape/orca-pods uninstall` | Undo setup and remove the skills |
+| `npx ronhedwigzape/orca-pods` | Set up, or update if there's a newer version |
+| `npx ronhedwigzape/orca-pods doctor` | Check your agents, models and setup |
+| `npx ronhedwigzape/orca-pods auto-update on` / `off` | Turn weekly updates on or off |
+| `npx ronhedwigzape/orca-pods uninstall` | Undo setup and remove the skills |
 
-Prefer another package manager? Replace `npx` with `pnpm dlx` or `bunx`.
+Prefer another package manager? Replace `npx` with `bunx` or `pnpm dlx`.
 
 ### Setup options
 
-Add these to `setup`:
+Add these to `npx ronhedwigzape/orca-pods`:
 
 | Option | Effect |
 |---|---|
@@ -157,7 +157,7 @@ Add these to `setup`:
    Windows: System → Environment Variables). It overrides per-task effort, and the doctor warns you about it.
 2. **Antigravity:** run `agy` once (it offers to migrate an old Gemini CLI config), then
    `/skills` to check that `orca-pods` is listed.
-3. **Models (optional):** run `npx github:ronhedwigzape/orca-pods doctor` and look at "Models pods will use". To pin a different
+3. **Models (optional):** run `npx ronhedwigzape/orca-pods doctor` and look at "Models pods will use". To pin a different
    one, see [Configuration](#configuration).
 4. **OpenCode:** make sure `"model"` is set in `~/.config/opencode/opencode.json`.
 5. Restart Orca and any open agent sessions.
@@ -177,7 +177,7 @@ Once per machine:
 
    ```bash
    orca status --json
-   npx github:ronhedwigzape/orca-pods doctor
+   npx ronhedwigzape/orca-pods doctor
    ```
 
    You want `orca status` to succeed, `orchestration skill: available`, and at least one ✔ agent.
@@ -454,7 +454,7 @@ Every modified file is backed up first as `<file>.bak-orca-pods-<timestamp>`.
 | A worker sits waiting for input | It probably started an interactive skill. Check that the doctor shows `rules: yes` for that agent |
 | Cursor lists the pods skills twice | Cursor loads several global skill folders; same content, harmless |
 | OpenCode doesn't follow the rules | You created `~/.config/opencode/AGENTS.md` after setup. Run setup again |
-| `Cannot find module …/pods-doctor.mjs` | Use `npx github:ronhedwigzape/orca-pods doctor` instead of the old path |
+| `Cannot find module …/pods-doctor.mjs` | Use `npx ronhedwigzape/orca-pods doctor` instead of the old path |
 | Skill not found | Run the `npx skills add` command again, then the doctor, and restart the session |
 
 ## Limitations
@@ -487,7 +487,7 @@ Run setup again. If there's a newer version, it updates both skills with `npx sk
 first, then refreshes the rules. Your `models.json` is kept:
 
 ```bash
-npx github:ronhedwigzape/orca-pods setup
+npx ronhedwigzape/orca-pods
 ```
 
 **Coming from v1.6 or earlier?** Follow the two steps in [Installation](#installation) once.
@@ -502,13 +502,13 @@ doctor shows your version too. To turn the check off, set `ORCA_PODS_NO_UPDATE_C
 Turn on:
 
 ```bash
-npx github:ronhedwigzape/orca-pods auto-update on
+npx ronhedwigzape/orca-pods auto-update on
 ```
 
 Turn off:
 
 ```bash
-npx github:ronhedwigzape/orca-pods auto-update off
+npx ronhedwigzape/orca-pods auto-update off
 ```
 
 Once a week (Monday 10:17 local time) this runs `npx skills update` for the two skills, then
@@ -522,7 +522,7 @@ setup. It uses launchd on macOS, Task Scheduler on Windows and cron on Linux, an
 ### Uninstall
 
 ```bash
-npx github:ronhedwigzape/orca-pods uninstall
+npx ronhedwigzape/orca-pods uninstall
 ```
 
 This removes the rules blocks, Codex agents, the auto-update job, `~/.orca-pods`, the settings

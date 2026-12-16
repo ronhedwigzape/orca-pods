@@ -4,6 +4,12 @@ All notable changes to this project are documented here. The format is based on
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project follows
 [Semantic Versioning](https://semver.org/).
 
+## [1.9.0] - 2026-12-17
+
+### Changed
+- Shorter commands: `npx ronhedwigzape/orca-pods` runs setup with no extra word, and `doctor`,
+  `auto-update on|off` and `uninstall` follow the same form. `setup` and the `github:` form still work.
+
 ## [1.8.0] - 2026-12-17
 
 ### Added

@@ -87,7 +87,7 @@ function opencodeModel() {
   return '';
 }
 
-const SETUP_HINT = 'Run: npx github:ronhedwigzape/orca-pods setup';
+const SETUP_HINT = 'Run: npx ronhedwigzape/orca-pods';
 const warnings = [];
 const report = { platform: process.platform, node: process.version, home: HOME, available: {}, families: {}, tiers: {}, modelChoices: {}, agents: {}, orca: {}, warnings };
 if (Number(process.versions.node.split('.')[0]) < 18) warnings.push(`Node ${process.version} is old; use Node 18+.`);
