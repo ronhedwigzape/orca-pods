@@ -11,7 +11,7 @@
 ![Platforms](https://img.shields.io/badge/platform-macOS%20%7C%20Windows%20%7C%20Linux-lightgrey.svg)
 
 ```bash
-npx skills add ronhedwigzape/orca-pods
+npx skills add ronhedwigzape/orca-pods -g -y
 ```
 
 </div>
@@ -94,11 +94,21 @@ The skills are standard `SKILL.md` folders, so any agent that reads
 ### Quick: skills only
 
 ```bash
-npx skills add ronhedwigzape/orca-pods
+npx skills add ronhedwigzape/orca-pods -g -y
 ```
 
-This installs the `orca-pods` and `orca-pods-worker` skills. The coordinator detects
-your agents on its own and uses default settings.
+This installs the `orca-pods` and `orca-pods-worker` skills **globally** (`-g`) into
+**every AI agent detected on your machine** (`-y`, no prompts), on macOS, Windows and
+Linux. The coordinator then detects your agents on its own and uses default settings.
+
+- Run it from your normal terminal, not from inside an agent session. Inside an
+  agent, the skills CLI installs only for that agent.
+- If the CLI detects no agents at all, `-y` installs for every agent it knows. Install
+  your agent CLIs first.
+- On **Windows**, add `--copy` if you get a symlink permission error (symlinks need
+  Developer Mode or admin rights).
+- Requires Node.js 22.20+ (the skills CLI's minimum).
+- To choose agents yourself, drop `-y` and pick from the list.
 
 ### Full install (recommended)
 
