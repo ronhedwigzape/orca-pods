@@ -87,6 +87,7 @@ function opencodeModel() {
   return '';
 }
 
+const SETUP_HINT = `Run: node "${H('.agents/skills/orca-pods/kit/install.mjs')}"`;
 const warnings = [];
 const report = { platform: process.platform, node: process.version, home: HOME, available: {}, families: {}, tiers: {}, modelChoices: {}, agents: {}, orca: {}, warnings };
 if (Number(process.versions.node.split('.')[0]) < 18) warnings.push(`Node ${process.version} is old; use Node 18+.`);
@@ -94,7 +95,7 @@ if (Number(process.versions.node.split('.')[0]) < 18) warnings.push(`Node ${proc
 let models = {};
 const modelsFile = H('.orca-pods/models.json');
 try { models = JSON.parse(read(modelsFile)); report.models = models; } catch {
-  warnings.push(`${modelsFile} missing or invalid — run the installer.`);
+  warnings.push(fs.existsSync(modelsFile) ? `${modelsFile} isn't valid JSON. Fix it, then run the doctor again.` : `Setup hasn't run yet (no ${modelsFile}), so defaults apply. ${SETUP_HINT}`);
 }
 
 report.orca.cli = onPath(ORCA);
@@ -129,8 +130,8 @@ for (const [name, a] of Object.entries(AGENTS)) {
     if (!choices.length) warnings.push(`${name}: Orca returned no model list, so it only gets light and normal work unless you pin models in models.json.`);
     else if (!report.tiers[name].strong && !report.tiers[name].top) warnings.push(`${name}: no model rated strong is listed, so it won't get planning, checking or serious work. Pin one in models.json if you have it.`);
   }
-  if (installed && !skillsVia) warnings.push(`${name}: orca-pods skills not found — run the installer (add --with ${name} for extras).`);
-  if (installed && rules === 'no') warnings.push(`${name}: rules block missing in ~/${a.rules} — run the installer.`);
+  if (installed && !skillsVia) warnings.push(`${name}: orca-pods skills not found. Run in your normal terminal: npx skills add ronhedwigzape/orca-pods -g -y`);
+  if (installed && rules === 'no') warnings.push(`${name}: rules block missing in ~/${a.rules}. ${SETUP_HINT}`);
 }
 
 if (report.available.opencode && report.families.opencode === 'unknown') {
@@ -158,7 +159,7 @@ if (report.orca.cli) {
   let state = {};
   try { state = JSON.parse(read(H('.orca-pods/state.json')) || '{}'); } catch { /* none */ }
   report.autoUpdate = state.autoUpdate || null;
-  if (report.update?.update) warnings.push(`Orca Pods v${report.update.latest} is available (you have v${report.update.installed}). Update: npx skills update -g orca-pods orca-pods-worker, or git pull && node install.mjs.`);
+  if (report.update?.update) warnings.push(`Orca Pods v${report.update.latest} is available (you have v${report.update.installed}). ${SETUP_HINT}`);
 }
 
 const fams = new Set(Object.values(report.families).filter((f) => !f.startsWith('chosen') && f !== 'unknown'));

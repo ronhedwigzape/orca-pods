@@ -6,7 +6,7 @@
 
 [![skills.sh](https://skills.sh/b/ronhedwigzape/orca-pods)](https://skills.sh/ronhedwigzape/orca-pods)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
-![Version](https://img.shields.io/badge/version-1.6.0-green.svg)
+![Version](https://img.shields.io/badge/version-1.7.0-green.svg)
 ![Node](https://img.shields.io/badge/node-%E2%89%A518-339933.svg)
 ![Platforms](https://img.shields.io/badge/platform-macOS%20%7C%20Windows%20%7C%20Linux-lightgrey.svg)
 
@@ -35,7 +35,7 @@ with nothing to add per repo.
 - [Usage](#usage)
 - [How it works](#how-it-works)
 - [Configuration](#configuration)
-- [What the installer changes](#what-the-installer-changes)
+- [What installation changes](#what-installation-changes)
 - [Troubleshooting](#troubleshooting)
 - [Limitations](#limitations)
 - [Working with other agents and skills](#working-with-other-agents-and-skills)
@@ -65,7 +65,7 @@ with nothing to add per repo.
 - **Layered on Orca, not reinventing it.** All orchestration mechanics come from Orca's
   own version-matched orchestration skill.
 - **Safe by default.** Work lands on a `pods/<slug>` branch that you merge, irreversible
-  changes always go to you, and the installer backs up every file it touches and
+  changes always go to you, and setup backs up every file it touches and
   uninstalls cleanly.
 
 ## Supported agents
@@ -88,20 +88,19 @@ The skills are standard `SKILL.md` folders, so any agent that reads
 - [Orca](https://github.com/stablyai/orca) with **Orchestration** enabled
   (Settings → AI Capabilities; older builds: Settings → Experimental)
 - At least one supported agent CLI, signed in
-- **Node.js 18+** for the full installer (you already have it if you installed the CLIs with npm)
+- **Node.js 22.20+** (the skills CLI's minimum)
 - macOS, Windows or Linux
 
 ## Installation
 
-### Quick: skills only
+**1. Install with the [skills CLI](https://skills.sh)**
 
 ```bash
 npx skills add ronhedwigzape/orca-pods -g -y
 ```
 
 This installs the `orca-pods` and `orca-pods-worker` skills **globally** (`-g`) into
-**every AI agent detected on your machine** (`-y`, no prompts), on macOS, Windows and
-Linux. The coordinator then detects your agents on its own and uses default settings.
+**every AI agent detected on your machine** (`-y`, no prompts), on macOS, Windows and Linux.
 
 - Run it from your normal terminal, not from inside an agent session. Inside an
   agent, the skills CLI installs only for that agent.
@@ -109,50 +108,40 @@ Linux. The coordinator then detects your agents on its own and uses default sett
   your agent CLIs first.
 - On **Windows**, add `--copy` if you get a symlink permission error (symlinks need
   Developer Mode or admin rights).
-- Requires Node.js 22.20+ (the skills CLI's minimum).
 - To choose agents yourself, drop `-y` and pick from the list.
 
-Automatic start then relies on the skill's description alone, so it's less dependable than
-with the full install. You can use both: the installer reuses skills already in `~/.agents/skills`.
+**2. Run setup**
 
-### Full install (recommended)
-
-Adds the global worker rules (auto-start, and workers skip interactive skills),
-Codex effort defaults and helper agents, `models.json` and the health-check doctor.
-
-**macOS / Linux**
+The skill ships with a setup script. It adds the global worker rules (dependable
+auto-start, and workers skip interactive skills), Codex effort defaults and helper agents,
+and `models.json`. Preview it, then run it:
 
 ```bash
-git clone https://github.com/ronhedwigzape/orca-pods.git
-cd orca-pods
-node install.mjs --dry-run   # preview every change
-node install.mjs
+node "$HOME/.agents/skills/orca-pods/kit/install.mjs" --dry-run
 ```
 
-**Windows (PowerShell)**
-
-```powershell
-git clone https://github.com/ronhedwigzape/orca-pods.git
-cd orca-pods
-node install.mjs --dry-run
-node install.mjs
+```bash
+node "$HOME/.agents/skills/orca-pods/kit/install.mjs"
 ```
 
-No git? Download the ZIP from GitHub (**Code → Download ZIP**), extract it, and run
-`node install.mjs` inside the extracted folder.
+If you skip this, the coordinator offers it on your first run. Pods works without it, but
+automatic start then relies on the skill's description alone. If that path doesn't exist
+(for example after `--copy`), run `kit/install.mjs` from your agent's own skills folder,
+such as `~/.claude/skills/orca-pods/`.
 
-### Installer options
+### Setup options
 
 | Option | Effect |
 |---|---|
 | `--dry-run` | Show what would change; change nothing |
+| `--no-update` | Don't check for or install a newer version of the skills |
 | `--all` | Include Claude, Codex and Antigravity even if their CLI isn't installed yet |
 | `--with opencode,cursor` | Include extras even if their CLI isn't on `PATH` yet (they're auto-detected when they are) |
-| `--with gemini` | Also install for legacy Gemini CLI. Google ended consumer access in June 2026; it still works with paid Gemini API or Enterprise keys |
+| `--with gemini` | Also set up legacy Gemini CLI. Google ended consumer access in June 2026; it still works with paid Gemini API or Enterprise keys |
 | `--force` | Replace Codex agent files you already have |
-| `--auto-update` | Opt in to weekly automatic updates (needs a git clone). See [Updating](#updating-and-uninstalling) |
+| `--auto-update` | Opt in to weekly automatic updates. See [Updating](#updating-and-uninstalling) |
 | `--no-auto-update` | Turn weekly automatic updates off again |
-| `--uninstall` | Remove everything the kit added |
+| `--uninstall` | Remove everything setup added (remove the skills with `npx skills remove`) |
 
 ### After installing
 
@@ -180,10 +169,11 @@ Once per machine:
 
    ```bash
    orca status --json
-   node ~/.orca-pods/bin/pods-doctor.mjs
+   node "$HOME/.agents/skills/orca-pods/kit/bin/pods-doctor.mjs"
    ```
 
    You want `orca status` to succeed, `orchestration skill: available`, and at least one ✔ agent.
+   The doctor works before setup too; it then warns that setup hasn't run.
 
 ## Usage
 
@@ -407,7 +397,7 @@ Lauren Tan (pstack, and the GrokBot team's 11,000 PRs a month):
 
 ## Configuration
 
-`~/.orca-pods/models.json` (created by the full installer):
+`~/.orca-pods/models.json` (created by setup):
 
 | Key | Purpose |
 |---|---|
@@ -417,25 +407,25 @@ Lauren Tan (pstack, and the GrokBot team's 11,000 PRs a month):
 | `reviseLimit` | REVISE rounds before you're asked (default 2) |
 
 Role preferences, the effort rubric and the pipeline live in `skills/orca-pods/SKILL.md`
-(plus `modes.md`, `practices.md` and `templates.md`). Edit them in your clone and re-run
-`node install.mjs` to update every agent. After 5–10 runs, the verdict history in
+(plus `modes.md`, `practices.md` and `templates.md`). To customize them, fork the
+repo, edit, and install your fork with `npx skills add <you>/orca-pods -g -y`. Edits made directly
+in the installed folder are replaced by `npx skills update`. After 5–10 runs, the verdict history in
 your `REPORT.md` files shows which agent does which role best on *your* code, so
 reorder the preference table to match.
 
 `retro` drafts proposed skill changes in `.pods/proposals/` and never edits global skills directly.
 
-## What the installer changes
+## What installation changes
 
 | Location | Change |
 |---|---|
-| `~/.claude/skills/`, `~/.codex/skills/`, `~/.gemini/config/skills/` | adds `orca-pods/` and `orca-pods-worker/`. Existing skills aren't touched, and shared or symlinked folders are handled once |
-| `~/.config/opencode/skills/`, `~/.cursor/skills/` | same skills, **only if** that agent doesn't already load them from Claude's or Codex's folder, to avoid duplicates |
+| `~/.agents/skills/`, linked into `~/.claude/skills/` and `~/.gemini/config/skills/` | `orca-pods/` and `orca-pods-worker/`, managed by the skills CLI. Setup only removes duplicate copies left by earlier versions |
 | `~/.claude/CLAUDE.md`, `~/.codex/AGENTS.md`, `~/.gemini/AGENTS.md` | appends a short rules block between `<!-- orca-pods:start/end -->` markers; your own text is kept |
 | `~/.config/opencode/AGENTS.md` | gets the block **only if the file already exists** (otherwise OpenCode reads `~/.claude/CLAUDE.md`) |
 | Cursor CLI | nothing (it has no global rules file); the `[ORCA-PODS]` header in each task spec carries the protocol |
 | `~/.codex/config.toml` | adds, only if missing: `model_reasoning_effort = "medium"`, `plan_mode_reasoning_effort = "high"`, `[agents] default_subagent_reasoning_effort = "medium"` (tagged `# orca-pods`) |
 | `~/.codex/agents/` | adds `explorer_fast.toml` and `reviewer_deep.toml` (kept if present, unless `--force`) |
-| `~/.orca-pods/` | `models.json` (re-installs only **add** keys), `bin/pods-doctor.mjs`, `bin/agents.mjs`, `state.json`, a copy of this README |
+| `~/.orca-pods/` | `models.json` (re-installs only **add** keys), `bin/pods-doctor.mjs`, `bin/agents.mjs`, `state.json` |
 | Old Gemini CLI copies | when upgrading from v1.3 or earlier, removes the pods skills and rules from `~/.gemini/skills` and `~/.gemini/GEMINI.md`, except where another agent shares them |
 
 Every modified file is backed up first as `<file>.bak-orca-pods-<timestamp>`.
@@ -454,9 +444,10 @@ Every modified file is backed up first as `<file>.bak-orca-pods-<timestamp>`.
 | An agent never gets planning or checking work | The doctor found no strong model for it. Pin one in `models.json` if your plan has it |
 | An agent keeps failing | It's marked unavailable for that run automatically. Check its login or quota with the doctor |
 | A worker sits waiting for input | It probably started an interactive skill. Check that the doctor shows `rules: yes` for that agent |
-| Cursor lists the pods skills twice | Cursor loads both `~/.claude/skills` and `~/.codex/skills`; same content, harmless |
-| OpenCode doesn't follow the rules | You created `~/.config/opencode/AGENTS.md` after installing. Re-run the installer |
-| Skill not found | Run the doctor, re-run `node install.mjs`, and restart the session |
+| Cursor lists the pods skills twice | Cursor loads several global skill folders; same content, harmless |
+| OpenCode doesn't follow the rules | You created `~/.config/opencode/AGENTS.md` after setup. Run setup again |
+| `Cannot find module …/pods-doctor.mjs` | Use the doctor path from [Set up Orca](#set-up-orca). If that's missing too, run the `npx skills add` command again |
+| Skill not found | Run the `npx skills add` command again, then the doctor, and restart the session |
 
 ## Limitations
 
@@ -469,11 +460,11 @@ Every modified file is backed up first as `<file>.bak-orca-pods-<timestamp>`.
 
 ## Working with other agents and skills
 
-**Other agents** (Copilot, Grok, Pi, …): copy `skills/orca-pods` and
-`skills/orca-pods-worker` into the agent's global skills folder (and add the rules block
+**Other agents** (Copilot, Grok, Pi, …): install the skills with
+`npx skills add ronhedwigzape/orca-pods -g` and pick that agent (and add the rules block
 to its global rules file, if it has one). Add its Orca agent ID and model family to the
-tables in `skills/orca-pods/SKILL.md`, and to `bin/agents.mjs` if you want the installer
-and doctor to handle it.
+tables in `skills/orca-pods/SKILL.md`, and to `skills/orca-pods/kit/bin/agents.mjs` if you want setup
+and the doctor to handle it.
 
 **Other skill packs** (for example superpowers or mattpocock-skills) stay installed and active:
 
@@ -484,42 +475,37 @@ and doctor to handle it.
 
 ## Updating and uninstalling
 
-### Update notice
-
-Orca Pods tells you when a new version is out. At the start of a run, at most once a day,
-the coordinator checks the latest version on GitHub. If yours is older, it shows one line
-like this and carries on:
-
-```text
-Orca Pods v1.7.0 is available (you have v1.6.0). Update: npx skills update -g orca-pods orca-pods-worker …
-```
-
-It never updates anything by itself, and it stays silent when you're offline. The doctor shows
-your version too. To turn the check off, set `ORCA_PODS_NO_UPDATE_CHECK=1`.
-
-### Update by hand
+Run setup again. If there's a newer version, it updates both skills with `npx skills update`
+first, then refreshes the rules. Your `models.json` is kept:
 
 ```bash
-# Installed with npx skills
-npx skills check                                  # see whether updates are available
-npx skills update -g orca-pods orca-pods-worker   # update both skills
-
-# Installed with the full installer
-cd orca-pods && git pull && node install.mjs      # safe to re-run
+node "$HOME/.agents/skills/orca-pods/kit/install.mjs"
 ```
+
+**Coming from v1.6 or earlier?** Follow the two steps in [Installation](#installation) once.
+
+You don't have to check for updates: at the start of a run, at most once a day, the
+coordinator compares your version with GitHub and, if there's a newer one, asks whether to
+update. It never updates without your yes, and it stays silent when you're offline. The
+doctor shows your version too. To turn the check off, set `ORCA_PODS_NO_UPDATE_CHECK=1`.
 
 ### Automatic updates (opt-in)
 
+Turn on:
+
 ```bash
-cd orca-pods
-node install.mjs --auto-update      # turn on
-node install.mjs --no-auto-update   # turn off
+node "$HOME/.agents/skills/orca-pods/kit/install.mjs" --auto-update
 ```
 
-Once a week (Monday 10:17 local time) this runs `git pull --ff-only` in your clone, then
-the installer, and `npx skills update` if you also installed with npx. It uses launchd on
-macOS, Task Scheduler on Windows and cron on Linux, and logs to `~/.orca-pods/autoupdate.log`.
-It needs the kit as a git clone (not a ZIP) and stops harmlessly if you've changed files in the clone.
+Turn off:
+
+```bash
+node "$HOME/.agents/skills/orca-pods/kit/install.mjs" --no-auto-update
+```
+
+Once a week (Monday 10:17 local time) this runs `npx skills update` for the two skills, then
+setup. It uses launchd on macOS, Task Scheduler on Windows and cron on Linux, and logs to
+`~/.orca-pods/autoupdate.log`.
 
 > **Note:** automatic updates mean new skill instructions reach your agents without you
 > reviewing them first. If you'd rather read each release, keep this off and update by hand
@@ -527,12 +513,18 @@ It needs the kit as a git clone (not a ZIP) and stops harmlessly if you've chang
 
 ### Uninstall
 
+Undo setup first, then remove the skills:
+
 ```bash
-cd orca-pods && node install.mjs --uninstall
+node "$HOME/.agents/skills/orca-pods/kit/install.mjs" --uninstall
 ```
 
-This removes the skills, rules blocks, Codex agents, the auto-update job, `~/.orca-pods`, and
-the settings keys the installer added. Backups stay next to the files that changed.
+```bash
+npx skills remove orca-pods orca-pods-worker -g
+```
+
+The first command removes the rules blocks, Codex agents, the auto-update job, `~/.orca-pods`,
+and the settings keys setup added. Backups stay next to the files that changed.
 
 ## Contributing
 

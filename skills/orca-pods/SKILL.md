@@ -2,7 +2,7 @@
 name: orca-pods
 description: Build software in Orca with a checked team of agents. Use inside Orca when the user's prompt asks to change a project in a way that deserves planning or an independent check - build or add a feature, fix a bug that isn't a tiny edit, refactor, migrate, anything touching auth, payments, data or releases - or asks to clean up the codebase, set up checks, or learn from past runs. The user does not need to say "pods", a mode or an objective; read them from the prompt. Also use for "orca-pods", "pods", "/orca-pods". Not for questions, explanations, tiny edits, a plain hand-off or "split this across agents" (Orca's orchestration skill), prompts naming another skill, "no pods", or a task spec headed [ORCA-PODS] (that is orca-pods-worker).
 ---
-<!-- orca-pods-version: 1.6.0 -->
+<!-- orca-pods-version: 1.7.0 -->
 
 # Orca Pods — Coordinator ("executive chef")
 
@@ -146,23 +146,22 @@ Cross-checking compares **families**.
 
 ## 5. Preflight
 
-0. **Update notice** (silent unless there's news): run `node scripts/check-update.mjs` from
-   this skill's folder. If it prints a line, pass it to the user once, then carry on.
-   Never update anything yourself; updating is the user's choice.
+0. **Updates** (silent unless there's news): run `node scripts/check-update.mjs` from this
+   skill's folder. If it prints a line, ask the user once whether to update now. On yes, run
+   `node kit/install.mjs`, which updates both skills and refreshes setup, then re-read this
+   file. On no, or no answer in a `no-gate` run, carry on. Never update without a yes.
 1. Load Orca's guide once: `orca skills get orchestration` (plus its `coordinator-loop`
    and `parallel-start` references when you need them). If that fails: "Turn on Orca →
    Settings → AI Capabilities → Orchestration" (Experimental on older builds). On Linux
    the command may be `orca-ide`; follow Orca's guide for choosing it.
-2. `node ~/.orca-pods/bin/pods-doctor.mjs --json` (it can take a minute) → `available`,
-   `families`, `tiers`. Read `maxParallelWorkers` and `reviseLimit` from
-   `~/.orca-pods/models.json`.
-   **Skills-only install** (no `~/.orca-pods`, for example from `npx skills add`): use
-   `orca agent installed --json` for the agents and `orca agent models --agent <id> --json`
-   for their models. Sort them yourself: cheap = haiku, luna; fast = sonnet, terra,
-   hydrogen; strong = opus, sol, neon; top = fable, astra, carbon (newest of each; Luna at
-   `high` effort or more). Use 4 parallel workers and 2 REVISE rounds, and treat OpenCode's
-   family as unknown. Tell the user once that the kit's `install.mjs` makes auto-start
-   more dependable.
+2. `node kit/bin/pods-doctor.mjs --json` from this skill's folder (it can take a minute)
+   → `available`, `families`, `tiers`. Read `maxParallelWorkers` and `reviseLimit` from
+   `~/.orca-pods/models.json` (defaults: 4 and 2).
+   **No `~/.orca-pods` folder?** Setup hasn't run. Pods still works with defaults. Run
+   `node kit/install.mjs --dry-run`, tell the user in a few lines what it would change
+   (global rules that make auto-start dependable, Codex defaults and helpers), and ask
+   once whether to run it. Never run it unasked: it edits their global agent config.
+   If they say no, carry on with defaults.
 3. If the tree has uncommitted changes, ask the user what to do. Never stash, commit or
    discard them yourself.
 4. `git switch -c pods/<slug>`; record `BASE`. Write and commit `.pods/RUN.md`

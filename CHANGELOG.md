@@ -4,6 +4,26 @@ All notable changes to this project are documented here. The format is based on
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project follows
 [Semantic Versioning](https://semver.org/).
 
+## [1.7.0] - 2026-12-17
+
+### Changed
+- `npx skills add` is now the one way to install. The setup script, doctor and defaults ship
+  inside the `orca-pods` skill (`kit/`), so no git clone or ZIP is needed.
+- If setup hasn't run, the coordinator previews it on the first run and asks before changing anything.
+- Setup no longer copies skills; the skills CLI installs, updates and removes them.
+- Running setup updates the skills first when a newer version exists (`--no-update` skips this), and
+  the coordinator now offers to update instead of only printing a notice.
+- Weekly auto-update uses `npx skills update` instead of `git pull`. Existing jobs are converted
+  the next time setup runs.
+
+### Removed
+- The git clone / ZIP install.
+
+### Fixed
+- The doctor runs straight after `npx skills add`. Before, its documented path existed only after
+  the full install, so it failed with `Cannot find module`.
+- Cursor is recognized as loading skills from `~/.agents/skills`.
+
 ## [1.6.0] - 2026-12-16
 
 ### Added

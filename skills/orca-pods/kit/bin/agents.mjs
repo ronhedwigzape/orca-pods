@@ -39,7 +39,7 @@ export const AGENTS = {
   },
   cursor: {
     bin: 'cursor-agent', core: false, dir: '.cursor',
-    skills: '.cursor/skills', readsSkills: ['.claude/skills', '.codex/skills'],
+    skills: '.cursor/skills', readsSkills: ['.agents/skills', '.claude/skills', '.codex/skills'],
     rules: null, rulesMode: 'none',
   },
   // Legacy: only with --with gemini (paid Gemini API or Enterprise keys).

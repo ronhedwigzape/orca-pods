@@ -1,15 +1,19 @@
 #!/usr/bin/env node
-// orca-pods installer v1.6 — macOS, Windows, Linux. Requires Node 18+.
+// orca-pods setup v1.7 — macOS, Windows, Linux. Requires Node 18+.
+// Ships inside the orca-pods skill. The skills CLI installs, updates and removes the skills:
+//   npx skills add ronhedwigzape/orca-pods -g -y
+// This script adds the rest: global rules, Codex defaults and helpers, models.json, doctor.
 //
-//   node install.mjs                      install / update (safe to re-run)
+//   node install.mjs                      update the skills if there's a newer version, then set up (safe to re-run)
+//   node install.mjs --no-update          set up without updating the skills
 //   node install.mjs --dry-run            preview, change nothing
 //   node install.mjs --all                include claude, codex and antigravity even if not detected
 //   node install.mjs --with opencode,cursor   include extra agents even if their CLI isn't on PATH
-//   node install.mjs --with gemini        also install for legacy Gemini CLI
+//   node install.mjs --with gemini        also set up legacy Gemini CLI
 //   node install.mjs --force              replace Codex agent files you already have
-//   node install.mjs --auto-update        opt in: update weekly by itself (needs a git clone)
+//   node install.mjs --auto-update        opt in: update weekly by itself
 //   node install.mjs --no-auto-update     turn weekly auto-update off again
-//   node install.mjs --uninstall          remove everything this kit added
+//   node install.mjs --uninstall          remove everything this script added (not the skills)
 //
 // Every file it modifies is backed up first as <file>.bak-orca-pods-<timestamp>.
 import fs from 'node:fs';
@@ -20,7 +24,9 @@ import { spawnSync } from 'node:child_process';
 import { AGENTS, SKILLS, orcaAgents, MARK_START, MARK_END } from './bin/agents.mjs';
 
 const KIT = path.dirname(fileURLToPath(import.meta.url));
-const VERSION = '1.6.0';
+const VERSION = '1.7.0';
+const ADD_CMD = 'npx skills add ronhedwigzape/orca-pods -g -y';
+const REMOVE_CMD = 'npx skills remove orca-pods orca-pods-worker -g';
 const args = process.argv.slice(2);
 const has = (n) => args.includes(n);
 const opt = (n) => { const i = args.indexOf(n); return i >= 0 ? args[i + 1] : undefined; };
@@ -183,11 +189,13 @@ function mergeModels() {
 }
 
 // ---------- opt-in weekly auto-update ----------
-// Runs `git pull --ff-only` in this clone, then this installer (and `npx skills update` for
-// skills installed with npx). Never on by default; --no-auto-update or --uninstall removes it.
+// Runs `npx skills update` for the two skills, then this script again. Never on by default; --no-auto-update or --uninstall removes it.
 const JOB = 'com.orca-pods.autoupdate';
 const WIN_TASK = 'OrcaPodsAutoUpdate';
 const CRON_TAG = '# orca-pods-autoupdate';
+const SHARED = '.agents/skills'; // where the skills CLI keeps global skills
+const SETUP = H(`${SHARED}/orca-pods/kit/install.mjs`);
+const OFF_HINT = `node "${SETUP}" --no-auto-update`;
 const SCHEDULE = 'weekly, Monday 10:17 local time';
 
 function which(cmd) {
@@ -201,32 +209,27 @@ function sh(cmd, cmdArgs, input) {
 
 function enableAutoUpdate(state) {
   log('• auto-update');
-  if (!fs.existsSync(path.join(KIT, '.git'))) {
-    log('  SKIP    auto-update needs this kit as a git clone: git clone https://github.com/ronhedwigzape/orca-pods.git, then run --auto-update from there.');
+  const npx = which('npx');
+  if (!npx || !fs.existsSync(SETUP)) {
+    log(`  SKIP    auto-update needs npx and the skills in ~/${SHARED}. Run: ${ADD_CMD}`);
     return;
   }
-  const git = which('git');
-  if (!git) { log('  SKIP    git not found on PATH.'); return; }
   const node = process.execPath;
-  const npx = which('npx');
-  const npxSkills = npx && SKILLS.every((s) => fs.existsSync(H(`.agents/skills/${s}/SKILL.md`)));
   const logFile = path.join(POD_HOME, 'autoupdate.log');
-  const dirs = [...new Set([path.dirname(node), path.dirname(git), npx && path.dirname(npx)].filter(Boolean))];
+  const dirs = [...new Set([path.dirname(node), path.dirname(npx)])];
   let script;
   if (IS_WIN) {
     script = path.join(POD_HOME, 'autoupdate.cmd');
-    write(script, ['@echo off', 'REM orca-pods weekly auto-update. Turn off: node install.mjs --no-auto-update',
+    write(script, ['@echo off', `REM orca-pods weekly auto-update. Turn off: ${OFF_HINT}`,
       `set "PATH=${dirs.join(';')};%PATH%"`, `echo == %date% %time% >> "${logFile}"`,
-      `"${git}" -C "${KIT}" pull --ff-only >> "${logFile}" 2>&1 && "${node}" "${path.join(KIT, 'install.mjs')}" >> "${logFile}" 2>&1`,
-      ...(npxSkills ? [`call "${npx}" -y skills update -g orca-pods orca-pods-worker >> "${logFile}" 2>&1`] : []), ''].join('\r\n'));
+      `call "${npx}" -y skills update -g orca-pods orca-pods-worker >> "${logFile}" 2>&1 && "${node}" "${SETUP}" --no-update >> "${logFile}" 2>&1`, ''].join('\r\n'));
     const r = sh('schtasks', ['/Create', '/F', '/SC', 'WEEKLY', '/D', 'MON', '/ST', '10:17', '/TN', WIN_TASK, '/TR', script]);
     if (r.status !== 0) { log(`  FAILED  Task Scheduler: ${(r.stderr || r.stdout).trim()}`); return; }
   } else {
     script = path.join(POD_HOME, 'autoupdate.sh');
-    write(script, ['#!/bin/sh', '# orca-pods weekly auto-update. Turn off: node install.mjs --no-auto-update',
+    write(script, ['#!/bin/sh', `# orca-pods weekly auto-update. Turn off: ${OFF_HINT}`,
       `export PATH="${dirs.join(':')}:$PATH"`, `echo "== $(date)" >> "${logFile}"`,
-      `"${git}" -C "${KIT}" pull --ff-only >> "${logFile}" 2>&1 && "${node}" "${path.join(KIT, 'install.mjs')}" >> "${logFile}" 2>&1`,
-      ...(npxSkills ? [`"${npx}" -y skills update -g orca-pods orca-pods-worker >> "${logFile}" 2>&1`] : []), ''].join('\n'));
+      `"${npx}" -y skills update -g orca-pods orca-pods-worker >> "${logFile}" 2>&1 && "${node}" "${SETUP}" --no-update >> "${logFile}" 2>&1`, ''].join('\n'));
     if (!DRY) fs.chmodSync(script, 0o755);
     if (process.platform === 'darwin') {
       const plist = H(`Library/LaunchAgents/${JOB}.plist`);
@@ -252,8 +255,8 @@ function enableAutoUpdate(state) {
       if (r.status !== 0) { log(`  FAILED  crontab: ${(r.stderr || r.stdout).trim()}`); return; }
     }
   }
-  state.autoUpdate = { schedule: SCHEDULE, script, log: logFile, kit: KIT, npxSkills: Boolean(npxSkills) };
-  log(`  on      ${SCHEDULE}. Log: ${logFile}. Turn off: node install.mjs --no-auto-update`);
+  state.autoUpdate = { schedule: SCHEDULE, script, log: logFile };
+  log(`  on      ${SCHEDULE}. Log: ${logFile}. Turn off: ${OFF_HINT}`);
 }
 
 function disableAutoUpdate(state) {
@@ -274,11 +277,34 @@ function disableAutoUpdate(state) {
   log('  off     weekly auto-update removed');
 }
 
+// ---------- update the skills first ----------
+// If GitHub has a newer version, let the skills CLI update both skills, then hand over to the
+// new copy of this script. Silent when offline; a failed update never blocks setup.
+function updateSkills() {
+  if (has('--no-update') || AUTO_OFF) return;
+  const env = { ...process.env, HOME, USERPROFILE: HOME };
+  const r = spawnSync(process.execPath, [path.join(KIT, '..', 'scripts', 'check-update.mjs'), '--json', '--force'], { encoding: 'utf8', timeout: 10000, env });
+  let u; try { u = JSON.parse(r.stdout); } catch { return; }
+  if (!u.update) return;
+  log(`• update: v${u.installed} → v${u.latest}`);
+  // Only a copy the skills CLI manages can be updated (not a link to someone's own checkout).
+  if (real(KIT) !== path.join(real(H(SHARED)), 'orca-pods', 'kit')) {
+    log(`  SKIP    this copy isn't in ~/${SHARED}. To update, run in your normal terminal: ${ADD_CMD}`);
+    return;
+  }
+  const cmd = ['-y', 'skills', 'update', '-g', ...SKILLS];
+  if (DRY) { log(`  would run: npx ${cmd.join(' ')}`); return; }
+  const done = spawnSync('npx', cmd, { stdio: 'inherit', shell: IS_WIN, env });
+  if (done.status !== 0 || !fs.existsSync(SETUP)) { log('  FAILED  skills update; continuing with the installed version.'); return; }
+  const next = spawnSync(process.execPath, [SETUP, ...args, '--no-update'], { stdio: 'inherit' });
+  process.exit(next.status ?? 1);
+}
+
 // ---------- install ----------
 function removeCopies(dir, why) {
   for (const s of SKILLS) {
     const d = path.join(dir, s);
-    if (!fs.existsSync(d)) continue;
+    if (!fs.existsSync(d) || (real(KIT) + path.sep).startsWith(real(d) + path.sep)) continue; // never the copy we run from
     if (!DRY) fs.rmSync(d, { recursive: true, force: true });
     log(`  removed ${d} (${why})`);
   }
@@ -299,7 +325,9 @@ function migrateFromGemini(t) {
   }
 }
 
-function installSkills(name, a, done) {
+// The skills CLI owns the skill folders. This only drops duplicates left by older versions and
+// says so when an agent can't see the skills.
+function checkSkills(name, a, done) {
   const dir = H(a.skills);
   // Avoid loading the same skill twice: skip if this agent already reads a folder that has them.
   // Linked to the shared folder by `npx skills`: same content, so leave the links for
@@ -313,17 +341,8 @@ function installSkills(name, a, done) {
     if (real(dir) !== real(H(covered))) removeCopies(dir, 'duplicate');
     return;
   }
-  if (done.has(real(dir))) { log(`  ok      ${dir} (same folder as another agent, already done)`); return; }
-  done.add(real(dir));
-  for (const s of SKILLS) {
-    const dest = path.join(dir, s);
-    if (!DRY) {
-      fs.rmSync(dest, { recursive: true, force: true });
-      fs.mkdirSync(dir, { recursive: true });
-      fs.cpSync(path.join(KIT, 'skills', s), dest, { recursive: true });
-    }
-    log(`  skill   ${dest}`);
-  }
+  if (hasPodsSkills(dir)) { log(`  ok      ${name} loads the skills from ${dir}`); done.add(real(dir)); return; }
+  log(`  MISSING ${name} has no global orca-pods skills. Run in your normal terminal: ${ADD_CMD}`);
 }
 
 function installRules(name, a, block, done) {
@@ -359,7 +378,6 @@ function install() {
     log(`  file    ${path.join(POD_HOME, 'bin', f)}`);
   }
   mergeModels();
-  write(path.join(POD_HOME, 'README.md'), read(path.join(KIT, 'README.md')));
 
   const block = read(path.join(KIT, 'global', 'instructions-block.md'));
   const doneSkills = new Set();
@@ -368,7 +386,7 @@ function install() {
   // core agents first so extras can reuse their folders
   for (const [name, a] of [...t].sort((x, y) => Number(y[1].core) - Number(x[1].core))) {
     log(`• ${name}`);
-    installSkills(name, a, doneSkills);
+    checkSkills(name, a, doneSkills);
     installRules(name, a, block, doneRules);
     if (name === 'codex') {
       editCodexToml();
@@ -386,8 +404,9 @@ function install() {
   state.kitVersion = VERSION;
   state.agents = t.map(([n]) => n);
   if (AUTO_OFF) disableAutoUpdate(state);
-  else if (AUTO_ON) enableAutoUpdate(state);
-  else if (state.autoUpdate) log(`• auto-update: on (${state.autoUpdate.schedule}). Turn off: node install.mjs --no-auto-update`);
+  // v1.6 jobs saved `kit` and didn't use the skills CLI alone; rewrite them.
+  else if (AUTO_ON || state.autoUpdate?.kit) enableAutoUpdate(state);
+  else if (state.autoUpdate) log(`• auto-update: on (${state.autoUpdate.schedule}). Turn off: ${OFF_HINT}`);
   write(STATE_FILE, `${JSON.stringify(state, null, 2)}\n`);
 
   console.log('\n— doctor —');
@@ -400,16 +419,7 @@ function uninstall() {
   const state = loadState();
   log(`Removing orca-pods from ${HOME}`);
   disableAutoUpdate(state);
-  const seen = new Set();
   for (const [name, a] of Object.entries(AGENTS)) {
-    const dir = H(a.skills);
-    if (!seen.has(real(dir))) {
-      seen.add(real(dir));
-      for (const s of SKILLS) {
-        const d = path.join(dir, s);
-        if (fs.existsSync(d)) { if (!DRY) fs.rmSync(d, { recursive: true, force: true }); log(`  removed ${d}`); }
-      }
-    }
     if (a.rules) removeBlock(H(a.rules));
     if (name === 'claude') revertClaudeSettings(state);
     if (name === 'codex') {
@@ -430,7 +440,7 @@ function uninstall() {
           if (fs.lstatSync(p).isFile() && /^\s*(\{\s*\})?\s*$/.test(read(p))) { fs.rmSync(p); log(`  removed empty ${p}`); }
         } catch { /* not there */ }
       }
-      for (const rel of [a.skills, `${a.dir}/agents`]) {
+      for (const rel of [`${a.dir}/agents`]) {
         const p = H(rel);
         try {
           if (fs.lstatSync(p).isDirectory() && fs.readdirSync(p).length === 0) { fs.rmdirSync(p); log(`  removed empty ${p}`); }
@@ -438,8 +448,10 @@ function uninstall() {
       }
     }
   }
+  console.log(`Now remove the skills: ${REMOVE_CMD}`);
   console.log('Done. Backups (*.bak-orca-pods-*) were left next to the files that changed.');
 }
 
 if (Number(process.versions.node.split('.')[0]) < 18) { console.error('Node 18+ is required.'); process.exit(1); }
-UNINSTALL ? uninstall() : install();
+if (UNINSTALL) uninstall();
+else { updateSkills(); install(); }

@@ -73,7 +73,7 @@ async function main() {
 function finish(out) {
   if (JSON_OUT) { console.log(JSON.stringify(out)); return; }
   if (out.update) {
-    console.log(`Orca Pods v${out.latest} is available (you have v${out.installed}). Update: npx skills update -g orca-pods orca-pods-worker  (full install: git pull && node install.mjs). Changes: https://github.com/${REPO}/blob/master/CHANGELOG.md`);
+    console.log(`Orca Pods v${out.latest} is available (you have v${out.installed}). Update: node "${path.join(here, '..', 'kit', 'install.mjs')}". Changes: https://github.com/${REPO}/blob/master/CHANGELOG.md`);
   }
 }
 
