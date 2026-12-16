@@ -1,5 +1,11 @@
 # Orca Pods v1.4 — multi-agent, cross-checking setup for Orca
 
+[![skills.sh](https://skills.sh/b/ronhedwigzape/orca-pods)](https://skills.sh/ronhedwigzape/orca-pods)
+
+```bash
+npx skills add ronhedwigzape/orca-pods
+```
+
 **Orca Pods** turns Orca's orchestration feature into a small software team.
 One agent coordinates. Every role is filled by a pair of agents: one builds and
 another, preferably running a model from a different **model family**, checks the work.
