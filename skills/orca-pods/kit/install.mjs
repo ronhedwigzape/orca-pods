@@ -1,6 +1,7 @@
 #!/usr/bin/env node
-// orca-pods setup v1.7 — macOS, Windows, Linux. Requires Node 18+.
-// Ships inside the orca-pods skill. The skills CLI installs, updates and removes the skills:
+// orca-pods setup v1.8 — macOS, Windows, Linux. Requires Node 18+.
+// Ships inside the orca-pods skill; users run it as `npx github:ronhedwigzape/orca-pods setup`.
+// The skills CLI installs, updates and removes the skills:
 //   npx skills add ronhedwigzape/orca-pods -g -y
 // This script adds the rest: global rules, Codex defaults and helpers, models.json, doctor.
 //
@@ -24,7 +25,7 @@ import { spawnSync } from 'node:child_process';
 import { AGENTS, SKILLS, orcaAgents, MARK_START, MARK_END } from './bin/agents.mjs';
 
 const KIT = path.dirname(fileURLToPath(import.meta.url));
-const VERSION = '1.7.0';
+const VERSION = '1.8.0';
 const ADD_CMD = 'npx skills add ronhedwigzape/orca-pods -g -y';
 const REMOVE_CMD = 'npx skills remove orca-pods orca-pods-worker -g';
 const args = process.argv.slice(2);
@@ -195,7 +196,7 @@ const WIN_TASK = 'OrcaPodsAutoUpdate';
 const CRON_TAG = '# orca-pods-autoupdate';
 const SHARED = '.agents/skills'; // where the skills CLI keeps global skills
 const SETUP = H(`${SHARED}/orca-pods/kit/install.mjs`);
-const OFF_HINT = `node "${SETUP}" --no-auto-update`;
+const OFF_HINT = 'npx github:ronhedwigzape/orca-pods auto-update off';
 const SCHEDULE = 'weekly, Monday 10:17 local time';
 
 function which(cmd) {
@@ -448,7 +449,7 @@ function uninstall() {
       }
     }
   }
-  console.log(`Now remove the skills: ${REMOVE_CMD}`);
+  console.log(`Setup undone. The skills themselves are removed with: ${REMOVE_CMD}`);
   console.log('Done. Backups (*.bak-orca-pods-*) were left next to the files that changed.');
 }
 

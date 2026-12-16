@@ -6,7 +6,7 @@
 
 [![skills.sh](https://skills.sh/b/ronhedwigzape/orca-pods)](https://skills.sh/ronhedwigzape/orca-pods)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
-![Version](https://img.shields.io/badge/version-1.7.0-green.svg)
+![Version](https://img.shields.io/badge/version-1.8.0-green.svg)
 ![Node](https://img.shields.io/badge/node-%E2%89%A518-339933.svg)
 ![Platforms](https://img.shields.io/badge/platform-macOS%20%7C%20Windows%20%7C%20Linux-lightgrey.svg)
 
@@ -117,19 +117,30 @@ auto-start, and workers skip interactive skills), Codex effort defaults and help
 and `models.json`. Preview it, then run it:
 
 ```bash
-node "$HOME/.agents/skills/orca-pods/kit/install.mjs" --dry-run
+npx github:ronhedwigzape/orca-pods setup --dry-run
 ```
 
 ```bash
-node "$HOME/.agents/skills/orca-pods/kit/install.mjs"
+npx github:ronhedwigzape/orca-pods setup
 ```
 
 If you skip this, the coordinator offers it on your first run. Pods works without it, but
-automatic start then relies on the skill's description alone. If that path doesn't exist
-(for example after `--copy`), run `kit/install.mjs` from your agent's own skills folder,
-such as `~/.claude/skills/orca-pods/`.
+automatic start then relies on the skill's description alone.
+
+### Commands
+
+| Command | What it does |
+|---|---|
+| `npx github:ronhedwigzape/orca-pods setup` | Set up, or update if there's a newer version |
+| `npx github:ronhedwigzape/orca-pods doctor` | Check your agents, models and setup |
+| `npx github:ronhedwigzape/orca-pods auto-update on` / `off` | Turn weekly updates on or off |
+| `npx github:ronhedwigzape/orca-pods uninstall` | Undo setup and remove the skills |
+
+Prefer another package manager? Replace `npx` with `pnpm dlx` or `bunx`.
 
 ### Setup options
+
+Add these to `setup`:
 
 | Option | Effect |
 |---|---|
@@ -139,9 +150,6 @@ such as `~/.claude/skills/orca-pods/`.
 | `--with opencode,cursor` | Include extras even if their CLI isn't on `PATH` yet (they're auto-detected when they are) |
 | `--with gemini` | Also set up legacy Gemini CLI. Google ended consumer access in June 2026; it still works with paid Gemini API or Enterprise keys |
 | `--force` | Replace Codex agent files you already have |
-| `--auto-update` | Opt in to weekly automatic updates. See [Updating](#updating-and-uninstalling) |
-| `--no-auto-update` | Turn weekly automatic updates off again |
-| `--uninstall` | Remove everything setup added (remove the skills with `npx skills remove`) |
 
 ### After installing
 
@@ -149,7 +157,7 @@ such as `~/.claude/skills/orca-pods/`.
    Windows: System → Environment Variables). It overrides per-task effort, and the doctor warns you about it.
 2. **Antigravity:** run `agy` once (it offers to migrate an old Gemini CLI config), then
    `/skills` to check that `orca-pods` is listed.
-3. **Models (optional):** run the doctor and look at "Models pods will use". To pin a different
+3. **Models (optional):** run `npx github:ronhedwigzape/orca-pods doctor` and look at "Models pods will use". To pin a different
    one, see [Configuration](#configuration).
 4. **OpenCode:** make sure `"model"` is set in `~/.config/opencode/opencode.json`.
 5. Restart Orca and any open agent sessions.
@@ -169,7 +177,7 @@ Once per machine:
 
    ```bash
    orca status --json
-   node "$HOME/.agents/skills/orca-pods/kit/bin/pods-doctor.mjs"
+   npx github:ronhedwigzape/orca-pods doctor
    ```
 
    You want `orca status` to succeed, `orchestration skill: available`, and at least one ✔ agent.
@@ -446,7 +454,7 @@ Every modified file is backed up first as `<file>.bak-orca-pods-<timestamp>`.
 | A worker sits waiting for input | It probably started an interactive skill. Check that the doctor shows `rules: yes` for that agent |
 | Cursor lists the pods skills twice | Cursor loads several global skill folders; same content, harmless |
 | OpenCode doesn't follow the rules | You created `~/.config/opencode/AGENTS.md` after setup. Run setup again |
-| `Cannot find module …/pods-doctor.mjs` | Use the doctor path from [Set up Orca](#set-up-orca). If that's missing too, run the `npx skills add` command again |
+| `Cannot find module …/pods-doctor.mjs` | Use `npx github:ronhedwigzape/orca-pods doctor` instead of the old path |
 | Skill not found | Run the `npx skills add` command again, then the doctor, and restart the session |
 
 ## Limitations
@@ -479,7 +487,7 @@ Run setup again. If there's a newer version, it updates both skills with `npx sk
 first, then refreshes the rules. Your `models.json` is kept:
 
 ```bash
-node "$HOME/.agents/skills/orca-pods/kit/install.mjs"
+npx github:ronhedwigzape/orca-pods setup
 ```
 
 **Coming from v1.6 or earlier?** Follow the two steps in [Installation](#installation) once.
@@ -494,13 +502,13 @@ doctor shows your version too. To turn the check off, set `ORCA_PODS_NO_UPDATE_C
 Turn on:
 
 ```bash
-node "$HOME/.agents/skills/orca-pods/kit/install.mjs" --auto-update
+npx github:ronhedwigzape/orca-pods auto-update on
 ```
 
 Turn off:
 
 ```bash
-node "$HOME/.agents/skills/orca-pods/kit/install.mjs" --no-auto-update
+npx github:ronhedwigzape/orca-pods auto-update off
 ```
 
 Once a week (Monday 10:17 local time) this runs `npx skills update` for the two skills, then
@@ -513,18 +521,13 @@ setup. It uses launchd on macOS, Task Scheduler on Windows and cron on Linux, an
 
 ### Uninstall
 
-Undo setup first, then remove the skills:
-
 ```bash
-node "$HOME/.agents/skills/orca-pods/kit/install.mjs" --uninstall
+npx github:ronhedwigzape/orca-pods uninstall
 ```
 
-```bash
-npx skills remove orca-pods orca-pods-worker -g
-```
-
-The first command removes the rules blocks, Codex agents, the auto-update job, `~/.orca-pods`,
-and the settings keys setup added. Backups stay next to the files that changed.
+This removes the rules blocks, Codex agents, the auto-update job, `~/.orca-pods`, the settings
+keys setup added, and both skills. Backups stay next to the files that changed. Add
+`--keep-skills` to undo setup only.
 
 ## Contributing
 

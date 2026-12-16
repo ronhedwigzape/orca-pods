@@ -4,6 +4,14 @@ All notable changes to this project are documented here. The format is based on
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project follows
 [Semantic Versioning](https://semver.org/).
 
+## [1.8.0] - 2026-12-17
+
+### Added
+- A short command for everything after installation: `npx github:ronhedwigzape/orca-pods` with `setup`,
+  `doctor`, `auto-update on|off` and `uninstall`. It replaces the long `node "$HOME/…"` paths and
+  also runs with `pnpm dlx` and `bunx`.
+- `uninstall` now removes the skills too (`--keep-skills` leaves them).
+
 ## [1.7.0] - 2026-12-17
 
 ### Changed

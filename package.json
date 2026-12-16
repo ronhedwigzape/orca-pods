@@ -1,0 +1,14 @@
+{
+  "name": "orca-pods",
+  "version": "1.8.0",
+  "description": "Maker-checker agent teams for Orca: set up, check, update or uninstall the orca-pods skills.",
+  "type": "module",
+  "bin": { "orca-pods": "cli.mjs" },
+  "files": ["cli.mjs", "skills"],
+  "engines": { "node": ">=18" },
+  "repository": { "type": "git", "url": "git+https://github.com/ronhedwigzape/orca-pods.git" },
+  "homepage": "https://github.com/ronhedwigzape/orca-pods#readme",
+  "bugs": "https://github.com/ronhedwigzape/orca-pods/issues",
+  "keywords": ["orca", "agent-skills", "ai-agents", "claude-code", "codex"],
+  "license": "MIT"
+}

@@ -87,7 +87,7 @@ function opencodeModel() {
   return '';
 }
 
-const SETUP_HINT = `Run: node "${H('.agents/skills/orca-pods/kit/install.mjs')}"`;
+const SETUP_HINT = 'Run: npx github:ronhedwigzape/orca-pods setup';
 const warnings = [];
 const report = { platform: process.platform, node: process.version, home: HOME, available: {}, families: {}, tiers: {}, modelChoices: {}, agents: {}, orca: {}, warnings };
 if (Number(process.versions.node.split('.')[0]) < 18) warnings.push(`Node ${process.version} is old; use Node 18+.`);
