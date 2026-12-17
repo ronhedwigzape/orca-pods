@@ -21,6 +21,12 @@ These shape how you brief workers, judge their work and improve the setup.
 - When VERIFY.md has no runtime check for something an item changed, the
   verifier adds one (a script plus a VERIFY.md entry) as part of its work.
 
+- **Use the real library at least once.** When code patches, wraps or depends on how an outside library
+  behaves, one check must run with the real one (the version the project ships), not a fake. A fake
+  only proves what its author believed.
+- **Known failures** are listed in VERIFY.md with their cause. Workers compare names with that list and
+  don't investigate them again. A failure that isn't on it is new until shown otherwise.
+
 ## 3. Context hygiene
 - **One task per worker session.** Fresh workers beat long ones, because long
   contexts degrade.
@@ -60,6 +66,9 @@ These shape how you brief workers, judge their work and improve the setup.
 - **artifacts:** phone-size screenshots show up in the page; add a Mermaid file when behavior changed.
 - **summary:** what the user can now do, in their words. Name fallbacks between agents, and why.
 - **learning:** candidates and due rules from `rules.mjs status`, with the layer you'd fix each at.
+
+- **olderBugs:** bugs that were there before and weren't fixed, each with file:line and what the user
+  sees. Collect them from every worker's report; they get lost otherwise.
 
 ## 7. Human review by sampling
 Tell the user what to sample: the riskiest diff hunks, the artifacts, and the

@@ -4,6 +4,23 @@ All notable changes to this project are documented here. The format is based on
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project follows
 [Semantic Versioning](https://semver.org/).
 
+## [1.12.1] - 2026-12-17
+
+Lessons from the reports of a real five-item run.
+
+### Changed
+- Tests that still fail stay on their item's branch until the code is ready, so other workers don't have
+  to sort through them.
+- Workers run the tests for their own item. The full suite runs once, at the end, and known failures are
+  listed in `VERIFY.md`.
+- Who may see or do what is agreed with you before its tests are written. The lead agent can't approve a
+  change to it.
+- Every risk a worker reports must be fixed, checked or brought to you before the next step.
+- Code that depends on an outside library needs one check with the real library.
+
+### Added
+- The run report lists older bugs that workers found but didn't fix.
+
 ## [1.12.0] - 2026-12-17
 
 ### Added

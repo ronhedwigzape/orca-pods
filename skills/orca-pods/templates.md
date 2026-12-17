@@ -13,6 +13,7 @@ local prompts. One task, in scope, this session only. You may use your own subag
 Write REPORT (first line RESULT: or VERDICT:, last section SLIPS:), then worker_done exactly once, even
 on failure: three sentences at most, plus --report-path. REVISE and REJECT are --outcome succeeded.
 REPORT: .pods/reports/<item-id>-<role>[-<a|b>][-r<round>].md
+TESTS: <command for this item's tests only; the full suite runs once, at the end>
 Read: .pods/VERIFY.md <and only the files this worker needs: its PLAN.md section, 2–3 exemplars>
 RULES: <lines for this role from .pods/RULES.md>
 PROJECT: <this worker's rows from the project pipeline: steps, commands, limits, commit format>
@@ -39,14 +40,14 @@ you saw; risks.
 Objective: <one line>. Read .pods/BRIEF.md and .pods/MAP.md.
 Plan small work items: id, title, files, testable acceptance criteria, risk,
 gravity, depends-on, parallel-safe, door type, exemplars. Group issues by root
-cause. No code. RESULT: PLAN
+cause. Add an access table (role, today, after) to each item that changes who may see or do something. No code. RESULT: PLAN
 ```
 
 ## plan-critic
 ```
 <header>
 Attack this plan: missing cases, items too large, untestable criteria, wrong door
-type, duplicated root causes, simpler options. Read .pods/PLAN.md.
+type, duplicated root causes, simpler options, roles or cases missing from an access table. Read .pods/PLAN.md.
 RESULT: CRITIQUE — numbered concrete changes.
 ```
 
@@ -74,10 +75,11 @@ RESULT: DONE | BLOCKED — commands run plus output summary.
 ```
 <header>
 Item <id>. Criteria are the source of truth: <paste>. Range: git diff <start-sha>..HEAD
-1. Run .pods/VERIFY.md (all applicable checks), plus any runtime check for changed behavior.
+1. Run the .pods/VERIFY.md checks for this item (not the full test suite, unless told to), plus any runtime check for changed behavior.
 2. Read every line of the diff: criteria met; tests real (not tautological, not
    weakened); root cause fixed; no workaround comments; boundaries respected;
-   no side effects outside scope.
+   no side effects outside scope; nothing allowed or shown that the plan doesn't name; no test
+   expectation reversed without the plan saying so.
 3. Add a missing test or verify script if needed. Don't fix the implementation.
 4. Save artifacts to .pods/artifacts/<item>/ (outputs, phone-size screenshots, a
    Mermaid diagram if behavior changed).
@@ -136,5 +138,6 @@ RESULT: CLEAN | CHANGED | BLOCKED — features covered, what changed, bugs found
 ```
 
 ## final-verifier
-Same as verifier, with range `git diff BASE..HEAD` and every item in PLAN.md. Also walk the
+Same as verifier, with range `git diff BASE..HEAD` and every item in PLAN.md. Run the full test suite.
+Look hardest where two items meet. Also walk the
 features in FEATURES.md that share code with the change, and check every PROJECT row.

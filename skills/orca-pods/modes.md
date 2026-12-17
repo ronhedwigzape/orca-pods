@@ -31,16 +31,25 @@ say so and continue as `standard`.
    gravity, dependencies, parallel-safe, **door type** (one-way/two-way), and the
    exemplars to follow. With one or two light or normal items, write PLAN.md yourself and skip the
    critique.
-5. **Plan gate** (unless `no-gate`) → the user approves PLAN.md.
+   **Access table:** when an item decides who may see or do something, PLAN.md lists every role,
+   what it may do today and what it may do after, also for records with no owner and for when the
+   sign-in or role service is down. Anything unclear is a question for the user.
+5. **Plan gate** (unless `no-gate`) → the user approves PLAN.md. An access table needs the user's
+   yes before its tests are written, also with `no-gate`. If the rule changes later, ask again.
 6. **Per item** (parallel-safe items run in parallel, up to the limit `crew.mjs start` printed):
-   - serious or critical: test-writer → integrate → implementer (`new-child`) → integrate → verifier
-     (`new-child`)
+   - serious or critical: test-writer → implementer, in a new worktree with `--base-branch <the
+     test-writer's branch>` → integrate tests and code together → verifier (`new-child`)
    - light or normal: implementer, who writes failing tests first → integrate → verifier, who also
      judges the tests against the criteria. One verifier may take several small items that are ready
      at the same time, with one verdict for each.
    One-way-door items also need a user gate after ACCEPT.
+   **Never merge tests that still fail** into `pods/<slug>`: every other worker would have to sort
+   through them.
+   **Settle risks before the verifier starts** (`SKILL.md` §7).
 7. **Final verify** of `git diff BASE..HEAD` by a strong verifier from a family that built none of it.
-   Skip it when the run has a single item and nothing was merged after its ACCEPT.
+   It runs the full test suite, once for the whole run; workers run only the tests for their item.
+   Skip it when the run has a single item and nothing was merged after its ACCEPT; that item's
+   verifier then runs the full suite.
 8. **Learn** (`practices.md` §5) → **Report**.
 
 ## critical — auth, payments, data, architecture, irreversible work
@@ -68,7 +77,8 @@ Goal: give agents hands and eyes, and make the right thing the easy thing.
    explorer saw (lint rules against known anti-patterns, import/directory
    boundaries, type constraints). Each one is a work item, not prose.
 4. A verifier runs `.pods/VERIFY.md` end to end on the current code. It must pass,
-   or fail only for known reasons that are documented in the file.
+   or fail only for reasons listed under **Known failures** in that file: test name, cause, and
+   whether it only happens in a worktree. Fix the ones that are easy to fix instead.
 5. User gate → merge.
 
 ## garden — keep the codebase clean (run weekly or after big pushes)

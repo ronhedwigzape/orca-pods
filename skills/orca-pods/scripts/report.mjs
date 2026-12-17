@@ -14,6 +14,7 @@
 //               "verdict": "ACCEPT|REVISE|REJECT", "rounds": 1, "evidence": "", "artifacts": [".pods/artifacts/…"],
 //               "maker": { "agent": "", "family": "", "model": "", "effort": "", "confirmed": true }, "checker": { … } }],
 //   "sample": ["what to look at first"], "skills": [{ "name": "", "helped": true, "note": "" }],
+//   "olderBugs": ["bugs from before this run, not fixed: what the user sees, file:line"],
 //   "missingSkills": [], "learning": ["slips ready for a guardrail or rule"], "risks": []
 // }
 // "maker" is a list when several agents built the item, or when the work came from outside pods.
@@ -67,7 +68,7 @@ const headline = open.length ? 'Not ready' : 'Ready for you to merge';
 const who = (v) => [].concat(v).map(one).join(', then ');
 const one = (a) => `${a.agent} (${[a.family, `${a.model || 'default model'}${a.confirmed ? '' : ', requested, not confirmed'}`, a.effort].filter(Boolean).join(', ')})`;
 const sections = [
-  ['Look at these first', list('sample')], ['Open risks', list('risks')],
+  ['Look at these first', list('sample')], ['Open risks', list('risks')], ['Older bugs found, not fixed', list('olderBugs')],
   ['Skills', [...list('skills').map((s) => `${s.name}: ${s.helped ? 'helped' : "didn't help"}${s.note ? ` (${s.note})` : ''}`), ...list('missingSkills').map((s) => `Missing: ${s}`)]],
   ['Ready for a guardrail or rule', list('learning')],
 ].filter(([, v]) => v.length);

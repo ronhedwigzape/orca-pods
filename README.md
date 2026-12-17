@@ -6,7 +6,7 @@
 
 [![skills.sh](https://skills.sh/b/ronhedwigzape/orca-pods)](https://skills.sh/ronhedwigzape/orca-pods)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
-![Version](https://img.shields.io/badge/version-1.12.0-green.svg)
+![Version](https://img.shields.io/badge/version-1.12.1-green.svg)
 ![Node](https://img.shields.io/badge/node-%E2%89%A518-339933.svg)
 ![Platforms](https://img.shields.io/badge/platform-macOS%20%7C%20Windows%20%7C%20Linux-lightgrey.svg)
 
@@ -524,6 +524,9 @@ Lauren Tan (pstack, and the GrokBot team's 11,000 PRs a month):
 | Turn corrections into rules | slips and your corrections are logged; repeats become guardrails, or rules that passed a before/after test |
 | Cheap models for volume, strong for judgment | scanners use the cheap tier; planners, verifiers and judges the strong tier |
 | One-way vs two-way doors | only reversible, machine-checkable changes are accepted on a verifier's verdict |
+| Settle access first | a table of who may do what, approved by you before its tests are written; a reported risk must be fixed, checked or brought to you |
+| Keep noise away from workers | unfinished tests stay on their own branch, and the full test suite runs once, at the end |
+| Test with the real thing | code that depends on an outside library is checked with that library, not only a fake |
 | Review by sampling | the report tells you which hunks and artifacts to check first |
 
 ## Configuration

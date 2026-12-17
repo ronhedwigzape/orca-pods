@@ -2,7 +2,7 @@
 name: orca-pods-worker
 description: Protocol for an agent started by an Orca Pods coordinator — any task spec beginning with [ORCA-PODS] ROLE (explorer, planner, plan-critic, test-writer, implementer, verifier, judge, verification-smith, guardrail-smith, scanner). Use together with Orca's own orchestration worker instructions whenever your task mentions orca-pods.
 ---
-<!-- orca-pods-version: 1.12.0 -->
+<!-- orca-pods-version: 1.12.1 -->
 
 # Orca Pods — Worker
 
@@ -73,6 +73,16 @@ This skill adds the pods *craft rules* and the *report format*.
   "should work". Quote only the lines that decide it; save long logs in `.pods/artifacts/<item>/`
   and give the path. Filter noisy commands before you read them.
 
+- **Your tests, not all tests.** Run the command on the TESTS line and the checks for what you touched.
+  Only a worker told to runs the full suite. Failures listed under Known failures in VERIFY.md need no
+  explanation.
+- **The real library once.** If your code depends on how an outside library behaves, check it with the
+  real one, not only a fake.
+- **Say what you noticed** in a `RISKS:` section before SKILLS: anyone who can now see or do more than
+  the plan says, anything unsafe you left alone, and older bugs (marked "older", with file:line). One line
+  each; `RISKS: none` if there are none. If the plan doesn't settle a question about access, money or
+  personal data, ask through Orca before you build it.
+
 ## Role notes
 - **verifier:** The criteria are the truth, not the implementer's summary. Run
   VERIFY.md yourself and read every diff line. Save artifacts to
@@ -81,10 +91,12 @@ This skill adds the pods *craft rules* and the *report format*.
   What you only suspect goes under UNPROVEN and doesn't decide the verdict. REJECT = wrong
   approach, tests weakened, scope violation, or an unsafe one-way door.
 - **verifier, several items:** one verdict and its evidence for each item.
-- **test-writer:** Tests only, written from the criteria. They must fail before the
+- **test-writer:** Tests only, written from the criteria and the plan's access table. If who may do
+  something isn't settled there, ask; don't guess it into a test. They must fail before the
   implementation exists.
 - **implementer:** Make the given tests pass. None given? Write them from the criteria first, and show
-  them failing. Run the relevant VERIFY.md checks before finishing.
+  them failing. Never reverse what a test expects to make it pass; if it contradicts the plan, ask.
+  Run the relevant VERIFY.md checks before finishing.
 - **guardrail-smith:** Prefer structure, lint, types or tests over prose. Lint
   messages must name the root-cause fix. Prove the guardrail fails on a bad example.
 - **scanner / explorer / judge / plan-critic:** Read-only. Be concrete and adversarial.

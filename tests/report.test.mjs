@@ -56,6 +56,12 @@ test('an item can have several builders, and the checker must differ from all of
   assert.equal(broken(two('anthropic')).code, 1); assert.equal(broken(two('unknown')).code, 1);
 });
 
+test('older bugs reach the user in both reports, and do not block the run', () => {
+  const r = broken((d) => { d.olderBugs = ['Stage icons never show, grid.js:400']; });
+  assert.equal(r.code, 0, r.err); assert.match(r.out, /Ready for you to merge/);
+  for (const page of [r.md, r.html]) assert.match(page, /Older bugs found, not fixed[\s\S]*grid\.js:400/);
+});
+
 test('the same family is fine when the run says so', () => {
   const r = broken((d) => { d.items[0].checker.family = 'openai'; d.singleFamily = true; });
   assert.equal(r.code, 0, r.err); assert.match(r.md, /one model family/i);

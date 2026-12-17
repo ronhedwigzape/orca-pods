@@ -2,7 +2,7 @@
 name: orca-pods
 description: Build software in Orca with a checked team of agents. Use inside Orca when the user's prompt asks to change a project in a way that deserves planning or an independent check - build or add a feature, fix a bug that isn't a tiny edit, refactor, migrate, anything touching auth, payments, data or releases - or asks to clean up the codebase, set up checks, or learn from past runs. The user does not need to say "pods", a mode or an objective; read them from the prompt. Also use for "orca-pods", "pods", "/orca-pods". Not for questions, explanations, tiny edits, a plain hand-off or "split this across agents" (Orca's orchestration skill), prompts naming another skill, "no pods", or a task spec headed [ORCA-PODS] (that is orca-pods-worker).
 ---
-<!-- orca-pods-version: 1.12.0 -->
+<!-- orca-pods-version: 1.12.1 -->
 
 # Orca Pods — Coordinator ("executive chef")
 
@@ -214,9 +214,18 @@ accepted, `configured` is only what was requested. Record it in RUN.md.
 - No `runtime` (terminal workers, some agents, older Orca): keep the result, and mark the
   model "requested, not confirmed" in RUN.md and the report. Never ask a worker to guess it.
 
+**Settle every risk a worker reports**, before the next step, even when the result is DONE: behavior the
+plan doesn't name, "outside this change", "not confirmed", a suggested question. For each one: fix it,
+make it a criterion for the verifier, or ask the user. Anything about access, money, personal data or
+data loss that the plan doesn't settle goes to the user. Write the answer in RUN.md. A worker that says a
+risk out loud hasn't solved it.
+
+**Changed expectations:** when a worker reverses what a test expects, compare it with PLAN.md. If the plan
+doesn't say so, ask the user; you can't approve that yourself.
+
 Orca unblocks a dependent task as soon as the earlier one *succeeds*, even if its report
 lists problems. So start each next step (tests → implementer → verifier) yourself, after
-you have read the result and merged it.
+you have read the result and merged it (failing tests stay on their branch, `modes.md`).
 
 - **question** → answer from the plan; otherwise ask the user first.
 - **escalation** → "When a worker fails" (§3).
