@@ -20,6 +20,14 @@ passing tests, new tests, a changelog line and no new dependencies.
 node bench/run.mjs plan
 ```
 
+To compare models, give `start` another one. The model decides the agent: Claude Code for Claude, Codex for GPT,
+Antigravity for Gemini. Tokens always include the input that was read again from the cache, so they can be compared.
+A run in Codex or Antigravity that mentions a folder with the answer is left out, because they can't be kept from opening it.
+
+```bash
+node bench/run.mjs start --arm plain --task rounding --model gpt-6.3-astra --effort high
+```
+
 `plan` shows what would run and costs nothing. `start` uses your AI quota. Use the same `--model` for
 all three ways, and at least three runs of each before you draw a conclusion. The tasks are small, so
 they say little about large projects. The script doesn't count tokens for pods, because its agents run in

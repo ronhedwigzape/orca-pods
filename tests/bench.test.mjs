@@ -27,7 +27,7 @@ for (const id of tasks) {
     const g = run(out, 'grade', '--arm', 'pods', '--task', id); assert.equal(g.status, 0, g.stderr);
     assert.ok(result().hidden.total > 5); assert.equal(result().hidden.passed, result().hidden.total);
     assert.deepEqual(Object.values(result().rules), [true, true, true, true, true]);
-    assert.match(run(out, 'report').stdout, new RegExp(`${id} \\| pods \\| 1 \\| 1/1`));
+    assert.match(run(out, 'report').stdout, new RegExp(`${id} \\| pods \\| m \\| 1 \\| 1/1`));
   });
 }
 
@@ -63,6 +63,22 @@ test('your own tasks: shared code, extra rules, outdated tests, and runs that sa
   assert.equal(fs.readFileSync(path.join(out, 'mine-plain-1/seen.txt'), 'utf8'), 'a\n'); assert.ok(fs.readFileSync(path.join(out, 'mine-plain-1/args.txt'), 'utf8').includes(`Read(/${tasksDir}/**)`));
   fs.writeFileSync(log, `{"type":"tool_use","path":"${tasksDir}/mine/check"}\n`);
   assert.match(go('start', '--arm', 'plain', '--task', 'mine', '--model', 'm', '--rep', '2').stdout, /INVALID/);
-  assert.match(go('report').stdout, /mine \| plain \| 1 \|[\s\S]*1 run\(s\) left out/);
+  assert.match(go('report').stdout, /mine \| plain \| m \| 1 \|[\s\S]*1 run\(s\) left out/);
   assert.equal(run(path.join(tasksDir, 'x'), 'plan', '--tasks', tasksDir).status, 1);
+});
+
+test('Codex and Antigravity run the same task, with cached tokens counted the same way', { skip: process.platform === 'win32' }, () => {
+  const bin = temp(); const fake = (name, ...events) => fs.writeFileSync(path.join(bin, name), `#!/bin/sh\nprintf '%s\\n' "$@" > ../args.txt\ncat <<'EOF'\nnot json\n${events.map((e) => JSON.stringify(e)).join('\n')}\nEOF\n`, { mode: 0o755 });
+  const start = (out, model, ...more) => spawnSync(process.execPath, [path.join(BENCH, 'run.mjs'), 'start', '--arm', 'plain', '--task', 'rounding', '--model', model, '--out', out, ...more], { encoding: 'utf8', env: { ...env, PATH: `${bin}:${env.PATH}` } });
+  const result = (out, agent) => JSON.parse(fs.readFileSync(path.join(out, `rounding-plain-${agent}-1`, 'result.json'), 'utf8'));
+  const usage = { input_tokens: 100, cached_input_tokens: 90, output_tokens: 5 };
+  fake('codex', { type: 'turn.completed', usage }); fake('agy', { event: 'step_update', usage: { input_tokens: 1 } }, { event: 'result', result: { status: 'SUCCESS', usage: { input_tokens: 10, cache_read_tokens: 90, output_tokens: 5, total_tokens: 15 } } });
+  const out = temp(); for (const [model, agent] of [['gpt-6.3-astra', 'codex'], ['gemini-4-neon-high', 'antigravity']]) {
+    const r = start(out, model); assert.equal(r.status, 0, r.stderr); assert.equal(result(out, agent).tokens, 105); assert.equal(result(out, agent).peeked, undefined); assert.ok(result(out, agent).hidden.total > 5);
+  }
+  assert.match(run(out, 'report').stdout, /plain \| gemini-4-neon-high \| 1[\s\S]*plain \| gpt-6\.3-astra \| 1/);
+
+  // Opening the answers doesn't count, and neither does a run that stopped.
+  const bad = temp(); fake('codex', { type: 'item.completed', command: `cat ${path.join(BENCH, 'tasks')}/rounding/task.json` }, { type: 'turn.completed', usage }); start(bad, 'gpt-6.3-astra'); assert.ok(result(bad, 'codex').peeked);
+  fake('agy', { event: 'result', result: { status: 'ERROR', usage: {} } }); const r = start(bad, 'gemini-4-neon-high'); assert.equal(r.status, 1); assert.match(r.stderr, /didn't finish/); assert.equal(result(bad, 'antigravity').hidden, undefined);
 });

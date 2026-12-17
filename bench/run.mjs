@@ -3,11 +3,11 @@
 // length (placebo), and by Orca Pods. Hidden checks grade the result.
 //
 //   node bench/run.mjs plan    [--reps 1]                         what would run; costs nothing
-//   node bench/run.mjs start   --arm plain|placebo|pods --task <id> [--rep 1] --model <id>
+//   node bench/run.mjs start   --arm plain|placebo|pods --task <id> [--rep 1] --model <id> [--effort high]
 //   node bench/run.mjs grade   --arm … --task … [--rep 1]         plain and placebo are graded by start
 //   node bench/run.mjs report                                     the scoreboard so far
 //
-// "start" uses your AI quota for plain and placebo (Claude Code, headless). For pods it prepares the
+// "start" uses your AI quota for plain and placebo. The model decides the agent: Claude Code, Codex or Antigravity, headless. For pods it prepares the
 // project and prints what to do in Orca. Results are in ~/orca-pods-bench, or --out. Keep them outside
 // this repo, so that agents can't come across the hidden checks.
 //
@@ -17,6 +17,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
+import { familyOf } from '../skills/orca-pods/kit/bin/agents.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const [command, ...args] = process.argv.slice(2);
@@ -37,13 +38,29 @@ const task = (id) => {
 const sh = (cwd, bin, a, env = {}) => spawnSync(bin, a, { cwd, encoding: 'utf8', env: { ...process.env, ...env }, maxBuffer: 1e8 });
 const git = (cwd, ...a) => { const r = sh(cwd, 'git', a); if (r.status !== 0) fail(`git ${a.join(' ')}: ${r.stderr}`); return r.stdout.trim(); };
 
+const agentOf = (model = '') => ({ openai: 'codex', google: 'antigravity' }[familyOf(model)] || 'claude');
+const lines = (text) => text.split('\n').flatMap((l) => { try { return [JSON.parse(l)]; } catch { return []; } });
+// How to run each agent once without a screen, and how to read its answer. Tokens always include cached input:
+// Codex counts it inside the input, Antigravity and Claude count it apart.
+const HEADLESS = {
+  codex: {
+    command: (model, effort, prompt) => ['codex', ['exec', '--json', '-m', model, '-s', 'workspace-write', '-c', `model_reasoning_effort="${effort || 'high'}"`, '-c', 'approval_policy="never"', prompt]],
+    read(out) { const u = lines(out).filter((e) => e.type === 'turn.completed').map((e) => e.usage); return u.length && { tokens: u.reduce((n, x) => n + (x.input_tokens || 0) + (x.output_tokens || 0), 0) }; },
+  },
+  antigravity: {
+    command: (model, effort, prompt) => ['agy', ['-p', prompt, '--model', model, ...(effort ? ['--effort', effort] : []), '--mode', 'auto', '--sandbox', '--output-format', 'stream-json']],
+    read(out) { const r = lines(out).findLast((e) => e.event === 'result')?.result; const u = r?.usage; return r?.status === 'SUCCESS' && u && { tokens: (u.input_tokens || 0) + (u.cache_read_tokens || 0) + (u.output_tokens || 0) }; },
+  },
+};
+
 function selected() {
   const arm = opt('--arm'); const id = opt('--task'); const rep = Number(opt('--rep', '1'));
   if (!ARMS.includes(arm)) fail(`--arm is one of: ${ARMS.join(', ')}.`);
   if (!TASKS.includes(id)) fail(`--task is one of: ${TASKS.join(', ')}.`);
   if (!(rep >= 1)) fail('--rep is a number from 1.');
-  const dir = path.join(OUT, `${id}-${arm}-${rep}`);
-  return { arm, rep, t: task(id), dir, repo: path.join(dir, id), meta: path.join(dir, 'result.json') };
+  // Runs of another company's model get their own folders. Claude's keep the short name.
+  const model = opt('--model'); const agent = agentOf(model); const dir = path.join(OUT, `${id}-${arm}${agent === 'claude' ? '' : `-${agent}`}-${rep}`);
+  return { arm, rep, agent, t: task(id), dir, repo: path.join(dir, id), meta: path.join(dir, 'result.json') };
 }
 const read = (f) => JSON.parse(fs.readFileSync(f, 'utf8'));
 const write = (f, d) => fs.writeFileSync(f, `${JSON.stringify(d, null, 2)}\n`);
@@ -167,17 +184,25 @@ const commands = {
     const s = selected(); if (!opt('--model')) fail('Give --model, and use the same one for all three ways.');
     const meta = prepare(s);
     if (s.arm === 'pods') {
-      console.log(`Ready. In Orca:\n1. Add this folder as a project: ${s.repo}\n2. Start Claude Code in it with model ${meta.model}\n3. Send this prompt:\n\nUse orca-pods. Skip the plan and don't ask me questions. ${s.t.prompt}\n\nWhen it has reported, run: node bench/run.mjs grade --arm pods --task ${s.t.id} --rep ${s.rep}${opt('--tasks') ? ` --tasks ${FOLDER}` : ''}`);
+      console.log(`Ready. In Orca:\n1. Add this folder as a project: ${s.repo}\n2. Start ${{ claude: 'Claude Code', codex: 'Codex', antigravity: 'Antigravity' }[s.agent]} in it with model ${meta.model}\n3. Send this prompt:\n\nUse orca-pods. Skip the plan and don't ask me questions. ${s.t.prompt}\n\nWhen it has reported, run: node bench/run.mjs grade --arm pods --task ${s.t.id} --rep ${s.rep}${s.agent === 'claude' ? '' : ` --model ${meta.model}`}${opt('--tasks') ? ` --tasks ${FOLDER}` : ''}`);
       return;
     }
     const prompt = s.arm === 'placebo' ? `${placebo()}\n\n# Task\n\n${s.t.prompt}` : s.t.prompt;
     const env = Object.fromEntries(Object.keys(process.env).filter((k) => /^ORCA_/.test(k)).map((k) => [k, undefined]));
     const offLimits = [FOLDER, ...s.t.offLimits.map((d) => d.replace(/^~/, os.homedir()))];
-    const t0 = Date.now();
-    const r = sh(s.repo, 'claude', ['-p', prompt, '--model', meta.model, '--output-format', 'json', '--permission-mode', 'acceptEdits',
+    const t0 = Date.now(); const other = HEADLESS[s.agent]; const minutes = () => Math.round((Date.now() - t0) / 6e3) / 10;
+    if (other) {
+      const r = sh(s.repo, ...other.command(meta.model, opt('--effort'), prompt), env); meta.minutes = minutes(); meta.effort = opt('--effort');
+      fs.writeFileSync(path.join(s.dir, 'session.jsonl'), r.stdout || ''); const done = r.status === 0 && other.read(r.stdout);
+      if (!done) { meta.error = (r.stderr || r.error?.message || 'no output').slice(-2000); write(s.meta, meta); fail(`The agent didn't finish: ${meta.error}`); }
+      // These agents can't be kept out of a folder, so look at what they opened.
+      meta.tokens = done.tokens; meta.peeked = offLimits.find((d) => r.stdout.includes(`${d}/`) || r.stdout.includes(`${d.replace(os.homedir(), '~')}/`));
+      write(s.meta, meta); grade(s); return;
+    }
+    const r = sh(s.repo, 'claude', ['-p', prompt, '--model', meta.model, ...(opt('--effort') ? ['--effort', opt('--effort')] : []), '--output-format', 'json', '--permission-mode', 'acceptEdits',
       '--allowedTools', 'Read', 'Edit', 'Write', 'Glob', 'Grep', 'Bash(npm test:*)', 'Bash(node --test:*)', 'Bash(git:*)', ...s.t.allow,
       '--disallowedTools', ...offLimits.flatMap((d) => [`Read(/${d}/**)`, `Edit(/${d}/**)`])], env);
-    meta.minutes = Math.round((Date.now() - t0) / 6e3) / 10;
+    meta.minutes = minutes();
     let out = null; try { out = JSON.parse(r.stdout); } catch { /* reported below */ }
     if (r.status !== 0 || !out || out.is_error) { meta.error = (r.stderr || r.error?.message || out?.result || 'no output').slice(0, 2000); write(s.meta, meta); fail(`The agent didn't finish: ${meta.error}`); }
     const u = out.usage || {}; meta.tokens = ['input_tokens', 'output_tokens', 'cache_creation_input_tokens', 'cache_read_input_tokens'].reduce((n, k) => n + (u[k] || 0), 0);
@@ -189,14 +214,14 @@ const commands = {
     const runs = !fs.existsSync(OUT) ? [] : fs.readdirSync(OUT).map((d) => path.join(OUT, d, 'result.json')).filter((f) => fs.existsSync(f)).map(read);
     if (!runs.length) return console.log('No runs yet.');
     const done = runs.filter((r) => r.hidden && !r.peeked); const mean = (v) => (v.length ? Math.round(v.reduce((a, b) => a + b, 0) / v.length * 10) / 10 : '–');
-    console.log('| Task | Way | Runs | All hidden checks passed | Hidden checks | Project rules | Minutes | Tokens |\n|---|---|---|---|---|---|---|---|');
-    for (const id of TASKS) for (const arm of ARMS) {
-      const v = done.filter((r) => r.task === id && r.arm === arm); if (!v.length) continue;
+    console.log('| Task | Way | Model | Runs | All hidden checks passed | Hidden checks | Project rules | Minutes | Tokens |\n|---|---|---|---|---|---|---|---|---|');
+    const models = [...new Set(done.map((r) => r.model))].sort();
+    for (const id of TASKS) for (const arm of ARMS) for (const model of models) {
+      const v = done.filter((r) => r.task === id && r.arm === arm && r.model === model); if (!v.length) continue;
       const tokens = v.map((r) => r.tokens).filter(Boolean);
-      console.log(`| ${id} | ${arm} | ${v.length} | ${v.filter((r) => r.hidden.total && r.hidden.passed === r.hidden.total).length}/${v.length} | ${mean(v.map((r) => r.hidden.passed))}/${v[0].hidden.total} | ${mean(v.map((r) => Object.values(r.rules).filter(Boolean).length))}/${Object.keys(v[0].rules).length} | ${mean(v.map((r) => r.minutes).filter((x) => x !== undefined))} | ${tokens.length ? Math.round(mean(tokens)).toLocaleString('en-US') : 'not measured'} |`);
+      console.log(`| ${id} | ${arm} | ${model} | ${v.length} | ${v.filter((r) => r.hidden.total && r.hidden.passed === r.hidden.total).length}/${v.length} | ${mean(v.map((r) => r.hidden.passed))}/${v[0].hidden.total} | ${mean(v.map((r) => Object.values(r.rules).filter(Boolean).length))}/${Object.keys(v[0].rules).length} | ${mean(v.map((r) => r.minutes).filter((x) => x !== undefined))} | ${tokens.length ? Math.round(mean(tokens)).toLocaleString('en-US') : 'not measured'} |`);
     }
     const open = runs.length - done.length; if (open) console.log(`\n${open} run(s) left out: failed, not graded yet, or the agent saw the answer.`);
-    if (new Set(done.map((r) => r.model)).size > 1) console.log('\nThese runs used different models, so they can\'t be compared.');
     const least = Math.min(...TASKS.flatMap((id) => ARMS.map((arm) => done.filter((r) => r.task === id && r.arm === arm).length)));
     if (least < 3) console.log('\nFewer than 3 runs for some tasks: treat this as a first look, not a result.');
   },
