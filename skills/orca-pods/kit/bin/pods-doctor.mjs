@@ -6,7 +6,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import os from 'node:os';
 import { spawnSync } from 'node:child_process';
-import { AGENTS, SKILLS, MARK_START, orcaAgents, ORCA, familyOf, tierOf } from './agents.mjs';
+import { AGENTS, SKILLS, MARK_START, orcaAgents, runTool, ORCA, familyOf, tierOf } from './agents.mjs';
 
 const args = process.argv.slice(2);
 const opt = (n) => { const i = args.indexOf(n); return i >= 0 ? args[i + 1] : undefined; };
@@ -23,7 +23,7 @@ function onPath(cmd) {
   return r.status === 0 && r.stdout.trim().length > 0;
 }
 function run(cmd, cmdArgs, timeout = 8000) {
-  const r = spawnSync(cmd, cmdArgs, { encoding: 'utf8', timeout, shell: IS_WIN });
+  const r = runTool(cmd, cmdArgs, { encoding: 'utf8', timeout });
   return { ok: r.status === 0, stdout: r.stdout || '', out: `${r.stdout || ''}${r.stderr || ''}`.trim().split('\n')[0] || '' };
 }
 const hasSkills = (rel) => SKILLS.every((s) => fs.existsSync(path.join(H(rel), s, 'SKILL.md')));

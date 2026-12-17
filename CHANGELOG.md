@@ -4,6 +4,22 @@ All notable changes to this project are documented here. The format is based on
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project follows
 [Semantic Versioning](https://semver.org/).
 
+## [1.13.0] - 2026-12-17
+
+### Added
+- `orca-pods space` shows the disk space that worktrees use in a project, and `space remove` deletes the
+  finished ones. It keeps any that are in use, uncommitted or not merged, and never deletes a branch.
+
+### Changed
+- Pods removes an item's worktrees once it is accepted and merged, and the implementer reuses the test
+  writer's worktree.
+- Before each worker, pods checks the free space, and it starts fewer at once when the disk is nearly full.
+- Workers delete the test databases and temporary files they made.
+
+### Fixed
+- Windows no longer shows Node's DEP0190 warning after setup.
+- The scoreboard and the tests delete their temporary copies.
+
 ## [1.12.2] - 2026-12-17
 
 ### Fixed

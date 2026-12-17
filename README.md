@@ -6,7 +6,7 @@
 
 [![skills.sh](https://skills.sh/b/ronhedwigzape/orca-pods)](https://skills.sh/ronhedwigzape/orca-pods)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
-![Version](https://img.shields.io/badge/version-1.12.2-green.svg)
+![Version](https://img.shields.io/badge/version-1.13.0-green.svg)
 ![Node](https://img.shields.io/badge/node-%E2%89%A518-339933.svg)
 ![Platforms](https://img.shields.io/badge/platform-macOS%20%7C%20Windows%20%7C%20Linux-lightgrey.svg)
 
@@ -152,6 +152,8 @@ automatic start then relies on the skill's description alone.
 |---|---|
 | `npx --allow-git=root ronhedwigzape/orca-pods` | Set up, or update if there's a newer version |
 | `npx --allow-git=root ronhedwigzape/orca-pods doctor` | Check your agents, models and setup |
+| `npx --allow-git=root ronhedwigzape/orca-pods space` | Show the disk space pods uses in the current project |
+| `npx --allow-git=root ronhedwigzape/orca-pods space remove` | Remove finished worktrees, after you confirm |
 | `npx --allow-git=root ronhedwigzape/orca-pods auto-update on` / `off` | Turn weekly updates on or off |
 | `npx --allow-git=root ronhedwigzape/orca-pods uninstall` | Undo setup and remove the skills |
 
@@ -349,6 +351,24 @@ evidence and the screenshots, and you can filter to what needs your attention.
 
 A script builds the page and refuses claims without proof: an accepted item needs a separate checker
 and evidence, and a project step marked as done needs its result.
+
+### Disk space
+
+Orca Pods itself takes less than 1 MB. The space goes to worktrees: each worker that changes code gets its
+own copy of your project, with its own packages and build files. Pods keeps that small:
+
+- It removes an item's worktrees as soon as the item is accepted and merged. Branches stay.
+- It checks the free space before each worker, and starts fewer at once when the disk is nearly full.
+- Workers delete the test databases and temporary files they made.
+
+Older runs may have left worktrees behind. Open a terminal in the project's folder and run:
+
+```bash
+npx --allow-git=root ronhedwigzape/orca-pods space
+```
+
+It lists each worktree with its size. Add `remove` to delete the finished ones after you confirm. It never
+removes one that is in use, has uncommitted changes, or holds work that isn't merged.
 
 ### Weekly upkeep
 

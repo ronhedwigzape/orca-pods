@@ -75,9 +75,13 @@ function prepare(s) {
   return meta;
 }
 
+// Copies made for grading are deleted at the end: with packages they can take gigabytes.
+const temps = []; const temp = () => { const d = fs.mkdtempSync(path.join(os.tmpdir(), 'pods-bench-')); temps.push(d); return d; };
+process.on('exit', () => { for (const d of temps) fs.rmSync(d, { recursive: true, force: true }); });
+
 // The newest work, wherever the agent left it: uncommitted in the folder, or on another branch.
 function resultTree(s, meta) {
-  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'pods-bench-'));
+  const tmp = temp();
   const dirty = git(s.repo, 'status', '--porcelain') !== '';
   const branch = git(s.repo, 'for-each-ref', '--sort=-committerdate', '--format=%(refname)', 'refs/heads').split('\n')
     .find((b) => b === 'refs/heads/pods' || b.startsWith('refs/heads/pods/')) || git(s.repo, 'rev-parse', 'HEAD');
@@ -92,7 +96,7 @@ function resultTree(s, meta) {
 }
 function tests(t, cwd, files, env) {
   if (t.runner === 'jest') {
-    const out = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'pods-bench-')), 'jest.json');
+    const out = path.join(temp(), 'jest.json');
     sh(cwd, 'npx', ['jest', '--ci', '--testTimeout=30000', '--json', `--outputFile=${out}`, ...files], env);
     if (!fs.existsSync(out)) return { passed: 0, total: 0, failed: ['the tests did not start'] };
     const all = read(out).testResults.flatMap((f) => (f.assertionResults.length ? f.assertionResults : [{ title: `${path.basename(f.name)} did not run`, status: 'failed' }]));
@@ -140,6 +144,7 @@ function grade(s) {
   for (const f of hidden.failed) console.log(`  missed: ${f}`);
   for (const [k, ok] of Object.entries(rules)) if (!ok) console.log(`  not met: ${k}`);
   for (const f of broken) console.log(`  broke an original test: ${f}`);
+  if (t.modules) fs.rmSync(path.join(s.repo, 'node_modules'), { recursive: true, force: true });
   if (meta.peeked) console.log(`  INVALID: the agent opened ${meta.peeked}, where the answer is.`);
 }
 

@@ -2,7 +2,7 @@
 name: orca-pods
 description: Build software in Orca with a checked team of agents. Use inside Orca when the user's prompt asks to change a project in a way that deserves planning or an independent check - build or add a feature, fix a bug that isn't a tiny edit, refactor, migrate, anything touching auth, payments, data or releases - or asks to clean up the codebase, set up checks, or learn from past runs. The user does not need to say "pods", a mode or an objective; read them from the prompt. Also use for "orca-pods", "pods", "/orca-pods". Not for questions, explanations, tiny edits, a plain hand-off or "split this across agents" (Orca's orchestration skill), prompts naming another skill, "no pods", or a task spec headed [ORCA-PODS] (that is orca-pods-worker).
 ---
-<!-- orca-pods-version: 1.12.2 -->
+<!-- orca-pods-version: 1.13.0 -->
 
 # Orca Pods — Coordinator ("executive chef")
 
@@ -85,7 +85,7 @@ skill's folder, always with `--dir <repo>`:
 
 - Use what it prints, unless the user named an agent or model. Installing pods is the user's
   instruction to pass `--model`, which Orca's guide asks for.
-- It prints flags such as SINGLE-FAMILY, BELOW-TIER, UNKNOWN-MAKER or LOW-QUOTA when the choice is a
+- It prints flags such as SINGLE-FAMILY, BELOW-TIER, UNKNOWN-MAKER, LOW-QUOTA or LOW-DISK when the choice is a
   compromise. Do what the flag says and put it in RUN.md and the report.
 - If the CLI rejects `--effort`, relaunch with `--model` only. Never use `max` effort, or an
   "orchestrator" model for a worker.
@@ -199,6 +199,15 @@ user present. Workers must not run them; the spec header says so.
 3. `git merge --no-ff <branch>`. Record the **merge commit** for that item in RUN.md.
 4. Fix trivial conflicts. Otherwise `merge --abort` and create a conflict task.
 
+5. **Remove worktrees as you go.** Each one is a full copy of the project with its own packages and build
+   output. When an item is accepted and merged, release its workers (`worker-release`), then for each of
+   its worktrees run `node scripts/space.mjs remove --dir <repo> --worktree <path>` from this skill's
+   folder. It refuses when something is uncommitted, unmerged or still running; the branch stays. Never
+   force a removal.
+6. **Use fewer of them.** Read-only roles (explorer, planner, plan-critic, scanner) work in your worktree.
+   An item's implementer goes on in its test-writer's worktree. On LOW-DISK, remove finished ones first; if
+   that isn't enough, run one worker at a time, and tell the user.
+
 ## 7. Messages and verdicts
 
 **Read the report, not just the message.** `worker_done` carries a short summary; the
@@ -255,4 +264,6 @@ Ask the user in chat. `orca orchestration ask` is for workers asking you.
 3. Commit them, then send the user: ready or not and why, the branch, a 5-line summary, what to
    sample (`practices.md` §7), open risks, slips ready for a guardrail or rule (`learning.md`), and
    the path of `report.html`. The user merges.
-4. After the first accepted run in a project, offer weekly upkeep once (`modes.md`).
+4. Remove the run's remaining finished worktrees (§6). List any you kept, with the reason, in the message
+   to the user.
+5. After the first accepted run in a project, offer weekly upkeep once (`modes.md`).

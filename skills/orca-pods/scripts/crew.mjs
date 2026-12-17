@@ -21,7 +21,8 @@ import os from 'node:os';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { ORCA, familyOf, tierOf } from '../kit/bin/agents.mjs';
+import { freeSpace, gb, RESERVE, room } from './disk.mjs';
+import { ORCA, runTool, familyOf, tierOf } from '../kit/bin/agents.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const [command, ...args] = process.argv.slice(2);
@@ -61,7 +62,7 @@ function save(d) { fs.mkdirSync(PODS, { recursive: true }); const tmp = `${FILE}
 function readQuota() {
   let j; try {
     j = process.env.ORCA_PODS_ACCOUNTS ? JSON.parse(fs.readFileSync(process.env.ORCA_PODS_ACCOUNTS, 'utf8'))
-      : JSON.parse(spawnSync(ORCA, ['account', 'list', '--json'], { encoding: 'utf8', timeout: 20000, shell: process.platform === 'win32' }).stdout);
+      : JSON.parse(runTool(ORCA, ['account', 'list', '--json'], { encoding: 'utf8', timeout: 20000 }).stdout);
   } catch { return {}; }
   const limits = (j.result || j).rateLimits || {}; const out = {};
   for (const [agent, key] of Object.entries({ claude: 'claude', codex: 'codex', antigravity: 'antigravity', cursor: 'cursor', opencode: 'opencodeGo', gemini: 'gemini' })) {
@@ -95,6 +96,7 @@ function look(d) {
   }
   d.limits = { parallel: r.models?.maxParallelWorkers || 4, revise: r.models?.reviseLimit ?? 2 };
   d.orca = r.orca?.orchestration !== false; d.warnings = (r.warnings || []).map((w) => w.replaceAll(os.homedir(), '~')); d.lookedAt = NOW; d.quota = readQuota();
+  d.disk = room(REPO); d.limits.parallel = Math.max(1, Math.min(d.limits.parallel, d.disk.fits));
 }
 let news = '';
 function load({ fresh = false } = {}) {
@@ -118,6 +120,8 @@ function outReason(d, id, agent, o) {
   const q = d.quota[agent]; const shared = agent !== 'antigravity' || family === 'google'; // Antigravity counts other families apart
   return q?.until > NOW && shared ? { reason: 'quota', until: q.until } : null;
 }
+// Too little space for another copy of the project?
+const lowDisk = (d) => { const free = freeSpace(REPO); return d.disk && free !== null && free - RESERVE < d.disk.need ? `LOW-DISK: ${gb(free)} free, and a new worktree needs about ${gb(d.disk.need)}. Remove finished ones (space.mjs), or run one worker at a time in an existing worktree` : null; };
 function pick(d, id, role, gravity) {
   const [order, levels] = ROLES[role]; const it = item(d, id); let [tier, effort] = levels[GRAVITY.indexOf(gravity)].split('/');
   let min = TIERS.indexOf(tier); let eff = EFFORTS.indexOf(effort); const flags = [];
@@ -151,6 +155,7 @@ function pick(d, id, role, gravity) {
   if (c.o.minEffort) eff = Math.max(eff, EFFORTS.indexOf(c.o.minEffort));
   eff = Math.min(eff, EFFORTS.length - 1); while (eff > 0 && c.o.efforts.length && !c.o.efforts.includes(EFFORTS[eff])) eff--;
   if (d.quota[c.agent]?.used >= 90) flags.push(`LOW-QUOTA: ${d.quota[c.agent].used}% used; give it small steps that commit often`);
+  const low = lowDisk(d); if (low) flags.push(low);
   return { agent: c.agent, model: c.o.id, family: c.o.family, tier: c.o.tier, effort: c.o.efforts.length && c.agent !== 'opencode' ? EFFORTS[eff] : null, depth: EFFORTS[eff], flags };
 }
 const launch = (p) => `${p.agent} (${p.family}, ${p.tier}): --agent ${p.agent}${p.model ? ` --model ${p.model}` : ''}${p.effort ? ` --effort ${p.effort}` : ''}${p.model && p.effort ? '' : `  [state EFFORT: ${p.depth} in the spec]`}`;
@@ -180,6 +185,7 @@ function summary(d) {
   }
   const fams = new Set(Object.entries(d.agents).flatMap(([n, a]) => (a.options.length ? a.options : [{ family: a.family }]).filter((o) => !outReason(d, null, n, o)).map((o) => o.family)).filter((f) => f !== 'unknown'));
   out.push(`Families that can check each other now: ${[...fams].join(', ') || 'none'}${fams.size < 2 ? ' (SINGLE-FAMILY)' : ''}`);
+  if (d.disk && Number.isFinite(d.disk.free)) out.push(lowDisk(d) || `Disk: ${gb(freeSpace(REPO))} free; a new worktree needs about ${gb(d.disk.need)}.`);
   if (!d.orca) out.push('Orca orchestration is off: Settings → AI Capabilities → Orchestration.');
   return [...out, ...d.warnings.map((w) => `! ${w}`)].join('\n');
 }

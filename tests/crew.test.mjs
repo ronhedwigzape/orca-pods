@@ -1,3 +1,4 @@
+import './tmp.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -17,13 +18,13 @@ const ALL = {
 const doctor = (names, more = {}) => ({ available: Object.fromEntries(names.map((n) => [n, true])), families: Object.fromEntries(names.map((n) => [n, ALL[n]?.[0] || 'unknown'])),
   tiers: Object.fromEntries(names.filter((n) => ALL[n]).map((n) => [n, tiers(...ALL[n])])), modelChoices: {}, models: {}, warnings: [], orca: { orchestration: true }, ...more });
 const HOUR = 36e5; const win = (usedPercent, h = 1) => ({ usedPercent, resetsAt: Date.now() + h * HOUR });
-function crew({ agents = ['claude', 'codex', 'antigravity'], more, limits = {} } = {}) {
+function crew({ agents = ['claude', 'codex', 'antigravity'], more, limits = {}, free = 1e12 } = {}) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'pods-crew-')); const conf = fs.mkdtempSync(path.join(os.tmpdir(), 'pods-crew-conf-'));
   const git = (...a) => { const r = spawnSync('git', ['-c', 'user.name=Rider', '-c', 'user.email=r@example.invalid', ...a], { cwd: dir, encoding: 'utf8' }); assert.equal(r.status, 0, r.stderr); return r.stdout.trim(); };
   git('init', '-q', '-b', 'pods/x'); fs.writeFileSync(path.join(dir, 'a.txt'), 'a'); git('add', '-A'); git('commit', '-q', '-m', 'start');
   const set = (l) => fs.writeFileSync(path.join(conf, 'acc.json'), JSON.stringify({ result: { rateLimits: l } })); set(limits);
   fs.writeFileSync(path.join(conf, 'doc.json'), JSON.stringify(doctor(agents, more)));
-  const run = (...a) => { const r = spawnSync(process.execPath, [path.join(SCRIPTS, 'crew.mjs'), ...a, '--dir', dir], { encoding: 'utf8', env: { ...process.env, ORCA_PODS_DOCTOR: path.join(conf, 'doc.json'), ORCA_PODS_ACCOUNTS: path.join(conf, 'acc.json') } }); return { code: r.status, out: r.stdout, err: r.stderr }; };
+  const run = (...a) => { const r = spawnSync(process.execPath, [path.join(SCRIPTS, 'crew.mjs'), ...a, '--dir', dir], { encoding: 'utf8', env: { ...process.env, ORCA_PODS_FREE: String(free), ORCA_PODS_DOCTOR: path.join(conf, 'doc.json'), ORCA_PODS_ACCOUNTS: path.join(conf, 'acc.json') } }); return { code: r.status, out: r.stdout, err: r.stderr }; };
   const pick = (item, role, gravity) => { const r = run('pick', '--item', item, '--role', role, ...(gravity ? ['--gravity', gravity] : []), '--json'); return { ...JSON.parse(r.out), code: r.code }; };
   const work = (verb, item, role, agent, model, ...rest) => run(verb, '--item', item, '--role', role, '--agent', agent, '--model', model, ...rest);
   const file = path.join(dir, '.pods/crew.json');
@@ -130,6 +131,12 @@ test('adapts when pods is updated during a run, or when the run is older than cr
 test('a new run on another branch starts clean; the same branch keeps its records', () => {
   const c = crew(); c.run('start'); c.work('done', 'A', 'implementer', 'codex', 'gpt-6-sol'); c.run('start'); assert.ok(c.data().items.A);
   c.git('switch', '-q', '-c', 'pods/y'); c.run('start'); assert.deepEqual(c.data().items, {});
+});
+
+test('a nearly full disk lowers the number of workers and says so', () => {
+  const c = crew({ free: 2 * 1024 ** 3 }); assert.match(c.run('start').out, /max 1 at once[\s\S]*LOW-DISK: 2\.0 GB free/);
+  assert.match(c.pick('A', 'implementer', 'normal').flags.join(), /LOW-DISK/);
+  assert.match(crew().run('start').out, /max 4 at once[\s\S]*Disk: /);
 });
 
 test('part.mjs prints only the sections asked for', () => {

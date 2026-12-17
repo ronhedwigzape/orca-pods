@@ -2,7 +2,7 @@
 name: orca-pods-worker
 description: Protocol for an agent started by an Orca Pods coordinator — any task spec beginning with [ORCA-PODS] ROLE (explorer, planner, plan-critic, test-writer, implementer, verifier, judge, verification-smith, guardrail-smith, scanner). Use together with Orca's own orchestration worker instructions whenever your task mentions orca-pods.
 ---
-<!-- orca-pods-version: 1.12.2 -->
+<!-- orca-pods-version: 1.13.0 -->
 
 # Orca Pods — Worker
 
@@ -82,6 +82,11 @@ This skill adds the pods *craft rules* and the *report format*.
   the plan says, anything unsafe you left alone, and older bugs (marked "older", with file:line). One line
   each; `RISKS: none` if there are none. If the plan doesn't settle a question about access, money or
   personal data, ask through Orca before you build it.
+
+- **Leave nothing behind.** Before you finish, remove what you made outside the project's files: test
+  databases, temporary folders, extra build outputs, downloaded browsers, running servers. Remove only
+  what you made. Keep artifacts small: the lines that matter, not logs over 1 MB, and no videos unless the
+  spec asks.
 
 ## Role notes
 - **verifier:** The criteria are the truth, not the implementer's summary. Run

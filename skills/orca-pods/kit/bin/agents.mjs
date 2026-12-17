@@ -50,12 +50,18 @@ export const AGENTS = {
   },
 };
 
+// Runs a command-line tool. On Windows these are often .cmd files, which need a shell: the arguments are
+// quoted there, because Node only joins them.
+const quote = (a) => (/^[\w@%+=:,./\\-]+$/.test(a) ? a : `"${a.replace(/"/g, '""')}"`);
+export const runTool = (bin, args, options = {}) => (process.platform === 'win32'
+  ? spawnSync([bin, ...args].map(quote).join(' '), { ...options, shell: true }) : spawnSync(bin, args, options));
+
 // The Orca command: `orca-ide` on Linux, where bare `orca` can be the GNOME screen reader.
 export const ORCA = process.platform === 'linux' ? 'orca-ide' : 'orca';
 
 // Agent IDs Orca reports as installed, or null if Orca can't be asked.
 export function orcaAgents() {
-  const r = spawnSync(ORCA, ['agent', 'installed', '--json'], { encoding: 'utf8', timeout: 20000, shell: process.platform === 'win32' });
+  const r = runTool(ORCA, ['agent', 'installed', '--json'], { encoding: 'utf8', timeout: 20000 });
   try { const j = JSON.parse(r.stdout); return j.ok ? j.result.agents.map((a) => a.id) : null; } catch { return null; }
 }
 

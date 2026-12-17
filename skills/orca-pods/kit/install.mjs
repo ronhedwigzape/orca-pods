@@ -22,10 +22,10 @@ import path from 'node:path';
 import os from 'node:os';
 import { fileURLToPath } from 'node:url';
 import { spawnSync } from 'node:child_process';
-import { AGENTS, SKILLS, orcaAgents, MARK_START, MARK_END } from './bin/agents.mjs';
+import { AGENTS, SKILLS, orcaAgents, runTool, MARK_START, MARK_END } from './bin/agents.mjs';
 
 const KIT = path.dirname(fileURLToPath(import.meta.url));
-const VERSION = '1.12.2';
+const VERSION = '1.13.0';
 const ADD_CMD = 'npx skills add ronhedwigzape/orca-pods -g -y';
 const REMOVE_CMD = 'npx skills remove orca-pods orca-pods-worker -g';
 const args = process.argv.slice(2);
@@ -295,7 +295,7 @@ function updateSkills() {
   }
   const cmd = ['-y', 'skills', 'update', '-g', ...SKILLS];
   if (DRY) { log(`  would run: npx ${cmd.join(' ')}`); return; }
-  const done = spawnSync('npx', cmd, { stdio: 'inherit', shell: IS_WIN, env });
+  const done = runTool('npx', cmd, { stdio: 'inherit', env });
   if (done.status !== 0 || !fs.existsSync(SETUP)) { log('  FAILED  skills update; continuing with the installed version.'); return; }
   const next = spawnSync(process.execPath, [SETUP, ...args, '--no-update'], { stdio: 'inherit' });
   process.exit(next.status ?? 1);

@@ -5,6 +5,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { spawnSync } from 'node:child_process';
+import { runTool } from './skills/orca-pods/kit/bin/agents.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ADD_CMD = 'npx skills add ronhedwigzape/orca-pods -g -y';
@@ -13,6 +14,8 @@ const HELP = `Usage: orca-pods [command] [options]
 Commands:
   (none), setup     Set up Orca Pods, or update it if there's a newer version
   doctor            Check your agents, models and setup
+  space             Show the disk space that pods worktrees use in this project
+  space remove      Remove the finished ones, after you confirm
   auto-update on    Update by itself once a week
   auto-update off   Stop weekly updates
   uninstall         Undo setup and remove the skills
@@ -52,13 +55,16 @@ function uninstall(args) {
   const cmd = ['-y', 'skills', 'remove', 'orca-pods', 'orca-pods-worker', '-g', '-y'];
   if (args.includes('--dry-run')) { console.log(`[dry-run] would run: npx ${cmd.join(' ')}`); return 0; }
   const env = { ...process.env, HOME, USERPROFILE: HOME };
-  return spawnSync('npx', cmd, { stdio: 'inherit', shell: process.platform === 'win32', env }).status ?? 1;
+  return runTool('npx', cmd, { stdio: 'inherit', env }).status ?? 1;
 }
 
 function main() {
   switch (command) {
     case 'setup': case 'update': return setup(rest);
     case 'doctor': return run('bin/pods-doctor.mjs', rest);
+    case 'space':
+      if (!fs.existsSync(path.join(kit, '../scripts/space.mjs'))) { console.error('Update Orca Pods first: run this command without "space".'); return 1; }
+      return run('../scripts/space.mjs', rest);
     case 'uninstall': return uninstall(rest);
     case 'auto-update':
       if (rest[0] === 'on') return setup(['--auto-update', ...rest.slice(1)]);

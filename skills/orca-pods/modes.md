@@ -37,8 +37,8 @@ say so and continue as `standard`.
 5. **Plan gate** (unless `no-gate`) → the user approves PLAN.md. An access table needs the user's
    yes before its tests are written, also with `no-gate`. If the rule changes later, ask again.
 6. **Per item** (parallel-safe items run in parallel, up to the limit `crew.mjs start` printed):
-   - serious or critical: test-writer → implementer, in a new worktree with `--base-branch <the
-     test-writer's branch>` → integrate tests and code together → verifier (`new-child`)
+   - serious or critical: test-writer → implementer, in the test-writer's worktree (`--worktree
+     path:<path>`) once that worker has finished → integrate tests and code together → verifier (`new-child`)
    - light or normal: implementer, who writes failing tests first → integrate → verifier, who also
      judges the tests against the criteria. One verifier may take several small items that are ready
      at the same time, with one verdict for each.
@@ -55,6 +55,7 @@ say so and continue as `standard`.
 ## critical — auth, payments, data, architecture, irreversible work
 `standard` with every step, nothing skipped, plus for high-risk items:
 - **Best of two:** two implementers from different families (`--name <item>-a/-b`).
+  Each starts in its own worktree with `--base-branch <the test-writer's branch>`.
   A judge compares them read-only and runs both; integrate the winner, then verify it.
 - Two final verifiers from different families when 3+ families are available.
 - Every one-way-door item is gated, with its verification evidence attached.
