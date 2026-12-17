@@ -1,0 +1,5 @@
+{
+  "title": "Bug with a shared cause",
+  "gravity": "normal",
+  "prompt": "Customers say some invoices are one cent too low. For example, three items at $19.99 come to $59.94 instead of $59.97. Please fix it."
+}

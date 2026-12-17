@@ -1,0 +1,5 @@
+{
+  "title": "New feature with edge cases",
+  "gravity": "normal",
+  "prompt": "Add `importContacts(csvText, contacts)` in `src/import.js`, so people can import the CSV files that spreadsheet apps export. The header row has `name` and `email` in any order, maybe with other columns. Add valid rows to the `contacts` Map and return `{ added, skipped, errors }`: two counts, and a list of `{ line, message }` with the line of the file where the bad row starts. A contact that already exists is skipped and not changed. A bad row must not stop the others."
+}

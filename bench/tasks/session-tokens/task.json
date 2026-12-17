@@ -1,0 +1,5 @@
+{
+  "title": "Security change with live data",
+  "gravity": "critical",
+  "prompt": "Our database backup leaked, and it has everyone's session tokens in plain text. Change `src/sessions.js` so a leaked database can't be used to log in. People who are logged in now must stay logged in. Sessions should also end after 30 days without use."
+}
