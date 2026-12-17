@@ -23,9 +23,10 @@ import os from 'node:os';
 import { fileURLToPath } from 'node:url';
 import { spawnSync } from 'node:child_process';
 import { AGENTS, SKILLS, orcaAgents, runTool, MARK_START, MARK_END } from './bin/agents.mjs';
+import { capture, createUi } from './bin/ui.mjs';
 
 const KIT = path.dirname(fileURLToPath(import.meta.url));
-const VERSION = '1.16.1';
+const VERSION = '1.17.0';
 const ADD_CMD = 'npx skills add ronhedwigzape/orca-pods -g -y';
 const REMOVE_CMD = 'npx skills remove orca-pods orca-pods-worker -g';
 const args = process.argv.slice(2);
@@ -48,7 +49,26 @@ const STATE_FILE = path.join(POD_HOME, 'state.json');
 const TOML_TAG = '# orca-pods';
 
 const H = (rel) => path.join(HOME, ...rel.split('/'));
+const ui = createUi();
+const NESTED = Boolean(process.env.ORCA_PODS_NESTED); // started by the version before this one, which drew the top
+const short = (m) => (HOME.length > 1 ? m.split(HOME).join('~') : m);
 const log = (m) => console.log(`${DRY ? '[dry-run] ' : ''}${m}`);
+// What happened, per part of the setup. Plain output prints it at once; at a terminal it goes in one box.
+const parts = [];
+function part(name) { if (ui.fancy) parts.push({ name, notes: [] }); else log(`• ${name}`); }
+function note(kind, text) {
+  if (!ui.fancy) { log(`  ${kind.padEnd(7)} ${text}`); return; }
+  if (!parts.length) parts.push({ name: 'files', notes: [] });
+  parts[parts.length - 1].notes.push({ kind, text: short(text) });
+}
+function showParts(title) {
+  const { c, tick, warnMark } = ui; const bad = (k) => ['SKIP', 'MISSING', 'FAILED'].includes(k);
+  const shown = parts.filter((p) => p.notes.length); if (!shown.length) return;
+  ui.box(title, shown.flatMap((p) => [
+    { mark: p.notes.some((n) => bad(n.kind)) ? warnMark : tick, label: p.name },
+    ...p.notes.map((n) => ({ indent: 2, label: `${n.kind.toLowerCase()}:`, labelStyle: bad(n.kind) ? c.yellow : n.kind === 'ok' ? c.dim : c.green, text: n.text, style: bad(n.kind) ? String : c.dim })),
+  ]));
+}
 const backedUp = new Set();
 
 function onPath(cmd) {
@@ -66,7 +86,7 @@ function backup(file) {
   backedUp.add(key);
   const dest = `${file}.bak-orca-pods-${STAMP}`;
   if (!DRY) fs.copyFileSync(file, dest);
-  log(`  backup  ${dest}`);
+  note('backup', `${dest}`);
 }
 function write(file, content) {
   if (DRY) return;
@@ -96,10 +116,10 @@ function upsertBlock(file, body) {
   const next = re.test(old)
     ? old.replace(re, block)
     : old.trim().length ? `${old.replace(/\s+$/, '')}${eol}${eol}${block}${eol}` : `${block}${eol}`;
-  if (next === old) { log(`  ok      ${file} (rules already current)`); return; }
+  if (next === old) { note('ok', `${file} (rules already current)`); return; }
   backup(file);
   write(file, next);
-  log(`  rules   ${file}`);
+  note('rules', `${file}`);
 }
 function removeBlock(file) {
   const old = read(file);
@@ -108,7 +128,7 @@ function removeBlock(file) {
   backup(file);
   const next = old.replace(re, eolOf(old));
   write(file, next.trim().length ? next : '');
-  log(`  removed rules from ${file}`);
+  note('removed', `rules from ${file}`);
 }
 
 // ---------- Claude settings.json ----------
@@ -122,7 +142,7 @@ function revertClaudeSettings(state) {
     backup(file);
     delete obj.effortLevel;
     write(file, `${JSON.stringify(obj, null, 2)}\n`);
-    log(`  removed effortLevel from ${file}`);
+    note('removed', `effortLevel from ${file}`);
   }
 }
 
@@ -153,10 +173,10 @@ function editCodexToml() {
     lines.push('', `[agents] ${TOML_TAG}`, `default_subagent_reasoning_effort = "medium" ${TOML_TAG}`);
     added++;
   }
-  if (!added) { log(`  ok      ${file} (effort keys already set, left as is)`); return; }
+  if (!added) { note('ok', `${file} (effort keys already set, left as is)`); return; }
   backup(file);
   write(file, `${lines.join(eol).replace(/\s+$/, '')}${eol}`);
-  log(`  set     ${file} (${added} key(s) added, tagged "${TOML_TAG}")`);
+  note('set', `${file} (${added} key(s) added, tagged "${TOML_TAG}")`);
 }
 function revertCodexToml() {
   const file = H('.codex/config.toml');
@@ -171,22 +191,22 @@ function revertCodexToml() {
   });
   backup(file);
   write(file, `${lines.join(eol).replace(/\s+$/, '')}${eol}`);
-  log(`  removed orca-pods keys from ${file}`);
+  note('removed', `orca-pods keys from ${file}`);
 }
 
 // ---------- models.json: add new keys, never change yours ----------
 function mergeModels() {
   const file = path.join(POD_HOME, 'models.json');
   const kit = JSON.parse(read(path.join(KIT, 'config', 'models.json')));
-  if (!fs.existsSync(file)) { write(file, `${JSON.stringify(kit, null, 2)}\n`); log(`  file    ${file}`); return; }
+  if (!fs.existsSync(file)) { write(file, `${JSON.stringify(kit, null, 2)}\n`); note('file', `${file}`); return; }
   let mine;
-  try { mine = JSON.parse(read(file)); } catch { log(`  SKIP    ${file} isn't valid JSON — fix it, then re-run.`); return; }
+  try { mine = JSON.parse(read(file)); } catch { note('SKIP', `${file} isn't valid JSON — fix it, then re-run.`); return; }
   const added = Object.keys(kit).filter((k) => !(k in mine));
-  if (!added.length) { log(`  ok      ${file} (kept your version)`); return; }
+  if (!added.length) { note('ok', `${file} (kept your version)`); return; }
   for (const k of added) mine[k] = kit[k];
   backup(file);
   write(file, `${JSON.stringify(mine, null, 2)}\n`);
-  log(`  merged  ${file} (added: ${added.join(', ')}; your values kept)`);
+  note('merged', `${file} (added: ${added.join(', ')}; your values kept)`);
 }
 
 // ---------- opt-in weekly auto-update ----------
@@ -204,15 +224,15 @@ function which(cmd) {
   return r.status === 0 ? r.stdout.split(/\r?\n/)[0].trim() : null;
 }
 function sh(cmd, cmdArgs, input) {
-  if (DRY) { log(`  would run: ${cmd} ${cmdArgs.join(' ')}`); return { status: 0, stdout: '', stderr: '' }; }
+  if (DRY) { note('would', `run ${cmd} ${cmdArgs.join(' ')}`); return { status: 0, stdout: '', stderr: '' }; }
   return spawnSync(cmd, cmdArgs, { encoding: 'utf8', input });
 }
 
 function enableAutoUpdate(state) {
-  log('• auto-update');
+  part('auto-update');
   const npx = which('npx');
   if (!npx || !fs.existsSync(SETUP)) {
-    log(`  SKIP    auto-update needs npx and the skills in ~/${SHARED}. Run: ${ADD_CMD}`);
+    note('SKIP', `auto-update needs npx and the skills in ~/${SHARED}. Run: ${ADD_CMD}`);
     return;
   }
   const node = process.execPath;
@@ -225,7 +245,7 @@ function enableAutoUpdate(state) {
       `set "PATH=${dirs.join(';')};%PATH%"`, `echo == %date% %time% >> "${logFile}"`,
       `call "${npx}" -y skills update -g orca-pods orca-pods-worker >> "${logFile}" 2>&1 && "${node}" "${SETUP}" --no-update >> "${logFile}" 2>&1`, ''].join('\r\n'));
     const r = sh('schtasks', ['/Create', '/F', '/SC', 'WEEKLY', '/D', 'MON', '/ST', '10:17', '/TN', WIN_TASK, '/TR', script]);
-    if (r.status !== 0) { log(`  FAILED  Task Scheduler: ${(r.stderr || r.stdout).trim()}`); return; }
+    if (r.status !== 0) { note('FAILED', `Task Scheduler: ${(r.stderr || r.stdout).trim()}`); return; }
   } else {
     script = path.join(POD_HOME, 'autoupdate.sh');
     write(script, ['#!/bin/sh', `# orca-pods weekly auto-update. Turn off: ${OFF_HINT}`,
@@ -247,22 +267,22 @@ function enableAutoUpdate(state) {
       sh('launchctl', ['bootout', `gui/${uid}/${JOB}`]);
       let r = sh('launchctl', ['bootstrap', `gui/${uid}`, plist]);
       if (r.status !== 0) r = sh('launchctl', ['load', '-w', plist]);
-      if (r.status !== 0) { log(`  FAILED  launchd: ${(r.stderr || r.stdout).trim()}`); return; }
+      if (r.status !== 0) { note('FAILED', `launchd: ${(r.stderr || r.stdout).trim()}`); return; }
     } else {
-      if (!which('crontab')) { log('  SKIP    crontab not found; add this weekly job yourself: ' + script); return; }
+      if (!which('crontab')) { note('SKIP', 'crontab not found; add this weekly job yourself: ' + script); return; }
       const cur = DRY ? '' : spawnSync('crontab', ['-l'], { encoding: 'utf8' }).stdout || '';
       const kept = cur.split('\n').filter((l) => l.trim() && !l.includes(CRON_TAG));
       const r = sh('crontab', ['-'], [...kept, `17 10 * * 1 /bin/sh "${script}" ${CRON_TAG}`, ''].join('\n'));
-      if (r.status !== 0) { log(`  FAILED  crontab: ${(r.stderr || r.stdout).trim()}`); return; }
+      if (r.status !== 0) { note('FAILED', `crontab: ${(r.stderr || r.stdout).trim()}`); return; }
     }
   }
   state.autoUpdate = { schedule: SCHEDULE, script, log: logFile };
-  log(`  on      ${SCHEDULE}. Log: ${logFile}. Turn off: ${OFF_HINT}`);
+  note('on', `${SCHEDULE}. Log: ${logFile}. Turn off: ${OFF_HINT}`);
 }
 
 function disableAutoUpdate(state) {
   if (!state.autoUpdate && !AUTO_OFF) return;
-  log('• auto-update');
+  part('auto-update');
   if (IS_WIN) sh('schtasks', ['/Delete', '/F', '/TN', WIN_TASK]);
   else if (process.platform === 'darwin') {
     const plist = H(`Library/LaunchAgents/${JOB}.plist`);
@@ -275,29 +295,31 @@ function disableAutoUpdate(state) {
   }
   for (const f of ['autoupdate.sh', 'autoupdate.cmd']) { const p = path.join(POD_HOME, f); if (fs.existsSync(p) && !DRY) fs.rmSync(p); }
   delete state.autoUpdate;
-  log('  off     weekly auto-update removed');
+  note('off', 'weekly auto-update removed');
 }
 
 // ---------- update the skills first ----------
 // If GitHub has a newer version, let the skills CLI update both skills, then hand over to the
 // new copy of this script. Silent when offline; a failed update never blocks setup.
-function updateSkills() {
+async function updateSkills() {
   if (has('--no-update') || AUTO_OFF) return;
   const env = { ...process.env, HOME, USERPROFILE: HOME };
-  const r = spawnSync(process.execPath, [path.join(KIT, '..', 'scripts', 'check-update.mjs'), '--json', '--force'], { encoding: 'utf8', timeout: 10000, env });
-  let u; try { u = JSON.parse(r.stdout); } catch { return; }
+  let u = null; const read1 = (r) => { try { return JSON.parse(r.stdout); } catch { return null; } };
+  u = await ui.spin('Checking for updates', capture(process.execPath, [path.join(KIT, '..', 'scripts', 'check-update.mjs'), '--json', '--force'], { timeout: 10000, env }).then(read1),
+    (x) => (x?.update ? `Found version ${x.latest}. You have ${x.installed}` : x?.latest ? `Version ${VERSION} is the latest` : `Couldn't check for updates, so this sets up ${VERSION}`));
+  if (!u) return;
   if (!u.update) return;
-  log(`• update: v${u.installed} → v${u.latest}`);
+  if (!ui.fancy) log(`• update: v${u.installed} → v${u.latest}`); else part('update');
   // Only a copy the skills CLI manages can be updated (not a link to someone's own checkout).
   if (real(KIT) !== path.join(real(H(SHARED)), 'orca-pods', 'kit')) {
-    log(`  SKIP    this copy isn't in ~/${SHARED}. To update, run in your normal terminal: ${ADD_CMD}`);
+    note('SKIP', `this copy isn't in ~/${SHARED}. To update, run in your normal terminal: ${ADD_CMD}`);
     return;
   }
   const cmd = ['-y', 'skills', 'update', '-g', ...SKILLS];
-  if (DRY) { log(`  would run: npx ${cmd.join(' ')}`); return; }
+  if (DRY) { note('would', `run npx ${cmd.join(' ')}`); return; }
   const done = runTool('npx', cmd, { stdio: 'inherit', env });
-  if (done.status !== 0 || !fs.existsSync(SETUP)) { log('  FAILED  skills update; continuing with the installed version.'); return; }
-  const next = spawnSync(process.execPath, [SETUP, ...args, '--no-update'], { stdio: 'inherit' });
+  if (done.status !== 0 || !fs.existsSync(SETUP)) { note('FAILED', 'skills update; continuing with the installed version.'); return; }
+  const next = spawnSync(process.execPath, [SETUP, ...args, '--no-update'], { stdio: 'inherit', env: { ...process.env, ORCA_PODS_NESTED: ui.fancy ? '1' : '' } });
   process.exit(next.status ?? 1);
 }
 
@@ -307,7 +329,7 @@ function removeCopies(dir, why) {
     const d = path.join(dir, s);
     if (!fs.existsSync(d) || (real(KIT) + path.sep).startsWith(real(d) + path.sep)) continue; // never the copy we run from
     if (!DRY) fs.rmSync(d, { recursive: true, force: true });
-    log(`  removed ${d} (${why})`);
+    note('removed', `${d} (${why})`);
   }
 }
 // Earlier versions used ~/.gemini/skills and ~/.gemini/GEMINI.md. Antigravity reads those too, so
@@ -334,32 +356,32 @@ function checkSkills(name, a, done) {
   // Linked to the shared folder by `npx skills`: same content, so leave the links for
   // `npx skills update` to manage (and for apps that only read this folder).
   if (hasPodsSkills(dir) && SKILLS.every((s) => real(path.join(dir, s)) === real(H(`.agents/skills/${s}`)))) {
-    log(`  ok      ${dir} (linked to ~/.agents/skills by npx skills)`); done.add(real(dir)); return;
+    note('ok', `${dir} (linked to ~/.agents/skills by npx skills)`); done.add(real(dir)); return;
   }
   const covered = a.readsSkills.find((rel) => done.has(real(H(rel))) || hasPodsSkills(H(rel)));
   if (covered) {
-    log(`  ok      ${name} already loads the skills from ~/${covered} (no duplicate copy)`);
+    note('ok', `${name} already loads the skills from ~/${covered} (no duplicate copy)`);
     if (real(dir) !== real(H(covered))) removeCopies(dir, 'duplicate');
     return;
   }
-  if (hasPodsSkills(dir)) { log(`  ok      ${name} loads the skills from ${dir}`); done.add(real(dir)); return; }
-  log(`  MISSING ${name} has no global orca-pods skills. Run in your normal terminal: ${ADD_CMD}`);
+  if (hasPodsSkills(dir)) { note('ok', `${name} loads the skills from ${dir}`); done.add(real(dir)); return; }
+  note('MISSING', `${name} has no global orca-pods skills. Run in your normal terminal: ${ADD_CMD}`);
 }
 
 function installRules(name, a, block, done) {
   if (a.rulesMode === 'none') {
-    log(`  note    ${name} has no global rules file; the [ORCA-PODS] task header carries the protocol.`);
+    note('note', `${name} has no global rules file; the [ORCA-PODS] task header carries the protocol.`);
     return;
   }
   const file = H(a.rules);
   if (a.rulesMode === 'fallback' && !fs.existsSync(file)) {
     const fb = H(a.fallbackRules);
     if (hasBlock(fb) || done.has(real(fb))) {
-      log(`  ok      ${name} reads ~/${a.fallbackRules} (has the rules); not creating ${file}`);
+      note('ok', `${name} reads ~/${a.fallbackRules} (has the rules); not creating ${file}`);
       return;
     }
   }
-  if (done.has(real(file))) { log(`  ok      ${file} (same file as another agent, already done)`); return; }
+  if (done.has(real(file))) { note('ok', `${file} (same file as another agent, already done)`); return; }
   done.add(real(file));
   upsertBlock(file, block);
 }
@@ -368,15 +390,16 @@ function install() {
   const state = loadState();
   const t = targets();
   if (!t.length) {
-    console.log('No supported agent CLI found (claude, codex, agy, opencode, cursor-agent). Install one, or use --all / --with.');
-    process.exit(1);
+    const why = 'No supported agent CLI found (claude, codex, agy, opencode, cursor-agent). Install one, or use --all / --with.';
+    if (ui.fancy) { ui.error(why); ui.outro('Nothing was set up.', '', false); } else console.log(why);
+    process.exitCode = 1; return;
   }
-  log(`orca-pods ${VERSION} → ${HOME}\nAgents: ${t.map(([n]) => n).join(', ')}`);
+  if (ui.fancy) ui.info(`Setting up ${t.map(([n]) => n).join(', ')}`); else log(`orca-pods ${VERSION} → ${HOME}\nAgents: ${t.map(([n]) => n).join(', ')}`);
 
-  log('• ~/.orca-pods');
-  for (const f of ['pods-doctor.mjs', 'agents.mjs']) {
+  part('~/.orca-pods');
+  for (const f of ['pods-doctor.mjs', 'agents.mjs', 'ui.mjs']) {
     write(path.join(POD_HOME, 'bin', f), read(path.join(KIT, 'bin', f)));
-    log(`  file    ${path.join(POD_HOME, 'bin', f)}`);
+    note('file', `${path.join(POD_HOME, 'bin', f)}`);
   }
   mergeModels();
 
@@ -386,17 +409,17 @@ function install() {
   migrateFromGemini(t);
   // core agents first so extras can reuse their folders
   for (const [name, a] of [...t].sort((x, y) => Number(y[1].core) - Number(x[1].core))) {
-    log(`• ${name}`);
+    part(name);
     checkSkills(name, a, doneSkills);
     installRules(name, a, block, doneRules);
     if (name === 'codex') {
       editCodexToml();
       for (const f of fs.readdirSync(path.join(KIT, 'codex-agents'))) {
         const dest = H(`.codex/agents/${f}`);
-        if (fs.existsSync(dest) && !FORCE) { log(`  ok      ${dest} (exists, kept; --force to replace)`); continue; }
+        if (fs.existsSync(dest) && !FORCE) { note('ok', `${dest} (exists, kept; --force to replace)`); continue; }
         if (fs.existsSync(dest)) backup(dest);
         write(dest, read(path.join(KIT, 'codex-agents', f)));
-        log(`  agent   ${dest}`);
+        note('agent', `${dest}`);
       }
     }
   }
@@ -407,52 +430,66 @@ function install() {
   if (AUTO_OFF) disableAutoUpdate(state);
   // v1.6 jobs saved `kit` and didn't use the skills CLI alone; rewrite them.
   else if (AUTO_ON || state.autoUpdate?.kit) enableAutoUpdate(state);
-  else if (state.autoUpdate) log(`• auto-update: on (${state.autoUpdate.schedule}). Turn off: ${OFF_HINT}`);
+  else if (state.autoUpdate) { part('auto-update'); note('on', `${state.autoUpdate.schedule}. Turn off: ${OFF_HINT}`); };
   write(STATE_FILE, `${JSON.stringify(state, null, 2)}\n`);
 
-  console.log('\n— doctor —');
-  if (!DRY) spawnSync(process.execPath, [path.join(POD_HOME, 'bin', 'pods-doctor.mjs'), '--home', HOME], { stdio: 'inherit' });
+  if (ui.fancy) showParts(DRY ? 'What setup would do' : `Set up ${t.length} agent${t.length > 1 ? 's' : ''}`); else console.log('\n— doctor —');
+  if (!DRY) spawnSync(process.execPath, [path.join(POD_HOME, 'bin', 'pods-doctor.mjs'), '--home', HOME], { stdio: 'inherit', env: { ...process.env, ORCA_PODS_NESTED: '1' } });
+  if (ui.fancy) {
+    if (DRY) { ui.outro('Nothing was changed.', 'Run it without --dry-run to set up.'); return; }
+    ui.box('Next steps', [
+      { label: '1.', text: 'In Orca, turn on Settings → AI Capabilities → Orchestration' }, { label: '2.', text: 'Restart your agent sessions' }, { label: '3.', text: 'Type what you want built' }]);
+    ui.outro('Done!', 'Your files were backed up before any change.'); return;
+  }
   console.log('\nNext: in Orca, turn on Settings → AI Capabilities → Orchestration, restart your agent sessions, then just type what you want built.');
 }
 
 // ---------- uninstall ----------
 function uninstall() {
   const state = loadState();
-  log(`Removing orca-pods from ${HOME}`);
+  if (!ui.fancy) log(`Removing orca-pods from ${HOME}`);
   disableAutoUpdate(state);
   for (const [name, a] of Object.entries(AGENTS)) {
+    if (ui.fancy) part(name);
     if (a.rules) removeBlock(H(a.rules));
     if (name === 'claude') revertClaudeSettings(state);
     if (name === 'codex') {
       revertCodexToml();
       for (const f of fs.readdirSync(path.join(KIT, 'codex-agents'))) {
         const p = H(`.codex/agents/${f}`);
-        if (fs.existsSync(p) && read(p).startsWith('# orca-pods')) { if (!DRY) fs.rmSync(p); log(`  removed ${p}`); }
+        if (fs.existsSync(p) && read(p).startsWith('# orca-pods')) { if (!DRY) fs.rmSync(p); note('removed', `${p}`); }
       }
     }
   }
-  if (fs.existsSync(POD_HOME)) { if (!DRY) fs.rmSync(POD_HOME, { recursive: true, force: true }); log(`  removed ${POD_HOME}`); }
+  if (ui.fancy) part('other files');
+  if (fs.existsSync(POD_HOME)) { if (!DRY) fs.rmSync(POD_HOME, { recursive: true, force: true }); note('removed', `${POD_HOME}`); }
   if (!DRY) {
     for (const a of Object.values(AGENTS)) {
       const files = [a.rules, `${a.dir}/settings.json`, `${a.dir}/config.toml`].filter(Boolean);
       for (const rel of files) {
         const p = H(rel);
         try {
-          if (fs.lstatSync(p).isFile() && /^\s*(\{\s*\})?\s*$/.test(read(p))) { fs.rmSync(p); log(`  removed empty ${p}`); }
+          if (fs.lstatSync(p).isFile() && /^\s*(\{\s*\})?\s*$/.test(read(p))) { fs.rmSync(p); note('removed', `empty ${p}`); }
         } catch { /* not there */ }
       }
       for (const rel of [`${a.dir}/agents`]) {
         const p = H(rel);
         try {
-          if (fs.lstatSync(p).isDirectory() && fs.readdirSync(p).length === 0) { fs.rmdirSync(p); log(`  removed empty ${p}`); }
+          if (fs.lstatSync(p).isDirectory() && fs.readdirSync(p).length === 0) { fs.rmdirSync(p); note('removed', `empty ${p}`); }
         } catch { /* not there */ }
       }
     }
+  }
+  if (ui.fancy) {
+    if (parts.some((p) => p.notes.length)) showParts(DRY ? 'What uninstall would remove' : 'Removed'); else ui.step('There was nothing to undo');
+    const next = process.env.ORCA_PODS_SKILLS_NEXT ? (DRY ? 'The skills would be removed next.' : 'Removing the skills next.') : `To remove the skills too: ${REMOVE_CMD}`;
+    ui.outro(DRY ? 'Nothing was changed.' : 'Setup undone.', next); return;
   }
   console.log(`Setup undone. The skills themselves are removed with: ${REMOVE_CMD}`);
   console.log('Done. Backups (*.bak-orca-pods-*) were left next to the files that changed.');
 }
 
 if (Number(process.versions.node.split('.')[0]) < 18) { console.error('Node 18+ is required.'); process.exit(1); }
+if (ui.fancy && !NESTED) { ui.logo(); ui.intro('orca-pods', [UNINSTALL ? 'uninstall' : 'setup', DRY && 'dry run, nothing changes'].filter(Boolean).join(' · ')); }
 if (UNINSTALL) uninstall();
-else { updateSkills(); install(); }
+else { await updateSkills(); install(); }

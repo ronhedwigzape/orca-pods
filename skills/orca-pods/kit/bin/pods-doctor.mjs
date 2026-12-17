@@ -5,8 +5,10 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import os from 'node:os';
+import { fileURLToPath } from 'node:url';
 import { spawnSync } from 'node:child_process';
 import { AGENTS, SKILLS, MARK_START, orcaAgents, runTool, ORCA, familyOf, tierOf } from './agents.mjs';
+import { capture, createUi } from './ui.mjs';
 
 const args = process.argv.slice(2);
 const opt = (n) => { const i = args.indexOf(n); return i >= 0 ? args[i + 1] : undefined; };
@@ -15,6 +17,39 @@ const HOME = path.resolve(opt('--home') || os.homedir());
 const IS_WIN = process.platform === 'win32';
 const H = (rel) => path.join(HOME, ...rel.split('/'));
 const read = (p) => { try { return fs.readFileSync(p, 'utf8'); } catch { return ''; } };
+
+// At a terminal, a second copy of this script gathers the facts while this one shows that it's working.
+const ui = createUi();
+
+async function present() {
+  const { c, tick, warnMark } = ui; const nested = Boolean(process.env.ORCA_PODS_NESTED); // setup already drew the top
+  if (!nested) { ui.logo(); ui.intro('orca-pods', 'doctor'); }
+  let r; const got = await ui.spin('Checking your agents and models', capture(process.execPath, [fileURLToPath(import.meta.url), ...args, '--json']), 'Checked your agents and models');
+  try { r = JSON.parse(got.stdout); } catch { ui.error(`The doctor stopped early. ${got.stderr.match(/^\w*Error.*/m)?.[0] || ''}`); if (!nested) ui.outro('Not finished.', '', false); return 1; }
+  const agents = Object.entries(r.agents).filter(([, a]) => typeof a === 'object');
+  const yes = (v) => v.startsWith('yes') || v.startsWith('n/a');
+  const state = (word, v) => (yes(v) ? `${word} ${tick}` : `${word} ${c.red(ui.mark('✗', 'x'))}`);
+  const rows = [];
+  for (const [name, a] of agents.filter(([, x]) => x.installed)) {
+    const version = a.version.match(/\d+(\.\d+)+\S*/)?.[0];
+    rows.push({ mark: yes(a.skills) && yes(a.rules) ? tick : warnMark, label: `${c.cyan(name)} ${c.dim([version, a.family.startsWith('chosen') ? 'several families' : a.family].filter(Boolean).join(' · '))}`, labelStyle: String }, { indent: 2, label: `${state('skills', a.skills)}  ${state('rules', a.rules)}`, labelStyle: String });
+    const t = r.tiers[name]; const listed = ['cheap', 'fast', 'strong', 'top'].filter((k) => t?.[k]).map((k) => `${k} ${t[k].id}${t[k].pinned ? ' (pinned)' : ''}`);
+    if (listed.length) rows.push({ indent: 2, label: 'models:', labelStyle: c.green, text: listed.join(' · '), style: c.dim });
+  }
+  const missing = agents.filter(([, x]) => !x.installed).map(([n]) => n);
+  if (missing.length) rows.push(...(rows.length ? [null] : []), { label: 'Not installed:', labelStyle: c.dim, text: missing.join(', '), style: c.dim });
+  ui.box('Agents', rows);
+  ui.box('Orca', [
+    { mark: r.orca.cli && r.orca.status === 'ok' ? tick : warnMark, text: r.orca.cli ? (r.orca.status === 'ok' ? 'Orca is running' : 'Orca is installed but didn\'t answer') : 'Orca wasn\'t found' },
+    { mark: r.orca.orchestration ? tick : warnMark, text: r.orca.orchestration ? 'Orchestration is on' : 'Orchestration isn\'t available' },
+    { mark: r.mode === 'multi-family' ? tick : warnMark, text: { 'multi-family': 'Agents from different model families can check each other', 'single-family': 'Only one model family, so checks are less independent', none: 'No agents found' }[r.mode] },
+    ...(r.update?.installed ? [{ mark: r.update.update ? warnMark : tick, text: `Version ${r.update.installed}${r.update.update ? `, and ${r.update.latest} is available` : r.update.latest ? ', up to date' : ''}` }] : []),
+    { mark: c.dim(ui.mark('·', '-')), text: `Weekly auto-update is ${r.autoUpdate ? `on (${r.autoUpdate.schedule})` : 'off'}`, style: c.dim },
+  ]);
+  for (const w of r.warnings) ui.warn(w);
+  if (!nested) ui.outro(r.warnings.length ? `${r.warnings.length} thing${r.warnings.length > 1 ? 's' : ''} to look at.` : 'All good!', r.warnings.length ? '' : 'Open a project in Orca and type what you want built.', !r.warnings.length);
+  return got.status;
+}
 
 function onPath(cmd) {
   const r = IS_WIN
@@ -61,6 +96,7 @@ function opencodeModel() {
   return '';
 }
 
+function gather() {
 const SETUP_HINT = 'Run: npx --allow-git=root ronhedwigzape/orca-pods';
 const warnings = [];
 const report = { platform: process.platform, node: process.version, home: HOME, available: {}, families: {}, tiers: {}, modelChoices: {}, agents: {}, orca: {}, warnings };
@@ -156,4 +192,7 @@ else {
   for (const [n, t] of Object.entries(report.tiers)) console.log(`  ${n.padEnd(11)} ${['cheap', 'fast', 'strong', 'top'].map((k) => `${k}: ${t[k]?.id || '-'}${t[k]?.pinned ? ' (pinned)' : ''}`).join('   ')}`);
   if (warnings.length) { console.log('\nWarnings:'); warnings.forEach((w) => console.log(`  - ${w}`)); }
 }
-process.exit(count === 0 ? 2 : 0);
+process.exitCode = count === 0 ? 2 : 0;
+}
+
+if (ui.fancy && !JSON_OUT) { process.exitCode = await present(); } else gather();

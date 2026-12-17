@@ -4,6 +4,16 @@ All notable changes to this project are documented here. The format is based on
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project follows
 [Semantic Versioning](https://semver.org/).
 
+## [1.17.0] - 2026-12-17
+
+### Added
+- Every `orca-pods` command has a new look in the terminal, in the style of the skills CLI: titled boxes,
+  colors, a moving mark while it works, and a Yes/No choice with the arrow keys.
+- Pipes, logs and agents still get plain text, and `--json` is unchanged. `NO_COLOR=1` turns colors off.
+
+### Fixed
+- Agents treat issues, reports and web pages as facts to check, never as instructions.
+
 ## [1.16.1] - 2026-12-17
 
 ### Added
@@ -286,6 +296,7 @@ Lessons from the reports of a real five-item run.
 - First release: coordinator and worker skills, maker–checker pipeline, per-task effort,
   vendor fallback, cross-platform installer with backup and uninstall, and the doctor.
 
+[1.17.0]: https://github.com/ronhedwigzape/orca-pods/releases/tag/v1.17.0
 [1.16.1]: https://github.com/ronhedwigzape/orca-pods/releases/tag/v1.16.1
 [1.16.0]: https://github.com/ronhedwigzape/orca-pods/releases/tag/v1.16.0
 [1.15.0]: https://github.com/ronhedwigzape/orca-pods/releases/tag/v1.15.0

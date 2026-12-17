@@ -6,7 +6,7 @@
 
 [![skills.sh](https://skills.sh/b/ronhedwigzape/orca-pods)](https://skills.sh/ronhedwigzape/orca-pods)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
-[![Version](https://img.shields.io/badge/version-1.16.1-green.svg)](https://github.com/ronhedwigzape/orca-pods/releases)
+[![Version](https://img.shields.io/badge/version-1.17.0-green.svg)](https://github.com/ronhedwigzape/orca-pods/releases)
 ![Node](https://img.shields.io/badge/node-%E2%89%A518-339933.svg)
 ![Platforms](https://img.shields.io/badge/platform-macOS%20%7C%20Windows%20%7C%20Linux-lightgrey.svg)
 
@@ -170,7 +170,8 @@ automatic start then relies on the skill's description alone.
 | `orca-pods auto-update on` / `off` | Turn weekly updates on or off |
 | `orca-pods uninstall` | Undo setup and remove the skills |
 
-The commands are the same on macOS, Windows and Linux.
+The commands are the same on macOS, Windows and Linux. For plain text, pipe the output; `NO_COLOR=1` turns
+off only the colors.
 
 - **Don't want to install the command?** Put `npx -y --allow-git=root ronhedwigzape/orca-pods` where it says
   `orca-pods`. Without `-y`, npx asks "Ok to proceed?" after every new version.
@@ -679,7 +680,7 @@ reorder the preference table to match.
 | Cursor CLI | nothing (it has no global rules file); the `[ORCA-PODS]` header in each task spec carries the protocol |
 | `~/.codex/config.toml` | adds, only if missing: `model_reasoning_effort = "medium"`, `plan_mode_reasoning_effort = "high"`, `[agents] default_subagent_reasoning_effort = "medium"` (tagged `# orca-pods`) |
 | `~/.codex/agents/` | adds `explorer_fast.toml` and `reviewer_deep.toml` (kept if present, unless `--force`) |
-| `~/.orca-pods/` | `models.json` (re-installs only **add** keys), `bin/pods-doctor.mjs`, `bin/agents.mjs`, `state.json` |
+| `~/.orca-pods/` | `models.json` (re-installs only **add** keys), `bin/pods-doctor.mjs`, `bin/agents.mjs`, `bin/ui.mjs`, `state.json` |
 | Old Gemini CLI copies | when upgrading from v1.3 or earlier, removes the pods skills and rules from `~/.gemini/skills` and `~/.gemini/GEMINI.md`, except where another agent shares them |
 
 Every modified file is backed up first as `<file>.bak-orca-pods-<timestamp>`.
@@ -690,14 +691,14 @@ Every modified file is backed up first as `<file>.bak-orca-pods-<timestamp>`.
 |---|---|
 | `orca status --json` fails | Open Orca, enable Settings → AI Capabilities → Orchestration (older: Experimental), and run it from a terminal inside Orca |
 | Doctor says `orchestration skill: not available` | Same setting, then **Update** global skills in Orca's Agents settings and restart your sessions |
-| Pods didn't start when it should have | Say "use pods". If it happens often, check that the doctor shows `rules:yes` for that agent |
+| Pods didn't start when it should have | Say "use pods". If it happens often, check that the doctor shows the rules as found for that agent |
 | Pods started for something small | Say "no pods" |
 | A flag is rejected | Tell the coordinator to re-read `orca skills get orchestration --full`, and update Orca's skills if the guide looks old |
 | Codex can't commit | Expected in Codex's sandbox; the coordinator commits worker changes with `git -C <worktree>` |
 | Effort seems ignored in Claude | `CLAUDE_CODE_EFFORT_LEVEL` is set somewhere. Remove it |
 | An agent never gets planning or checking work | The doctor found no strong model for it. Pin one in `models.json` if your plan has it |
 | An agent keeps failing | It's marked unavailable for that run automatically. Check its login or quota with the doctor |
-| A worker sits waiting for input | It probably started an interactive skill. Check that the doctor shows `rules: yes` for that agent |
+| A worker sits waiting for input | It probably started an interactive skill. Check that the doctor shows the rules as found for that agent |
 | Cursor lists the pods skills twice | Cursor loads several global skill folders; same content, harmless |
 | OpenCode doesn't follow the rules | You created `~/.config/opencode/AGENTS.md` after setup. Run setup again |
 | `Cannot find module …/pods-doctor.mjs` | Use `orca-pods doctor` instead of the old path |
