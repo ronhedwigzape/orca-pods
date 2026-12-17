@@ -30,6 +30,9 @@ an agent is missing, logged out or out of quota.
 It installs once into your user profile, so it applies to every project, new or existing,
 with nothing to add per repo.
 
+**To use it:** open your project in Orca, start a chat with your most capable model, such as Claude
+Opus, GPT Astra or Gemini Neon, and type what you want. See [Usage](#usage).
+
 ## Table of contents
 
 - [Features](#features)
@@ -198,8 +201,19 @@ Once per machine:
 
 ## Usage
 
-Open the repo in Orca with a clean working tree, start an agent session in the main
-worktree (any supported agent can coordinate), and type what you want:
+1. **Open your project in Orca**, with no uncommitted changes.
+2. **Start a chat in the main worktree with your most capable model.** This agent leads the team: it
+   plans, hands out the work and reports back to you. Good choices as of December 2026:
+
+   | Agent | Model to start with |
+   |---|---|
+   | Claude Code | Claude Opus 5.5 |
+   | Codex | GPT-6.3 Astra |
+   | Antigravity | Gemini 4 Neon |
+
+   One is enough. Pods picks the models for the other agents itself, and uses cheaper ones for
+   [easier work](#model-and-effort-by-gravity).
+3. **Type what you want**, as you would in any chat. There's no command to learn:
 
 ```text
 Add offline sync: queue writes while offline, replay on reconnect, show status in the header.
