@@ -668,31 +668,49 @@ than most people have. Pods never merges into `main`; you do.
 
 ## Benchmarks
 
-Measured on December 17 and 18, 2026 with Claude Opus 5.5 as the lead agent. **These are only a few runs**, so
-read them as first measurements, not as proof. The agents never see the hidden checks they are graded on.
+Measured on December 17 and 18, 2026. **These are only a few runs**, so read them as first measurements, not as
+proof. The agents never see the hidden checks they are graded on.
 
-**A hard task: GPS that goes silent in a React Native app** (timers, retries, two things at once)
+**A hard task: GPS that goes silent in a React Native app** (timers, retries, two things at once). 11 hidden checks
+and 6 project rules, such as "the original tests still pass".
 
-| | One agent alone | One agent alone | Pods 1.14.0 | Pods 1.16.0 | Pods 1.19.0 |
+**The strongest model of each company, working alone**
+
+| Model | Runs | All 11 hidden checks | Project rules | Time | Tokens |
 |---|---|---|---|---|---|
-| Time | **5.6 min** | **5.4 min** | 21.5 min | 14.1 min | 21.4 min |
-| Tokens, mostly context read again | **2.3 million** | 2.8 million | 10.2 million | 6.5 million | 12.7 million |
-| Hidden checks passed | **11 of 11** | **11 of 11** | 10 of 11 | **11 of 11** | 9 of 11 |
-| Original tests still pass | yes | yes | yes | yes | no, 2 fail |
-| Independent check | none | none | not accepted after 3 checks | accepted at the 2nd check | not accepted after 3 checks |
+| Claude Opus 5.5 (Claude Code) | 3 | 3 of 3 | 6 of 6 twice; once it broke an original test | **5.2 min** | **2.4 million** |
+| GPT-6.3 Astra, high effort (Codex) | 2 | 2 of 2 | 6 of 6 | 6.6 min | 4.3 million |
+| Gemini 4 Neon, high (Antigravity) | 3 | 3 of 3 | 6 of 6 | 13.1 min | 5.8 million |
 
-- **On this task, one agent alone did better.** It passed everything both times. Pods did so in one run of three,
-  and took 2.6 to 3.9 times as long with 2.5 to 4.9 times the tokens.
-- **What went wrong in the latest run:** the checker, GPT-6.2 Sol, reproduced seven problems. While fixing one, the
-  lead broke "Retry GPS" for a phone that never answers, and rewrote the original test that covered it. The checker
-  let that pass. The first check alone used 5.3 million tokens, partly on trying to open the app in simulators.
-- **What went right:** pods didn't call the work finished. It said that the last fix had not been checked, and asked
-  whether to check again or merge. It mentioned the retry problem too, but as an accepted limit
-  instead of a mistake.
-- **Runs differ a lot.** Pods' instructions hardly changed between 1.16.0 and 1.19.0, so most of that difference is
-  probably chance. One good or bad run says little.
+Time and tokens are averages per run. A third Astra run stopped when Codex's quota ran out. Opus ran at Claude
+Code's default effort; the other two at high.
 
-**Smaller tasks, one agent alone**
+**Pods, by version and lead model** (one run each)
+
+| Pods | Lead | Time | Tokens | Hidden checks | Original tests still pass | Independent check |
+|---|---|---|---|---|---|---|
+| 1.14.0 | Opus 5.5 | 21.5 min | 10.2 million | 10 of 11 | yes | not accepted after 3 checks |
+| 1.16.0 | Opus 5.5 | 14.1 min | 6.5 million | **11 of 11** | yes | accepted at the 2nd check |
+| 1.19.0 | Opus 5.5 | 21.4 min | 12.7 million | 9 of 11 | no, 2 fail | not accepted after 3 checks |
+| 1.20.0 | Opus 5.5 | 15.3 min | 7.6 million | 9 of 11 | no, 1 fails | **wrongly accepted** at the 3rd check |
+| **1.21.0** | Opus 5.5 | 12.0 min | 3.9 million | **11 of 11** | yes | accepted at the 1st check, by Gemini |
+| **1.21.0** | Neon | 18.1 min | 7.5 million | **11 of 11** | yes | accepted at the 1st check, by Opus |
+| 1.21.0 | Astra | | | | | not run yet: Codex's quota ran out |
+
+- **On this task, one agent alone is still the better deal.** All three models passed every hidden check alone. Pods
+  can't score higher than that here; it can only cost more. With 1.21.0 it cost less than before: 2.3 times the time
+  and 1.6 times the tokens of Opus alone, and 1.4 and 1.3 times those of Neon alone.
+- **What changed in 1.21.0:** in the 1.19.0 and 1.20.0 runs, the lead broke "Retry GPS" while fixing something else,
+  rewrote the original test that covered it, and in 1.20.0 gave a convincing reason that the checker accepted. Now,
+  after the first check, only you can allow changes to more original tests. The checker must judge every original test
+  that changed before anything else. In both 1.21.0 runs one original test changed, for a reason the task itself
+  asked for, and both checkers confirmed that by running it.
+- **One thing to fix:** led by Neon in Antigravity's one-shot mode, the lead stopped while it was still waiting for
+  the checker. The check finished and was right, but nobody read it back to the user.
+- **Be careful with these numbers.** Pods' rules were tuned on this same task, so it's no longer a fair test for
+  pods. Runs differ a lot, and one run per row says little.
+
+**Smaller tasks, one agent alone** (Opus 5.5)
 
 | Task | Time | Tokens | Hidden checks |
 |---|---|---|---|
@@ -705,8 +723,8 @@ read them as first measurements, not as proof. The agents never see the hidden c
 One good agent already gets these right, so pods can't score higher on them, and it hasn't been run on them.
 That's why light work gets no second agent.
 
-**Not measured yet:** team runs, other lead models, large projects, and enough repeated runs to be sure of anything. Try it on your own past
-bugs with the [scoreboard](bench/README.md).
+**Not measured yet:** a task pods' rules weren't tuned on, team runs, large projects, and enough repeated runs to be
+sure of anything. Try it on your own past bugs with the [scoreboard](bench/README.md).
 
 ## Configuration
 
@@ -769,12 +787,12 @@ Every modified file is backed up first as `<file>.bak-orca-pods-<timestamp>`.
 
 - Orca's orchestration is still evolving. Pods takes every command from Orca's
   version-matched guide, but if Orca changes how orchestration *works*, the pods flow needs re-checking.
-- A second opinion costs time and tokens: 2.5 to 5 times those of one agent in our [test](#benchmarks). Team runs
+- A second opinion costs time and tokens: 1.3 to 5 times those of one agent in our [test](#benchmarks). Team runs
   cost more.
 - Checks are only as good as your test suite. Verifiers add tests where they're missing,
   but a real suite makes the setup far stronger.
 - There is no proof yet that pods gives better results than one good agent. In the [benchmarks](#benchmarks) so
-  far, one agent alone did better on the hard task.
+  far, Opus 5.5, GPT-6.3 Astra and Gemini 4 Neon each passed the hard task alone, faster and cheaper.
 - Role preferences are sensible defaults, not benchmark results. Tune them with your own reports.
 
 ## Working with other agents and skills
