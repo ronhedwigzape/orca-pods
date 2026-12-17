@@ -189,13 +189,20 @@ test('check: an original test that was changed, removed or switched off stops th
 
   // A later fix rewrites one: the re-check sees it, although only the fix is new.
   c.run('revise', '--item', 'gps'); put('__tests__/retry.test.ts', old['__tests__/retry.test.ts'].replace('4', '2')); const second = commit();
-  for (const args of [[], ['--tests-changed'], ['--tests-changed', '--json']]) { r = check('--since', first, ...args); assert.equal(r.code, 1); assert.match(r.err, /retry\.test\.ts[\s\S]*Put them back/); assert.doesNotMatch(r.err, /README|latest|new\.test/); }
+  // It was rewritten for the checker, so the maker's own reason isn't enough.
+  for (const args of [[], ['--tests-changed', 'a good reason'], ['--user-approved'], ['--user-approved', '--json']]) { r = check('--since', first, ...args); assert.equal(r.code, 1); assert.match(r.err, /Since the first check[\s\S]*retry\.test\.ts[\s\S]*open question to the user/); assert.doesNotMatch(r.err, /README|latest|new\.test/); }
   assert.equal(c.data().items.gps.checks, 1);
-  r = check('--since', first, '--tests-changed', 'retry: the request wants one watcher'); assert.equal(r.code, 0, r.err);
-  assert.match(spec('-r2'), /original tests below,[\s\S]*ORIGINAL TESTS CHANGED: __tests__\/retry\.test\.ts\nThe maker says: retry: the request wants one watcher/); assert.doesNotMatch(spec('-r2'), /the way a user would/);
+  r = check('--since', first, '--user-approved', 'yes, one watcher matters more'); assert.equal(r.code, 0, r.err);
+  assert.match(spec('-r2'), /original tests below,[\s\S]*ORIGINAL TESTS CHANGED: __tests__\/retry\.test\.ts\nThe maker says: The user approved: yes, one watcher matters more/); assert.doesNotMatch(spec('-r2'), /the way a user would/);
 
   put('__tests__/retry.test.ts', old['__tests__/retry.test.ts']); fs.rmSync(path.join(c.dir, 'pkg/cart_test.go')); commit(); r = check('--since', second); assert.match(r.err, /cart_test\.go/); assert.doesNotMatch(r.err, /retry\.test/);
   put('pkg/cart_test.go', old['pkg/cart_test.go']); put('__tests__/retry.test.ts', `${old['__tests__/retry.test.ts']}describe.skip('x', () => {});\n`); commit(); assert.match(check('--since', second).err, /retry\.test/);
+
+  // Changed for the request before the first check: a reason is needed once, and more changes in that file still stop it.
+  put('__tests__/retry.test.ts', old['__tests__/retry.test.ts'].replace('4', '3')); const asked = commit(); const other = (...more) => c.run('check', '--item', 'asked', '--gravity', 'serious', '--base', base, '--agent', 'claude', '--model', 'claude-opus-5', '--criteria', 'x', ...more);
+  for (const args of [[], ['--tests-changed'], ['--tests-changed', '--json']]) { r = other(...args); assert.equal(r.code, 1); assert.match(r.err, /fix the code so that they pass/); }
+  assert.equal(other('--tests-changed', 'the request says three').code, 0); put('src/latest.ts', 'c\n'); const again = commit(); r = other('--since', asked); assert.equal(r.code, 0, r.err); assert.match(fs.readFileSync(path.join(c.dir, '.pods/fast/asked-check-r2.md'), 'utf8'), /The maker says: the request says three/);
+  put('__tests__/retry.test.ts', "it('other', () => {\n  expect(watch).toBe(3);\n});\n"); commit(); assert.match(other('--since', again, '--tests-changed', 'x').err, /Since the first check/);
 
   put('__tests__/retry.test.ts', old['__tests__/retry.test.ts'].replace('4', '5')); commit(); const light = (...more) => c.run('check', '--item', 'small', '--gravity', 'light', '--base', base, '--agent', 'claude', '--criteria', 'x', ...more);
   assert.equal(light().code, 1); assert.match(light('--tests-changed', 'new number in the request').out, /no second agent[\s\S]*which original tests you changed and why: __tests__\/retry/);

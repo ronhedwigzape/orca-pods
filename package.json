@@ -1,6 +1,6 @@
 {
   "name": "orca-pods",
-  "version": "1.20.0",
+  "version": "1.21.0",
   "description": "Agent work you can trust, for Orca. One agent builds, one from another model family tries to break it, and repeated mistakes become guardrails or tested rules.",
   "type": "module",
   "bin": { "orca-pods": "cli.mjs" },

@@ -6,7 +6,7 @@
 
 [![skills.sh](https://skills.sh/b/ronhedwigzape/orca-pods)](https://skills.sh/ronhedwigzape/orca-pods)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
-[![Version](https://img.shields.io/badge/version-1.20.0-green.svg)](https://github.com/ronhedwigzape/orca-pods/releases)
+[![Version](https://img.shields.io/badge/version-1.21.0-green.svg)](https://github.com/ronhedwigzape/orca-pods/releases)
 ![Node](https://img.shields.io/badge/node-%E2%89%A518-339933.svg)
 ![Platforms](https://img.shields.io/badge/platform-macOS%20%7C%20Windows%20%7C%20Linux-lightgrey.svg)
 
@@ -539,7 +539,8 @@ up to `maxParallelWorkers`.
   coordinator's brief, while you're present. A worker's spec is the approved design.
 - **Tests come before code**, and for critical items from a different agent. Nobody may delete, skip or weaken tests.
   In the fast lane a script checks this: if a test from before the work was changed or removed, the check doesn't
-  start without a reason from your request, and the checker judges that reason first.
+  start without a reason from your request, and the checker judges that reason first. Once the checker has found
+  something, only you can allow such a change.
 - **The verifier trusts evidence, not reports.** It runs the suite itself and reads the diff
   against the original acceptance criteria.
 - **Checks have a limit.** A checker gets a number of steps, then reports what it has. It starts no phone simulators

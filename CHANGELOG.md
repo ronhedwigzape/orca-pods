@@ -4,6 +4,14 @@ All notable changes to this project are documented here. The format is based on
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project follows
 [Semantic Versioning](https://semver.org/).
 
+## [1.21.0] - 2026-12-18
+
+### Changed
+- After the first check, only the user can allow changes to more original tests (`--user-approved`). In a test with
+  1.20.0, the lead rewrote one to settle a finding, gave a good-sounding reason, and the checker accepted it, although
+  a feature was broken.
+- A checker no longer asks for a fix that would break what an original test proves. It becomes a question for the user.
+
 ## [1.20.0] - 2026-12-18
 
 Both changes come from the 1.19.0 benchmark, where pods did worse than one agent.
@@ -332,6 +340,7 @@ Lessons from the reports of a real five-item run.
 - First release: coordinator and worker skills, maker–checker pipeline, per-task effort,
   vendor fallback, cross-platform installer with backup and uninstall, and the doctor.
 
+[1.21.0]: https://github.com/ronhedwigzape/orca-pods/releases/tag/v1.21.0
 [1.20.0]: https://github.com/ronhedwigzape/orca-pods/releases/tag/v1.20.0
 [1.19.0]: https://github.com/ronhedwigzape/orca-pods/releases/tag/v1.19.0
 [1.18.0]: https://github.com/ronhedwigzape/orca-pods/releases/tag/v1.18.0

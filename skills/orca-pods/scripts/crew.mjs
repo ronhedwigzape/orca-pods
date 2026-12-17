@@ -5,6 +5,7 @@
 //   node crew.mjs start                                    once per run, on its branch: who is available
 //   node crew.mjs check  --item A1 --gravity normal --base <sha> --agent claude --model <id>
 //                        --tests "npm test -- cart" --criteria "…" [--since <sha>] [--tests-changed "<why>"]
+//                        [--user-approved "<what the user said>"]
 //                        you built it yourself: picks the checker and writes its task, ready to start
 //   node crew.mjs pick   --item A1 --role implementer --gravity serious
 //   node crew.mjs done   --item A1 --role implementer --agent codex --model <id>
@@ -222,9 +223,14 @@ function summary(d) {
 const TEST_FILE = /(^|\/)(__tests__|__snapshots__|tests?|specs?|e2e|cypress)\/|[._-](test|spec)s?\.\w+$|(^|\/)test_[^/]+\.py$|(Test|Tests|Spec)\.(java|kt|cs|swift|php|scala)$/;
 const SWITCHED_OFF = /^\+.*(\.(skip|only|todo)\b|^\+\s*(xit|xdescribe|xtest|fit|fdescribe)\(|@(Disabled|Ignore)\b|mark\.(skip|xfail)|\bt\.Skip)/m;
 function changedTests(base, head) {
-  const list = git(REPO, 'diff', '--numstat', '-z', '--no-renames', '--diff-filter=MD', base, head).split('\0').map((l) => l.split('\t')).filter((x) => x.length === 3 && TEST_FILE.test(x[2]) && !/\.mdx?$/i.test(x[2]));
-  return list.filter(([, removed, file]) => removed !== '0' || SWITCHED_OFF.test(git(REPO, 'diff', '-U0', base, head, '--', file))).map(([, , file]) => file);
+  const files = git(REPO, 'diff', '--numstat', '-z', '--no-renames', '--diff-filter=MD', base, head).split('\0').map((l) => l.split('\t')).filter((x) => x.length === 3 && TEST_FILE.test(x[2]) && !/\.mdx?$/i.test(x[2])).map((x) => x[2]);
+  // One entry for each original line that is gone, or that switches a test off.
+  return files.flatMap((file) => {
+    const text = git(REPO, 'diff', '-U0', base, head, '--', file); const body = text.slice(Math.max(0, text.indexOf('\n@@'))).split('\n');
+    const gone = body.filter((l) => (l.startsWith('-') && l.slice(1).trim()) || SWITCHED_OFF.test(l)); return (gone.length || !/^Binary files/m.test(text) ? gone : ['-binary']).map((line) => ({ file, line }));
+  });
 }
+const filesOf = (list) => [...new Set(list.map((x) => x.file))];
 
 // What to do about each reason. `out` says what stops being offered, and for how long.
 const LATER = (m) => () => NOW + m * MIN;
@@ -258,8 +264,14 @@ const commands = {
     if (git(REPO, 'status', '--porcelain').split('\n').some((l) => l && !l.slice(2).trim().startsWith('.pods/'))) fail('Commit your work first: the checker looks at commits.');
     const head = git(REPO, 'rev-parse', 'HEAD'); if (head === git(REPO, 'rev-parse', `${since || base}^{commit}`)) fail(`Nothing was committed after ${since || base}.`);
     // Measured from the start of the work, also in a re-check: a fix can break a promise that held before it.
-    const rewritten = changedTests(base, head); const why = (opt('--tests-changed') || '').trim();
-    if (rewritten.length && (!why || why.startsWith('--'))) fail(`This work changes or removes tests that were there before it:\n${rewritten.map((f) => `- ${f}`).join('\n')}\nThey say what already worked. See what you changed: git diff ${base} -- <file>\nPut them back, and fix the code so that they pass. Only if the user's request makes one wrong, run this again with --tests-changed "<test: which part of the request makes it wrong>", and tell the user at the end.`);
+    const gone = changedTests(base, head); const rewritten = filesOf(gone); const given = (n) => { const v = (opt(n) || '').trim(); return v.startsWith('--') ? '' : v; }; const approved = given('--user-approved');
+    const key = (x) => `${x.file}\n${x.line}`; const known = new Set(it.oldTests || []); const late = it.checks ? filesOf(gone.filter((x) => !known.has(key(x)))) : [];
+    const listed = (files) => `${files.map((f) => `- ${f}`).join('\n')}\nThey say what already worked. See what you changed: git diff ${base} -- <file>\n`;
+    // After the first check, a rewritten test serves the checker's finding, not the request. The maker's reason isn't enough then.
+    if (late.length && !approved) fail(`Since the first check, this work changes or removes more of the tests that were there before it:\n${listed(late)}Put them back. A finding doesn't make an original test wrong. Find a fix that keeps both. If there is none, undo that fix, keep what worked, and finish with the finding as an open question to the user. Only if the user then says yes to changing the test, run this again with --user-approved "<what the user said>".`);
+    const why = [given('--tests-changed') || it.testsWhy, approved && `The user approved: ${approved}`].filter(Boolean).join(' ');
+    if (rewritten.length && !why) fail(`This work changes or removes tests that were there before it:\n${listed(rewritten)}Put them back, and fix the code so that they pass. Only if the user's request makes one wrong, run this again with --tests-changed "<test: the words of the request that make it wrong>", and tell the user at the end.`);
+    it.oldTests = gone.map(key); it.testsWhy = why || undefined;
     if (g === 'light') {
       const more = notLight([`${base}..${head}`]);
       if (!more) { it.selfChecked = true; say(`${id}: light, so no second agent. Finish if the project's checks pass and you used the change yourself; otherwise fix that first. Tell the user: "checked by tests, not by a second agent"${rewritten.length ? `, and which original tests you changed and why: ${rewritten.join(', ')}` : ''}.`); end(d); }
@@ -275,7 +287,7 @@ const commands = {
       'Use the orca-pods-worker skill. One task, in scope, this session only. Change no product code: you may add tests and your report.', `REPORT: ${report}`, `TESTS: ${tests}`, '',
       'Criteria, which are the source of truth:', criteria, '',
       since ? `This is a re-check. Look at: git diff ${since}..${head}. Are the findings in the previous report (.pods/fast/${id}-report${it.checks > 2 ? `-r${it.checks - 1}` : ''}.md) really fixed, and did the fixes break anything that worked? Only those two${rewritten.length ? ', and the original tests below,' : ''} can block now. Anything else you notice goes under MINOR.` : `Look at: git diff ${base}..${head}`,
-      ...(rewritten.length ? ['', `ORIGINAL TESTS CHANGED: ${rewritten.join(', ')}`, `The maker says: ${why}`, `Judge this first, and don't take the maker's word for it. Compare: git diff ${base}..${head} -- <file>. What the old test proved must still work for the user, unless the criteria clearly ask for the opposite. A test that was only moved, or that checks the same thing in a new way, is fine. Anything else is REVISE, also when the new behavior fixes another finding.`, ''] : []),
+      ...(rewritten.length ? ['', `ORIGINAL TESTS CHANGED: ${rewritten.join(', ')}`, `The maker says: ${why}`, `Judge this first, and don't take the maker's word for it. Compare: git diff ${base}..${head} -- <file>. What the old test proved must still work for the user, unless the criteria clearly ask for the opposite. A test that was only moved, or that checks the same thing in a new way, is fine. Anything else is REVISE, also when the new behavior fixes another finding.`, 'Do not ask for a fix that would break what an original test proves. If a finding cannot be fixed without that, put it under UNPROVEN as a question for the user.', ''] : []),
       since ? '' : depth[g], since ? '' : 'If behavior changed and one command gets you there (a page, request or CLI, or what .pods/VERIFY.md says), also use it the way a user would.',
       'Do not start simulators, emulators, devices or app builds, unless .pods/VERIFY.md gives the command. Trying the app there is not your job, whatever the project says about releases: write it down as not run.', 'Start with the diff. Open other files only to settle a question, and do several reads or commands in one step. Stop when the criteria and these attempts are settled.',
       `Plan for about ${steps} steps. At step ${last} at the latest, stop and write the report: what isn't settled goes under UNPROVEN. Waiting counts as a step, so give a slow command a long timeout and wait once, instead of looking again every second. Open a skill only if the project requires it for a review.`,
