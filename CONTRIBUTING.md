@@ -5,7 +5,7 @@ Thanks for helping improve Orca Pods.
 ## Reporting issues
 
 Open an issue with:
-- your OS, Orca version and the agent CLIs you use (`npx --allow-git=root ronhedwigzape/orca-pods doctor` prints all of this)
+- your OS, Orca version and the agent CLIs you use (`npx -y --allow-git=root ronhedwigzape/orca-pods doctor` prints all of this)
 - the pods mode and prompt you ran
 - what happened, and what you expected (the relevant part of `.pods/REPORT.md` or `.pods/RUN.md` helps a lot)
 

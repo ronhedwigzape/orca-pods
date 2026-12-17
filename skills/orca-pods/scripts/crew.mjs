@@ -239,10 +239,11 @@ const commands = {
     const text = [`[ORCA-PODS] ROLE: verifier  ITEM: ${id}  GRAVITY: ${g}  EFFORT: ${p.depth}  DOOR: ${g === 'critical' ? 'one-way' : 'two-way'}`,
       'Use the orca-pods-worker skill. One task, in scope, this session only. Change no product code: you may add tests and your report.', `REPORT: ${report}`, `TESTS: ${tests}`, '',
       'Criteria, which are the source of truth:', criteria, '',
-      since ? `This is a re-check. Look at: git diff ${since}..${head}. Are the findings in the previous report (.pods/reports/${id}-verifier${it.checks > 2 ? `-r${it.checks - 1}` : ''}.md) really fixed, and did the fixes break anything? Don't repeat the rest.` : `Look at: git diff ${base}..${head}`,
+      since ? `This is a re-check. Look at: git diff ${since}..${head}. Are the findings in the previous report (.pods/reports/${id}-verifier${it.checks > 2 ? `-r${it.checks - 1}` : ''}.md) really fixed, and did the fixes break anything that worked? Only those two can block now. Anything else you notice goes under MINOR.` : `Look at: git diff ${base}..${head}`,
       depth[g], 'Start with the diff. Open other files only to settle a question, and do several reads or commands in one step. Stop when the criteria and these attempts are settled.',
       ...p.flags.filter((f) => /FAMILY|MAKER|BELOW/.test(f)).map((f) => `Note: ${f}`), '',
-      'VERDICT: ACCEPT | REVISE | REJECT, then each finding with file:line, how to reproduce it and the output you got. What you only suspect goes under UNPROVEN.', ''].join('\n');
+      'VERDICT: ACCEPT | REVISE | REJECT, then each finding with file:line, how to reproduce it and the output you got. What you only suspect goes under UNPROVEN.',
+      'REVISE only for what breaks a criterion or harms a user in a situation that can really happen. Faults that need a library or the system itself to misbehave in a rare way go under MINOR, and do not block.', ''].join('\n');
     for (const f of [spec, report]) fs.mkdirSync(path.dirname(path.join(REPO, f)), { recursive: true }); fs.writeFileSync(path.join(REPO, spec), text);
     say([`Checker: ${p.agent} (${p.family}, ${p.tier})`, `${ORCA} orchestration worker-start --worktree current --spec-file ${spec} --task-title "Check ${id}" --agent ${p.agent}${p.model ? ` --model ${p.model}` : ''}${p.effort ? ` --effort ${p.effort}` : ''}`, ...p.flags.filter((f) => !f.startsWith('LOW-DISK')).map((f) => `  ${f}`), `Its report: ${report}`].join('\n'));
     end(d);

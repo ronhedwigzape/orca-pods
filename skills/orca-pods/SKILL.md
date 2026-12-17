@@ -2,7 +2,7 @@
 name: orca-pods
 description: Build software in Orca with a checked team of agents. Use inside Orca when the user's prompt asks to change a project in a way that deserves planning or an independent check - build or add a feature, fix a bug that isn't a tiny edit, refactor, migrate, anything touching auth, payments, data or releases - or asks to clean up the codebase, set up checks, or learn from past runs. The user does not need to say "pods", a mode or an objective; read them from the prompt. Also use for "orca-pods", "pods", "/orca-pods". Not for questions, explanations, tiny edits, a plain hand-off or "split this across agents" (Orca's orchestration skill), prompts naming another skill, "no pods", or a task spec headed [ORCA-PODS] (that is orca-pods-worker).
 ---
-<!-- orca-pods-version: 1.14.0 -->
+<!-- orca-pods-version: 1.14.1 -->
 
 # Orca Pods — Coordinator
 
@@ -102,7 +102,7 @@ You build it yourself, because you already know what the user wants.
    turn: Orca wakes you. Change no files meanwhile, because the checker works in the same folder.
 5. **Act on the verdict** in its report. ACCEPT → finish. REVISE → `crew.mjs revise --item <id>`; fix it
    yourself, commit, then run `check` again with `--since <the commit that was checked>`, so that it looks
-   only at the fixes. A checker that fails or stops → `team.md` "When a worker fails".
+   only at the fixes. MINOR findings don't need a round: list them at the end. A checker that fails or stops → `team.md` "When a worker fails".
 6. **Finish** with a short message: what the user can now do, the branch to merge, who checked it and the
    deciding evidence, open risks, and older bugs found. No RUN.md and no report page.
 

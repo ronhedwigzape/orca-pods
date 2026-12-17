@@ -4,6 +4,13 @@ All notable changes to this project are documented here. The format is based on
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project follows
 [Semantic Versioning](https://semver.org/).
 
+## [1.14.1] - 2026-12-17
+
+### Changed
+- A checker blocks only on broken criteria or harm that can really happen; rare faults are listed as MINOR.
+  A re-check can block only on unfixed findings and on what the fixes broke.
+- The docs install a short `orca-pods` command once, so npx no longer asks "Ok to proceed?".
+
 ## [1.14.0] - 2026-12-17
 
 ### Changed

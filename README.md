@@ -6,7 +6,7 @@
 
 [![skills.sh](https://skills.sh/b/ronhedwigzape/orca-pods)](https://skills.sh/ronhedwigzape/orca-pods)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
-![Version](https://img.shields.io/badge/version-1.14.0-green.svg)
+![Version](https://img.shields.io/badge/version-1.14.1-green.svg)
 ![Node](https://img.shields.io/badge/node-%E2%89%A518-339933.svg)
 ![Platforms](https://img.shields.io/badge/platform-macOS%20%7C%20Windows%20%7C%20Linux-lightgrey.svg)
 
@@ -130,18 +130,26 @@ This installs the `orca-pods` and `orca-pods-worker` skills **globally** (`-g`) 
   Developer Mode or admin rights).
 - To choose agents yourself, drop `-y` and pick from the list.
 
-**2. Run setup**
+**2. Get the short command**
+
+```bash
+npm install -g --allow-git=root ronhedwigzape/orca-pods
+```
+
+You do this once. From then on you type `orca-pods`, with no questions about installing packages.
+
+**3. Run setup**
 
 The skill ships with a setup script. It adds the global worker rules (dependable
 auto-start, and workers skip interactive skills), Codex effort defaults and helper agents,
 and `models.json`. Preview it, then run it:
 
 ```bash
-npx --allow-git=root ronhedwigzape/orca-pods --dry-run
+orca-pods --dry-run
 ```
 
 ```bash
-npx --allow-git=root ronhedwigzape/orca-pods
+orca-pods
 ```
 
 If you skip this, the coordinator offers it on your first run. Pods works without it, but
@@ -151,22 +159,24 @@ automatic start then relies on the skill's description alone.
 
 | Command | What it does |
 |---|---|
-| `npx --allow-git=root ronhedwigzape/orca-pods` | Set up, or update if there's a newer version |
-| `npx --allow-git=root ronhedwigzape/orca-pods doctor` | Check your agents, models and setup |
-| `npx --allow-git=root ronhedwigzape/orca-pods space` | Show the disk space pods uses in the current project |
-| `npx --allow-git=root ronhedwigzape/orca-pods space remove` | Remove finished worktrees, after you confirm |
-| `npx --allow-git=root ronhedwigzape/orca-pods auto-update on` / `off` | Turn weekly updates on or off |
-| `npx --allow-git=root ronhedwigzape/orca-pods uninstall` | Undo setup and remove the skills |
+| `orca-pods` | Set up, or update if there's a newer version |
+| `orca-pods doctor` | Check your agents, models and setup |
+| `orca-pods space` | Show the disk space pods uses in the current project |
+| `orca-pods space remove` | Remove finished worktrees, after you confirm |
+| `orca-pods auto-update on` / `off` | Turn weekly updates on or off |
+| `orca-pods uninstall` | Undo setup and remove the skills |
 
-The commands are the same on macOS, Windows and Linux. npm 12 blocks packages that come straight from
-GitHub; `--allow-git=root` allows only the one you name, for that one command. An older npm may warn that
-it doesn't know the option, which is harmless.
+The commands are the same on macOS, Windows and Linux.
 
-Prefer another package manager? Use `bunx ronhedwigzape/orca-pods` or `pnpm dlx ronhedwigzape/orca-pods`.
+- **Don't want to install the command?** Put `npx -y --allow-git=root ronhedwigzape/orca-pods` where it says
+  `orca-pods`. Without `-y`, npx asks "Ok to proceed?" after every new version.
+- **Why `--allow-git=root`?** npm 12 blocks packages that come straight from GitHub. This allows only the one
+  you name, for that one command. An older npm may warn that it doesn't know the option, which is harmless.
+- **Another package manager?** Use `bunx ronhedwigzape/orca-pods` or `pnpm dlx ronhedwigzape/orca-pods`.
 
 ### Setup options
 
-Add these to `npx --allow-git=root ronhedwigzape/orca-pods`:
+Add these to `orca-pods`:
 
 | Option | Effect |
 |---|---|
@@ -183,7 +193,7 @@ Add these to `npx --allow-git=root ronhedwigzape/orca-pods`:
    Windows: System → Environment Variables). It overrides per-task effort, and the doctor warns you about it.
 2. **Antigravity:** run `agy` once (it offers to migrate an old Gemini CLI config), then
    `/skills` to check that `orca-pods` is listed.
-3. **Models (optional):** run `npx --allow-git=root ronhedwigzape/orca-pods doctor` and look at "Models pods will use". To pin a different
+3. **Models (optional):** run `orca-pods doctor` and look at "Models pods will use". To pin a different
    one, see [Configuration](#configuration).
 4. **OpenCode:** make sure `"model"` is set in `~/.config/opencode/opencode.json`.
 5. Restart Orca and any open agent sessions.
@@ -203,7 +213,7 @@ Once per machine:
 
    ```bash
    orca status --json
-   npx --allow-git=root ronhedwigzape/orca-pods doctor
+   orca-pods doctor
    ```
 
    You want `orca status` to succeed, `orchestration skill: available`, and at least one ✔ agent.
@@ -380,7 +390,7 @@ own copy of your project, with its own packages and build files. Pods keeps that
 Older runs may have left worktrees behind. Open a terminal in the project's folder and run:
 
 ```bash
-npx --allow-git=root ronhedwigzape/orca-pods space
+orca-pods space
 ```
 
 It lists each worktree with its size. Add `remove` to delete the finished ones after you confirm. It never
@@ -622,8 +632,10 @@ Every modified file is backed up first as `<file>.bak-orca-pods-<timestamp>`.
 | A worker sits waiting for input | It probably started an interactive skill. Check that the doctor shows `rules: yes` for that agent |
 | Cursor lists the pods skills twice | Cursor loads several global skill folders; same content, harmless |
 | OpenCode doesn't follow the rules | You created `~/.config/opencode/AGENTS.md` after setup. Run setup again |
-| `Cannot find module …/pods-doctor.mjs` | Use `npx --allow-git=root ronhedwigzape/orca-pods doctor` instead of the old path |
-| `EALLOWGIT`: packages of type "git" have been disabled | Add the option: `npx --allow-git=root ronhedwigzape/orca-pods` |
+| `Cannot find module …/pods-doctor.mjs` | Use `orca-pods doctor` instead of the old path |
+| `EALLOWGIT`: packages of type "git" have been disabled | Keep `--allow-git=root` in the [install command](#installation) |
+| npx asks "Ok to proceed?" every time | Install the [short command](#installation) once, or add `-y` after `npx` |
+| `orca-pods` isn't found | Run step 2 of the [installation](#installation), then open a new terminal |
 | Skill not found | Run the `npx skills add` command again, then the doctor, and restart the session |
 
 ## Limitations
@@ -659,7 +671,7 @@ Run setup again. If there's a newer version, it updates both skills with `npx sk
 first, then refreshes the rules. Your `models.json` is kept:
 
 ```bash
-npx --allow-git=root ronhedwigzape/orca-pods
+orca-pods
 ```
 
 **Coming from v1.6 or earlier?** Follow the two steps in [Installation](#installation) once.
@@ -674,13 +686,13 @@ doctor shows your version too. To turn the check off, set `ORCA_PODS_NO_UPDATE_C
 Turn on:
 
 ```bash
-npx --allow-git=root ronhedwigzape/orca-pods auto-update on
+orca-pods auto-update on
 ```
 
 Turn off:
 
 ```bash
-npx --allow-git=root ronhedwigzape/orca-pods auto-update off
+orca-pods auto-update off
 ```
 
 Once a week (Monday 10:17 local time) this runs `npx skills update` for the two skills, then
@@ -694,12 +706,12 @@ setup. It uses launchd on macOS, Task Scheduler on Windows and cron on Linux, an
 ### Uninstall
 
 ```bash
-npx --allow-git=root ronhedwigzape/orca-pods uninstall
+orca-pods uninstall
 ```
 
 This removes the rules blocks, Codex agents, the auto-update job, `~/.orca-pods`, the settings
 keys setup added, and both skills. Backups stay next to the files that changed. Add
-`--keep-skills` to undo setup only.
+`--keep-skills` to undo setup only. To remove the short command too: `npm uninstall -g orca-pods`.
 
 ## Contributing
 
