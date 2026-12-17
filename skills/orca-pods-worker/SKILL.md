@@ -2,7 +2,7 @@
 name: orca-pods-worker
 description: Protocol for an agent started by an Orca Pods coordinator — any task spec beginning with [ORCA-PODS] ROLE (explorer, planner, plan-critic, test-writer, implementer, verifier, judge, verification-smith, guardrail-smith, scanner). Use together with Orca's own orchestration worker instructions whenever your task mentions orca-pods.
 ---
-<!-- orca-pods-version: 1.9.1 -->
+<!-- orca-pods-version: 1.10.0 -->
 
 # Orca Pods — Worker
 
@@ -21,7 +21,8 @@ This skill adds the pods *craft rules* and the *report format*.
    **Never start pods yourself**, whatever the task wording suggests.
 2. **One task.** Stay in scope: only the files the spec allows. No drive-by
    refactors, pushes, deploys, secrets/.env edits, or deletes outside your worktree.
-3. Read `.pods/VERIFY.md` and the exemplar files first. **Copy their patterns.**
+3. Read `.pods/VERIFY.md` and the exemplar files first. **Copy their patterns.** The header's
+   RULES line holds this project's rules for your role; follow each one.
    Check names against `.pods/FEATURES.md`.
 4. **Your spec is the approved design.** Don't run brainstorming, grilling,
    interview or other interactive planning skills, even if another installed

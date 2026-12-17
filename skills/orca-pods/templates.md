@@ -19,6 +19,7 @@ starting with that first line, plus --report-path. A REVISE or REJECT verdict is
 REPORT: .pods/reports/<item-id>-<role>[-<a|b>][-r<round>].md
 Verification recipe: .pods/VERIFY.md   Feature names: .pods/FEATURES.md
 Copy patterns from: <2–3 exemplar files>
+RULES: <lines for this role from .pods/RULES.md, or none>
 ```
 
 Keep the rest short. Read-only roles may write their REPORT file and nothing else (the
@@ -118,7 +119,7 @@ violations count.
 <header>
 Read-only. Scan for: workaround comments, timer/retry hacks, duplicated helpers,
 dead code, files over ~800 lines, skipped or tautological tests, boundary violations,
-and anti-patterns listed in LEARNINGS.md. Append each finding to .pods/GARDEN.md as
+and these known slips: <paste from rules.mjs status>. Append each finding to .pods/GARDEN.md as
 `- [pattern] file:line — note`. Fix nothing. RESULT: SCAN — counts per pattern.
 ```
 

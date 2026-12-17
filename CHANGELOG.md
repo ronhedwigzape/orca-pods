@@ -4,6 +4,19 @@ All notable changes to this project are documented here. The format is based on
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project follows
 [Semantic Versioning](https://semver.org/).
 
+## [1.10.0] - 2026-12-17
+
+### Added
+- Project rules that have to earn their place. Slips and the user's corrections are logged in
+  `.pods/learning.json`; a rule reaches workers only after a before/after test shows the slip
+  returns without it and stops with it. At most 10 rules, retested after 60 days.
+- `learning.md` (how the coordinator logs and tests) and `scripts/rules.mjs` (counts and decides),
+  with tests (`npm test`).
+
+### Changed
+- `retro` prefers guardrails, tests the rules you approve, and reports every result.
+- `.pods/LEARNINGS.md` is replaced by `learning.json`. `retro` still reads an existing one.
+
 ## [1.9.1] - 2026-12-17
 
 ### Fixed

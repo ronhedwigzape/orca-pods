@@ -74,13 +74,13 @@ Agents copy whatever patterns exist, so weeds spread. Gardening keeps the soil c
 4. Clear the handled entries from GARDEN.md. Keep the unhandled ones.
 
 ## retro — improve the kitchen from past runs
-1. Read `.pods/LEARNINGS.md`, recent `.pods/REPORT.md` files, and REVISE/REJECT
-   findings. If the user allows it, also read the transcripts of past agent sessions.
-2. Find **repeated** slips: the same shortcut, misunderstanding or correction twice or more.
-3. For each one, choose the **lowest layer that prevents it**, in this order:
-   architecture/structure → lint/type/test → `scripts/verify` → a skill or
-   AGENTS.md line (judgment only). Write the **smallest** rule that stops the slip.
-4. Propose the changes as a PLAN.md and gate it. Approved items run through the
-   standard flow. Changes to the global skills are drafted in `.pods/proposals/`
-   for the user to copy into the kit; never edit `~/.orca-pods` or global skills yourself.
-5. Prune: remove rules from AGENTS.md/skills that a deterministic check now covers.
+1. Run `rules.mjs status` and follow `learning.md`. Also read recent `.pods/REPORT.md` files,
+   REVISE/REJECT findings and, in older projects, `.pods/LEARNINGS.md`; log what isn't in the log
+   yet. If the user allows it, also read the transcripts of past agent sessions.
+2. Propose the guardrails and the rules to test as a PLAN.md, with the number of worker runs the
+   tests need, and gate it.
+3. Approved guardrails run through the standard flow. Approved rules get their before/after test.
+4. Changes to the global skills are drafted in `.pods/proposals/` for the user to copy into the
+   kit; never edit `~/.orca-pods` or global skills yourself.
+5. Prune: retire rules, and AGENTS.md or skill lines, that a deterministic check now covers.
+6. Report each rule's before/after result, including the ones that were rejected.

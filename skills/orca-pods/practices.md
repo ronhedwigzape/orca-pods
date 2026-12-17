@@ -24,7 +24,7 @@ These shape how you brief workers, judge their work and improve the setup.
 ## 3. Context hygiene
 - **One task per worker session.** Fresh workers beat long ones, because long
   contexts degrade.
-- Your own state lives in files (`RUN.md`, `PLAN.md`, `LEARNINGS.md`), not in your
+- Your own state lives in files (`RUN.md`, `PLAN.md`, `learning.json`), not in your
   memory. Re-read them when Orca wakes you.
 - If your own context gets long or you start missing rules, write
   `.pods/HANDOFF.md` (state, next steps, open dispatches) and tell the user to start
@@ -39,12 +39,9 @@ These shape how you brief workers, judge their work and improve the setup.
 - When unsure, treat it as a one-way door.
 
 ## 5. Learn from every slip (the trust ladder)
-- Workers end their report file with a `SLIPS:` section: where the spec was unclear,
-  which shortcut was tempting, what a check caught. You append these to `.pods/LEARNINGS.md`
-  with date and item.
-- At the end of each run, for every slip seen twice or more (this run or recorded
-  earlier), propose the **smallest guardrail at the lowest layer**:
-  architecture/structure → lint/type/test → verify script → prose (judgment only).
+- Log every slip and correction, and turn repeated ones into the **smallest guardrail at the
+  lowest layer**: architecture/structure → lint/type/test → verify script → a tested project
+  rule (judgment only). `learning.md` has the steps.
 - Prefer banning a whole error-prone pattern (a lint rule plus an approved
   alternative) over reviewing for it every time.
 - No code comments that justify a workaround. A workaround found in review is a
@@ -56,7 +53,7 @@ These shape how you brief workers, judge their work and improve the setup.
    artifact paths a human should sample first.
 3. VERIFY.md result on the final HEAD (full command output summary).
 4. A Mermaid diagram of the changed flow or state, when behavior changed.
-5. Proposed guardrails (from LEARNINGS), each with its layer.
+5. Candidates and due rules from `rules.mjs status`, each with the layer you'd fix it at.
 6. Open risks, gated items and REJECTs.
 
 ## 7. Human review by sampling

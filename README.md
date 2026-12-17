@@ -6,7 +6,7 @@
 
 [![skills.sh](https://skills.sh/b/ronhedwigzape/orca-pods)](https://skills.sh/ronhedwigzape/orca-pods)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
-![Version](https://img.shields.io/badge/version-1.9.1-green.svg)
+![Version](https://img.shields.io/badge/version-1.10.0-green.svg)
 ![Node](https://img.shields.io/badge/node-%E2%89%A518-339933.svg)
 ![Platforms](https://img.shields.io/badge/platform-macOS%20%7C%20Windows%20%7C%20Linux-lightgrey.svg)
 
@@ -239,7 +239,7 @@ explicit: "use pods, critical", "no pods", "skip the plan" or "Resume from .pods
 | `critical` | standard + best-of-two implementations judged on high-risk items + double final verification | auth, payments, data, architecture |
 | `setup` | builds `.pods/VERIFY.md` + `scripts/verify/*`, a feature map, and the first lint/boundary guardrails | once per repo, before the first real run |
 | `garden` | a scanner logs anti-patterns to `.pods/GARDEN.md`; repeated patterns become guardrails, then get cleaned up | weekly, or after a big push |
-| `retro` | mines learnings and REVISE findings for repeated slips, then proposes the smallest guardrail at the lowest layer | every few runs |
+| `retro` | turns repeated slips and your corrections into guardrails, or into project rules that must pass a before/after test | every few runs |
 
 Say "skip the plan" to skip the plan-approval step. Irreversible changes still come to you.
 
@@ -262,14 +262,33 @@ To stop a run, tell the coordinator "stop the run".
 | `VERIFY.md` + `scripts/verify/*` | the repo's pass/fail recipe (made by `setup`, grown by verifiers) |
 | `FEATURES.md` | feature map with user-facing names |
 | `BRIEF.md`, `PLAN.md`, `RUN.md` | your answers, the approved plan, assignments and fallbacks |
-| `REPORT.md` | who built and checked what, verdicts, the VERIFY result, a diagram, what to sample, proposed guardrails |
+| `REPORT.md` | who built and checked what, verdicts, the VERIFY result, a diagram, what to sample, slips ready for a guardrail or rule |
 | `reports/<item>-<role>.md` | each worker's full result, evidence and slips |
 | `artifacts/<item>/` | outputs, screenshots and diagrams from verification |
-| `LEARNINGS.md` | slips reported by workers, used by `retro` |
+| `learning.json` | slips, your corrections, and each rule's test results |
+| `RULES.md` | the project rules that passed their test; workers get the ones for their role |
+| `replays/` | the small task used to test each rule |
 | `GARDEN.md` | the gardening buffer |
 | `HANDOFF.md` | written only when the coordinator hands over to a fresh session |
 
 Commit `.pods/` with your code. It's the team's memory, and it travels between machines through git.
+
+### How it learns
+
+Pods doesn't collect rules; a rule has to earn its place.
+
+1. Workers report slips, and the coordinator logs them with the corrections you give it. Two slips
+   with the same cause, or one correction from you, make a candidate.
+2. The run report lists the candidates. Say "learn from past runs" to start a `retro`; you approve
+   what gets tested.
+3. If a lint rule, type, test or script can catch the slip, pods builds that instead of a rule.
+4. Otherwise fresh workers replay the task at least three times without the rule and three times
+   with it. The rule stays only if the slip comes back without it and never with it.
+5. Pods keeps at most 10 rules and retests each one when it's 60 days old. Rules that newer models
+   no longer need are removed.
+
+Testing one rule takes at least six short worker runs of your AI quota. The counting and the
+keep-or-drop decision are done by a script (`scripts/rules.mjs`), not by an agent's opinion.
 
 ## How it works
 
@@ -400,7 +419,7 @@ Lauren Tan (pstack, and the GrokBot team's 11,000 PRs a month):
 | Brief first, then plan | one batch of questions (goal, what to avoid, what "done" means, examples), then a plan you approve |
 | Short prompts plus examples | every task names 2–3 exemplar files to copy and uses precise terms (TDD, "no tautological tests") |
 | One task per session | workers are fresh sessions; the coordinator keeps state in `.pods/*` and hands off when its context gets long |
-| Turn corrections into rules | workers report `SLIPS:`; repeats become guardrail proposals |
+| Turn corrections into rules | slips and your corrections are logged; repeats become guardrails, or rules that passed a before/after test |
 | Cheap models for volume, strong for judgment | scanners use the cheap tier; planners, verifiers and judges the strong tier |
 | One-way vs two-way doors | only reversible, machine-checkable changes are accepted on a verifier's verdict |
 | Review by sampling | the report tells you which hunks and artifacts to check first |

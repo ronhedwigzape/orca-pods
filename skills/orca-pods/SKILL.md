@@ -2,7 +2,7 @@
 name: orca-pods
 description: Build software in Orca with a checked team of agents. Use inside Orca when the user's prompt asks to change a project in a way that deserves planning or an independent check - build or add a feature, fix a bug that isn't a tiny edit, refactor, migrate, anything touching auth, payments, data or releases - or asks to clean up the codebase, set up checks, or learn from past runs. The user does not need to say "pods", a mode or an objective; read them from the prompt. Also use for "orca-pods", "pods", "/orca-pods". Not for questions, explanations, tiny edits, a plain hand-off or "split this across agents" (Orca's orchestration skill), prompts naming another skill, "no pods", or a task spec headed [ORCA-PODS] (that is orca-pods-worker).
 ---
-<!-- orca-pods-version: 1.9.1 -->
+<!-- orca-pods-version: 1.10.0 -->
 
 # Orca Pods — Coordinator ("executive chef")
 
@@ -13,6 +13,8 @@ Load these only when you need them:
 - `modes.md` — the pipeline for each mode
 - `practices.md` — working practices (read once per run)
 - `templates.md` — task specs for each worker role
+- `learning.md` — logging slips and corrections, project rules, and how a rule is tested
+  (read before the first worker starts, and for `retro`)
 
 ## 1. Read the prompt
 
@@ -214,11 +216,12 @@ you have read the result and merged it.
   first if it has several. **Never `git reset --hard`**: parallel items may have merged
   since. If the revert conflicts, `git revert --abort` and ask the user. Start the
   replacement from the current HEAD; don't merge the reverted branch again.
-- **SLIPS** → append to `.pods/LEARNINGS.md` (`practices.md` §5).
+- **SLIPS**, and corrections from the user → log them (`learning.md`).
 
 Ask the user in chat. `orca orchestration ask` is for workers asking you.
 
 ## 8. Finish
 
 Commit `.pods/REPORT.md` (`practices.md` §6), then send the user: the branch, a 5-line
-summary, what to sample, open risks, and proposed guardrails. The user merges.
+summary, what to sample, open risks, and slips ready for a guardrail or rule (`learning.md`).
+The user merges.

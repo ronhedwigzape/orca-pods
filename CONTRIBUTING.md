@@ -16,7 +16,7 @@ Open an issue with:
    you actually saw. Where possible, prefer a deterministic check (a script or lint) to new prose.
 3. Don't hard-code Orca orchestration commands in the skills. They come from
    `orca skills get orchestration`, so they stay in step with Orca.
-4. Test setup against a throwaway home folder before opening a pull request:
+4. Run `npm test`, then test setup against a throwaway home folder before opening a pull request:
 
    ```bash
    node skills/orca-pods/kit/install.mjs --home /tmp/pods-test --all --dry-run
