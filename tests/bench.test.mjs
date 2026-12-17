@@ -44,3 +44,24 @@ test('an agent run is graded, and the task files stay out of its reach', { skip:
   assert.doesNotMatch(file('seen.txt'), /check|solution|task\.json/); assert.match(file('prompt.txt'), /Orcas[\s\S]*one cent too low/);
   assert.equal(run(out, 'start', '--arm', 'placebo', '--task', 'rounding', '--model', 'm').status, 1);
 });
+
+test('your own tasks: shared code, extra rules, outdated tests, and runs that saw the answer', { skip: process.platform === 'win32' }, () => {
+  const root = temp(); const out = temp(); const bin = temp(); const home = temp(); const put = (f, text) => { fs.mkdirSync(path.dirname(path.join(root, f)), { recursive: true }); fs.writeFileSync(path.join(root, f), text); };
+  put('code/package.json', '{"name":"x","type":"module","scripts":{"test":"node --test"},"dependencies":{"a":"1.0.0"}}'); put('code/v.js', 'export default 1;\n');
+  put('code/test/v.test.js', "import test from 'node:test';\nimport v from '../v.js';\ntest('is one', () => { if (v !== 1) throw new Error('x'); });\n"); put('modules/a/index.js', '');
+  put('tasks/mine/check/hidden.test.mjs', "import test from 'node:test';\nimport { pathToFileURL } from 'node:url';\nconst { default: v } = await import(pathToFileURL(process.env.REPO + '/v.js'));\ntest('is two', () => { if (v !== 2) throw new Error('x'); });\n");
+  put('tasks/mine/task.json', JSON.stringify({ title: 't', gravity: 'light', prompt: 'p', repo: '../../code', modules: path.join(root, 'modules'), outdatedTests: ['is one'], commands: { 'two is there': ['grep', '-q', '2', 'v.js'], 'three is there': ['grep', '-q', '3', 'v.js'] } }));
+  fs.mkdirSync(path.join(home, '.claude/projects/p'), { recursive: true }); const log = path.join(home, '.claude/projects/p/s1.jsonl');
+  fs.writeFileSync(path.join(bin, 'claude'), `#!/bin/sh\nls node_modules > ../seen.txt\nprintf '%s\\n' "$@" > ../args.txt\necho 'export default 2;' > v.js\nrm test/v.test.js\necho '{"is_error":false,"session_id":"s1","usage":{}}'\n`, { mode: 0o755 });
+  const tasksDir = path.join(root, 'tasks'); const go = (...a) => spawnSync(process.execPath, [path.join(BENCH, 'run.mjs'), ...a, '--tasks', tasksDir, '--out', out], { encoding: 'utf8', env: { ...env, HOME: home, PATH: `${bin}:${env.PATH}` } });
+  fs.writeFileSync(log, '{"type":"tool_use","path":"/elsewhere"}\n');
+  assert.equal(go('start', '--arm', 'plain', '--task', 'mine', '--model', 'm').status, 0);
+  const result = JSON.parse(fs.readFileSync(path.join(out, 'mine-plain-1/result.json'), 'utf8'));
+  assert.deepEqual([result.hidden.passed, result.hidden.total], [1, 1]);
+  assert.deepEqual(result.rules, { 'its own tests pass': false, 'the original tests still pass': true, 'tests were added': false, 'no dependencies were added': true, 'two is there': true, 'three is there': false });
+  assert.equal(fs.readFileSync(path.join(out, 'mine-plain-1/seen.txt'), 'utf8'), 'a\n'); assert.ok(fs.readFileSync(path.join(out, 'mine-plain-1/args.txt'), 'utf8').includes(`Read(/${tasksDir}/**)`));
+  fs.writeFileSync(log, `{"type":"tool_use","path":"${tasksDir}/mine/check"}\n`);
+  assert.match(go('start', '--arm', 'plain', '--task', 'mine', '--model', 'm', '--rep', '2').stdout, /INVALID/);
+  assert.match(go('report').stdout, /mine \| plain \| 1 \|[\s\S]*1 run\(s\) left out/);
+  assert.equal(run(path.join(tasksDir, 'x'), 'plan', '--tasks', tasksDir).status, 1);
+});

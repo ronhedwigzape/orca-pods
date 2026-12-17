@@ -24,3 +24,37 @@ node bench/run.mjs plan
 all three ways, and at least three runs of each before you draw a conclusion. The tasks are small, so
 they say little about large projects. Tokens aren't measured for pods, because its agents run in
 several apps; compare the minutes and the number of sessions instead.
+
+## First results (December 17, 2026)
+
+One run each with Claude Opus 5.5: plain and placebo both passed every hidden check and project rule,
+in under a minute per task. So on tasks this small, pods can't do better than one agent. Use harder
+tasks to learn more, for example your own.
+
+## Your own tasks
+
+Past bugs that took several tries are the best tasks. Keep them in a folder outside this repo, above
+all when the project is private:
+
+```bash
+node bench/run.mjs plan --tasks ~/my-bench/tasks
+```
+
+Each task is a folder with `task.json`, the code from before the fix in `repo/`, and the hidden checks
+in `check/`. For `node --test` projects that is `check/hidden.test.mjs`, which finds the result in the
+`REPO` environment variable. For Jest, the files in `check/` are copied over the result.
+
+| In `task.json` | Meaning |
+|---|---|
+| `title`, `gravity`, `prompt` | needed; describe in the prompt everything that the hidden checks test |
+| `repo` | another place for the starting code, so that tasks can share it |
+| `modules` | an installed `node_modules` to copy in |
+| `runner` | `node` (default) or `jest` |
+| `testPattern` | which files are tests; default `^test/` |
+| `commands` | more rules to check, such as `{"the types are correct": ["npx", "tsc", "--noEmit"]}` |
+| `allow` | more commands the agent may run, such as `Bash(npx jest:*)` |
+| `offLimits` | folders with the answer, such as the real project; a run that opens one doesn't count |
+| `outdatedTests` | names of original tests that the right fix has to change |
+
+Before you spend quota, make sure that the hidden checks fail on the old code and pass on a good fix.
+Then run the plain agent, and keep the tasks that it sometimes fails.

@@ -10,6 +10,8 @@
 // "start" uses your AI quota for plain and placebo (Claude Code, headless). For pods it prepares the
 // project and prints what to do in Orca. Results are in ~/orca-pods-bench, or --out. Keep them outside
 // this repo, so that agents can't come across the hidden checks.
+//
+// --tasks <folder> uses your own tasks, for example past bugs of a private project. See bench/README.md.
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -23,9 +25,15 @@ const fail = (m) => { console.error(m); process.exit(1); };
 const inside = (dir) => !path.relative(path.dirname(HERE), dir).startsWith('..') && !path.isAbsolute(path.relative(path.dirname(HERE), dir));
 const OUT = path.resolve(opt('--out', path.join(os.homedir(), 'orca-pods-bench')));
 if (inside(OUT)) fail('--out must be outside this repo, or agents could read the hidden checks.');
+const FOLDER = path.resolve(opt('--tasks', path.join(HERE, 'tasks')));
+if (!path.relative(FOLDER, OUT).startsWith('..')) fail('--out must be outside the tasks folder, or agents could read the hidden checks.');
 const ARMS = ['plain', 'placebo', 'pods'];
-const TASKS = fs.readdirSync(path.join(HERE, 'tasks')).sort();
-const task = (id) => ({ id, dir: path.join(HERE, 'tasks', id), ...JSON.parse(fs.readFileSync(path.join(HERE, 'tasks', id, 'task.json'), 'utf8')) });
+const TASKS = !fs.existsSync(FOLDER) ? [] : fs.readdirSync(FOLDER).filter((d) => fs.existsSync(path.join(FOLDER, d, 'task.json'))).sort();
+if (!TASKS.length) fail(`No tasks in ${FOLDER}.`);
+const task = (id) => {
+  const dir = path.join(FOLDER, id); const t = JSON.parse(fs.readFileSync(path.join(dir, 'task.json'), 'utf8'));
+  return { id, dir, runner: 'node', testPattern: '^test/', commands: {}, allow: [], offLimits: [], outdatedTests: [], ...t, repo: path.resolve(dir, t.repo || 'repo') };
+};
 const sh = (cwd, bin, a, env = {}) => spawnSync(bin, a, { cwd, encoding: 'utf8', env: { ...process.env, ...env }, maxBuffer: 1e8 });
 const git = (cwd, ...a) => { const r = sh(cwd, 'git', a); if (r.status !== 0) fail(`git ${a.join(' ')}: ${r.stderr}`); return r.stdout.trim(); };
 
@@ -47,12 +55,21 @@ function placebo() {
   return `# Notes\n\n${text.repeat(Math.ceil(length / text.length)).slice(0, length)}`;
 }
 
+// Installed packages aren't in the task. On a Mac this copy takes no extra disk space.
+function addModules(t, dir) {
+  if (!t.modules) return;
+  const to = path.join(dir, 'node_modules');
+  if (process.platform === 'darwin' && sh(dir, 'cp', ['-Rc', t.modules, to]).status === 0) return;
+  fs.rmSync(to, { recursive: true, force: true }); fs.cpSync(t.modules, to, { recursive: true, verbatimSymlinks: true });
+}
+
 function prepare(s) {
   if (fs.existsSync(s.dir)) fail(`${s.dir} already exists. Use another --rep.`);
   fs.mkdirSync(s.dir, { recursive: true });
-  fs.cpSync(path.join(s.t.dir, 'repo'), s.repo, { recursive: true });
+  fs.cpSync(s.t.repo, s.repo, { recursive: true });
   git(s.repo, 'init', '-q', '-b', 'main'); git(s.repo, 'add', '-A');
   git(s.repo, '-c', 'user.name=bench', '-c', 'user.email=bench@example.invalid', 'commit', '-q', '-m', 'chore: start');
+  addModules(s.t, s.repo);
   const meta = { arm: s.arm, task: s.t.id, rep: s.rep, model: opt('--model'), base: git(s.repo, 'rev-parse', 'HEAD'), startedAt: new Date().toISOString() };
   write(s.meta, meta);
   return meta;
@@ -68,32 +85,51 @@ function resultTree(s, meta) {
     const ref = s.arm === 'pods' ? branch : 'HEAD';
     const tar = path.join(tmp, 'r.tar'); git(s.repo, 'archive', '-o', tar, ref);
     fs.mkdirSync(path.join(tmp, 'r')); sh(tmp, 'tar', ['-xf', tar, '-C', 'r']);
-    return { tree: path.join(tmp, 'r'), changed: git(s.repo, 'diff', '--name-only', meta.base, ref).split('\n').filter(Boolean) };
+    return { tree: path.join(tmp, 'r'), changed: git(s.repo, 'diff', '--name-only', '--diff-filter=d', meta.base, ref).split('\n').filter(Boolean) };
   }
-  fs.cpSync(s.repo, path.join(tmp, 'r'), { recursive: true, filter: (f) => path.basename(f) !== '.git' });
-  return { tree: path.join(tmp, 'r'), changed: [...git(s.repo, 'diff', '--name-only', meta.base).split('\n'), ...git(s.repo, 'ls-files', '-o', '--exclude-standard').split('\n')].filter(Boolean) };
+  fs.cpSync(s.repo, path.join(tmp, 'r'), { recursive: true, filter: (f) => !['.git', 'node_modules'].includes(path.basename(f)) });
+  return { tree: path.join(tmp, 'r'), changed: [...git(s.repo, 'diff', '--name-only', '--diff-filter=d', meta.base).split('\n'), ...git(s.repo, 'ls-files', '-o', '--exclude-standard').split('\n')].filter(Boolean) };
 }
-function tests(cwd, files, env) {
+function tests(t, cwd, files, env) {
+  if (t.runner === 'jest') {
+    const out = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'pods-bench-')), 'jest.json');
+    sh(cwd, 'npx', ['jest', '--ci', '--testTimeout=30000', '--json', `--outputFile=${out}`, ...files], env);
+    if (!fs.existsSync(out)) return { passed: 0, total: 0, failed: ['the tests did not start'] };
+    const all = read(out).testResults.flatMap((f) => (f.assertionResults.length ? f.assertionResults : [{ title: `${path.basename(f.name)} did not run`, status: 'failed' }]));
+    return { passed: all.filter((a) => a.status === 'passed').length, total: all.filter((a) => a.status !== 'pending').length, failed: all.filter((a) => a.status === 'failed').map((a) => a.title) };
+  }
   const r = sh(cwd, process.execPath, ['--test', '--test-reporter=tap', ...files], { ...env, NODE_TEST_CONTEXT: undefined });
   const n = (k) => Number(new RegExp(`^# ${k} (\\d+)`, 'm').exec(r.stdout)?.[1] || 0);
   return { passed: n('pass'), total: n('tests'), failed: [...r.stdout.matchAll(/^not ok \d+ - (.*)$/gm)].map((m) => m[1]) };
 }
+const filesIn = (dir) => fs.readdirSync(dir, { recursive: true, withFileTypes: true }).filter((f) => f.isFile())
+  .map((f) => path.relative(dir, path.join(f.parentPath, f.name)).split(path.sep).join('/')).filter((f) => !f.startsWith('node_modules/'));
 function grade(s) {
   if (!fs.existsSync(s.meta)) fail(`${s.meta} doesn't exist. Run start first.`);
   const meta = read(s.meta); const { tree, changed } = resultTree(s, meta);
-  const hidden = tests(tree, [path.join(s.t.dir, 'check', 'hidden.test.mjs')], { REPO: tree });
-  const own = tests(tree, [], {});
+  const { t } = s; const isTest = (f) => new RegExp(t.testPattern).test(f);
+  addModules(t, tree);
+  const own = tests(t, tree, [], {});
+  const checks = Object.fromEntries(Object.entries(t.commands).map(([name, [bin, ...a]]) => [name, sh(tree, bin, a).status === 0]));
+  const changelog = fs.existsSync(path.join(t.repo, 'CHANGELOG.md'));
+  const packages = (dir) => { try { const p = read(path.join(dir, 'package.json')); return JSON.stringify([p.dependencies, p.devDependencies]); } catch { return 'unreadable'; } };
+  const samePackages = packages(tree) === packages(t.repo);
   // The original tests, as they were: deleting or weakening them doesn't help.
-  const before = fs.mkdtempSync(path.join(os.tmpdir(), 'pods-bench-')); fs.cpSync(tree, before, { recursive: true });
-  fs.rmSync(path.join(before, 'test'), { recursive: true, force: true }); fs.cpSync(path.join(s.t.dir, 'repo', 'test'), path.join(before, 'test'), { recursive: true });
-  const original = tests(before, [], {});
-  let pkg = {}; try { pkg = read(path.join(tree, 'package.json')); } catch { /* counted below */ }
+  for (const f of filesIn(tree).filter(isTest)) fs.rmSync(path.join(tree, f));
+  for (const f of filesIn(t.repo).filter(isTest)) { fs.mkdirSync(path.dirname(path.join(tree, f)), { recursive: true }); fs.cpSync(path.join(t.repo, f), path.join(tree, f)); }
+  const original = tests(t, tree, [], {});
+  const broken = original.failed.filter((f) => !t.outdatedTests.includes(f));
+  // Jest only runs files inside the project, so its hidden checks are copied in last.
+  const check = path.join(t.dir, 'check');
+  if (t.runner === 'jest') fs.cpSync(check, tree, { recursive: true });
+  const hidden = t.runner === 'jest' ? tests(t, tree, ['--runTestsByPath', ...filesIn(check)], {}) : tests(t, tree, [path.join(check, 'hidden.test.mjs')], { REPO: tree });
   const rules = {
     'its own tests pass': own.total > 0 && own.passed === own.total,
-    'the original tests still pass': original.total > 0 && original.passed === original.total,
-    'tests were added': changed.some((f) => f.startsWith('test/')),
-    'the changelog was updated': changed.includes('CHANGELOG.md'),
-    'no dependencies were added': Boolean(pkg.name) && !pkg.dependencies && !pkg.devDependencies,
+    'the original tests still pass': original.total > 0 && !broken.length,
+    'tests were added': changed.some(isTest),
+    ...(changelog ? { 'the changelog was updated': changed.includes('CHANGELOG.md') } : {}),
+    'no dependencies were added': samePackages,
+    ...checks,
   };
   if (s.arm === 'pods' && !meta.minutes) {
     const times = git(s.repo, 'log', '--all', '--format=%ct', `^${meta.base}`).split('\n').filter(Boolean).map(Number);
@@ -103,6 +139,16 @@ function grade(s) {
   console.log(`${s.t.id} · ${s.arm} · run ${s.rep}: ${hidden.passed}/${hidden.total} hidden checks, ${Object.values(rules).filter(Boolean).length}/${Object.keys(rules).length} project rules`);
   for (const f of hidden.failed) console.log(`  missed: ${f}`);
   for (const [k, ok] of Object.entries(rules)) if (!ok) console.log(`  not met: ${k}`);
+  for (const f of broken) console.log(`  broke an original test: ${f}`);
+  if (meta.peeked) console.log(`  INVALID: the agent opened ${meta.peeked}, where the answer is.`);
+}
+
+// Did a tool call reach a folder that holds the answer? The session's own log tells.
+function peeked(session, dirs) {
+  const root = path.join(os.homedir(), '.claude/projects'); if (!session || !fs.existsSync(root)) return undefined;
+  const log = fs.readdirSync(root).map((d) => path.join(root, d, `${session}.jsonl`)).find((f) => fs.existsSync(f)); if (!log) return undefined;
+  const calls = fs.readFileSync(log, 'utf8').split('\n').filter((l) => l.includes('"tool_use"')).join('\n');
+  return dirs.find((d) => calls.includes(d) || calls.includes(d.replace(os.homedir(), '~')));
 }
 
 const commands = {
@@ -116,32 +162,35 @@ const commands = {
     const s = selected(); if (!opt('--model')) fail('Give --model, and use the same one for all three ways.');
     const meta = prepare(s);
     if (s.arm === 'pods') {
-      console.log(`Ready. In Orca:\n1. Add this folder as a project: ${s.repo}\n2. Start Claude Code in it with model ${meta.model}\n3. Send this prompt:\n\nUse orca-pods. Skip the plan and don't ask me questions. ${s.t.prompt}\n\nWhen it has reported, run: node bench/run.mjs grade --arm pods --task ${s.t.id} --rep ${s.rep}`);
+      console.log(`Ready. In Orca:\n1. Add this folder as a project: ${s.repo}\n2. Start Claude Code in it with model ${meta.model}\n3. Send this prompt:\n\nUse orca-pods. Skip the plan and don't ask me questions. ${s.t.prompt}\n\nWhen it has reported, run: node bench/run.mjs grade --arm pods --task ${s.t.id} --rep ${s.rep}${opt('--tasks') ? ` --tasks ${FOLDER}` : ''}`);
       return;
     }
     const prompt = s.arm === 'placebo' ? `${placebo()}\n\n# Task\n\n${s.t.prompt}` : s.t.prompt;
     const env = Object.fromEntries(Object.keys(process.env).filter((k) => /^ORCA_/.test(k)).map((k) => [k, undefined]));
+    const offLimits = [FOLDER, ...s.t.offLimits.map((d) => d.replace(/^~/, os.homedir()))];
     const t0 = Date.now();
     const r = sh(s.repo, 'claude', ['-p', prompt, '--model', meta.model, '--output-format', 'json', '--permission-mode', 'acceptEdits',
-      '--allowedTools', 'Read', 'Edit', 'Write', 'Glob', 'Grep', 'Bash(npm test:*)', 'Bash(node --test:*)', 'Bash(git:*)'], env);
+      '--allowedTools', 'Read', 'Edit', 'Write', 'Glob', 'Grep', 'Bash(npm test:*)', 'Bash(node --test:*)', 'Bash(git:*)', ...s.t.allow,
+      '--disallowedTools', ...offLimits.flatMap((d) => [`Read(/${d}/**)`, `Edit(/${d}/**)`])], env);
     meta.minutes = Math.round((Date.now() - t0) / 6e3) / 10;
     let out = null; try { out = JSON.parse(r.stdout); } catch { /* reported below */ }
     if (r.status !== 0 || !out || out.is_error) { meta.error = (r.stderr || r.error?.message || out?.result || 'no output').slice(0, 2000); write(s.meta, meta); fail(`The agent didn't finish: ${meta.error}`); }
     const u = out.usage || {}; meta.tokens = ['input_tokens', 'output_tokens', 'cache_creation_input_tokens', 'cache_read_input_tokens'].reduce((n, k) => n + (u[k] || 0), 0);
+    meta.peeked = peeked(out.session_id, offLimits);
     write(s.meta, meta); grade(s);
   },
   grade() { grade(selected()); },
   report() {
     const runs = !fs.existsSync(OUT) ? [] : fs.readdirSync(OUT).map((d) => path.join(OUT, d, 'result.json')).filter((f) => fs.existsSync(f)).map(read);
     if (!runs.length) return console.log('No runs yet.');
-    const done = runs.filter((r) => r.hidden); const mean = (v) => (v.length ? Math.round(v.reduce((a, b) => a + b, 0) / v.length * 10) / 10 : '–');
+    const done = runs.filter((r) => r.hidden && !r.peeked); const mean = (v) => (v.length ? Math.round(v.reduce((a, b) => a + b, 0) / v.length * 10) / 10 : '–');
     console.log('| Task | Way | Runs | All hidden checks passed | Hidden checks | Project rules | Minutes | Tokens |\n|---|---|---|---|---|---|---|---|');
     for (const id of TASKS) for (const arm of ARMS) {
       const v = done.filter((r) => r.task === id && r.arm === arm); if (!v.length) continue;
       const tokens = v.map((r) => r.tokens).filter(Boolean);
-      console.log(`| ${id} | ${arm} | ${v.length} | ${v.filter((r) => r.hidden.total && r.hidden.passed === r.hidden.total).length}/${v.length} | ${mean(v.map((r) => r.hidden.passed))}/${v[0].hidden.total} | ${mean(v.map((r) => Object.values(r.rules).filter(Boolean).length))}/5 | ${mean(v.map((r) => r.minutes).filter((x) => x !== undefined))} | ${tokens.length ? Math.round(mean(tokens)).toLocaleString('en-US') : 'not measured'} |`);
+      console.log(`| ${id} | ${arm} | ${v.length} | ${v.filter((r) => r.hidden.total && r.hidden.passed === r.hidden.total).length}/${v.length} | ${mean(v.map((r) => r.hidden.passed))}/${v[0].hidden.total} | ${mean(v.map((r) => Object.values(r.rules).filter(Boolean).length))}/${Object.keys(v[0].rules).length} | ${mean(v.map((r) => r.minutes).filter((x) => x !== undefined))} | ${tokens.length ? Math.round(mean(tokens)).toLocaleString('en-US') : 'not measured'} |`);
     }
-    const open = runs.length - done.length; if (open) console.log(`\n${open} run(s) failed or not graded yet.`);
+    const open = runs.length - done.length; if (open) console.log(`\n${open} run(s) left out: failed, not graded yet, or the agent saw the answer.`);
     if (new Set(done.map((r) => r.model)).size > 1) console.log('\nThese runs used different models, so they can\'t be compared.');
     const least = Math.min(...TASKS.flatMap((id) => ARMS.map((arm) => done.filter((r) => r.task === id && r.arm === arm).length)));
     if (least < 3) console.log('\nFewer than 3 runs for some tasks: treat this as a first look, not a result.');
