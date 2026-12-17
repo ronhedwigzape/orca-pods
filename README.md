@@ -663,23 +663,29 @@ than most people have. Pods never merges into `main`; you do.
 
 ## Benchmarks
 
-Measured on December 17, 2026 with Claude Opus 5.5 as the lead agent. **Each row is a single run**, so read
-them as first measurements, not as proof. The agents never see the hidden checks they are graded on.
+Measured on December 17 and 18, 2026 with Claude Opus 5.5 as the lead agent. **These are only a few runs**, so
+read them as first measurements, not as proof. The agents never see the hidden checks they are graded on.
 
 **A hard task: GPS that goes silent in a React Native app** (timers, retries, two things at once)
 
-| | One agent alone | Pods 1.14.0 | Pods 1.16.0 |
-|---|---|---|---|
-| Time | **5.6 min** | 21.5 min | 14.1 min |
-| Tokens, mostly context read again | **2.3 million** | 10.2 million | 6.5 million |
-| Hidden checks passed | 11 of 11 | 10 of 11 | 11 of 11 |
-| Independent check | none | not accepted after 3 checks | accepted at the 2nd check |
+| | One agent alone | One agent alone | Pods 1.14.0 | Pods 1.16.0 | Pods 1.19.0 |
+|---|---|---|---|---|---|
+| Time | **5.6 min** | **5.4 min** | 21.5 min | 14.1 min | 21.4 min |
+| Tokens, mostly context read again | **2.3 million** | 2.8 million | 10.2 million | 6.5 million | 12.7 million |
+| Hidden checks passed | **11 of 11** | **11 of 11** | 10 of 11 | **11 of 11** | 9 of 11 |
+| Original tests still pass | yes | yes | yes | yes | no, 2 fail |
+| Independent check | none | none | not accepted after 3 checks | accepted at the 2nd check | not accepted after 3 checks |
 
-- **What pods added:** the checker, GPT-6.2 Sol, reproduced four problems that the project's passing tests had
-  missed. Three were fixed, and the fourth, a rare overlap, was reported as a known limit.
-- **What it cost:** about 2.5 times the time and 2.8 times the tokens of one agent, which passed the same hidden
-  checks here. You pay that for a second opinion, so it's worth it where a mistake is expensive.
-- **Progress:** 1.16.0 needed 34% less time and 36% fewer tokens than 1.14.0.
+- **On this task, one agent alone did better.** It passed everything both times. Pods did so in one run of three,
+  and took 2.6 to 3.9 times as long with 2.5 to 4.9 times the tokens.
+- **What went wrong in the latest run:** the checker, GPT-6.2 Sol, reproduced seven problems. While fixing one, the
+  lead broke "Retry GPS" for a phone that never answers, and rewrote the original test that covered it. The checker
+  let that pass. The first check alone used 5.3 million tokens, partly on trying to open the app in simulators.
+- **What went right:** pods didn't call the work finished. It said that the last fix had not been checked, and asked
+  whether to check again or merge. It mentioned the retry problem too, but as an accepted limit
+  instead of a mistake.
+- **Runs differ a lot.** Pods' instructions hardly changed between 1.16.0 and 1.19.0, so most of that difference is
+  probably chance. One good or bad run says little.
 
 **Smaller tasks, one agent alone**
 
@@ -694,7 +700,7 @@ them as first measurements, not as proof. The agents never see the hidden checks
 One good agent already gets these right, so pods can't score higher on them, and it hasn't been run on them.
 That's why light work gets no second agent.
 
-**Not measured yet:** team runs, other lead models, large projects, and repeated runs. Try it on your own past
+**Not measured yet:** team runs, other lead models, large projects, and enough repeated runs to be sure of anything. Try it on your own past
 bugs with the [scoreboard](bench/README.md).
 
 ## Configuration
@@ -758,12 +764,12 @@ Every modified file is backed up first as `<file>.bak-orca-pods-<timestamp>`.
 
 - Orca's orchestration is still evolving. Pods takes every command from Orca's
   version-matched guide, but if Orca changes how orchestration *works*, the pods flow needs re-checking.
-- A second opinion costs time and tokens: about 2.5 times those of one agent in our [test](#benchmarks). Team
-  runs cost more.
+- A second opinion costs time and tokens: 2.5 to 5 times those of one agent in our [test](#benchmarks). Team runs
+  cost more.
 - Checks are only as good as your test suite. Verifiers add tests where they're missing,
   but a real suite makes the setup far stronger.
 - There is no proof yet that pods gives better results than one good agent. In the [benchmarks](#benchmarks) so
-  far, both passed the same hidden checks.
+  far, one agent alone did better on the hard task.
 - Role preferences are sensible defaults, not benchmark results. Tune them with your own reports.
 
 ## Working with other agents and skills
