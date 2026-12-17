@@ -4,6 +4,17 @@ All notable changes to this project are documented here. The format is based on
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project follows
 [Semantic Versioning](https://semver.org/).
 
+## [1.16.1] - 2026-12-17
+
+### Added
+- Benchmarks in the README: pods against one agent on a hard task, with time, tokens and hidden checks.
+
+### Changed
+- Checkers get a lower limit on steps for serious work.
+
+### Fixed
+- Evidence from a checker stays in pods' ignored folder, so it doesn't show up in `git status`.
+
 ## [1.16.0] - 2026-12-17
 
 ### Changed
@@ -275,6 +286,7 @@ Lessons from the reports of a real five-item run.
 - First release: coordinator and worker skills, maker–checker pipeline, per-task effort,
   vendor fallback, cross-platform installer with backup and uninstall, and the doctor.
 
+[1.16.1]: https://github.com/ronhedwigzape/orca-pods/releases/tag/v1.16.1
 [1.16.0]: https://github.com/ronhedwigzape/orca-pods/releases/tag/v1.16.0
 [1.15.0]: https://github.com/ronhedwigzape/orca-pods/releases/tag/v1.15.0
 [1.14.1]: https://github.com/ronhedwigzape/orca-pods/releases/tag/v1.14.1

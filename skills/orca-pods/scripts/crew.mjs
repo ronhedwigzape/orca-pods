@@ -256,7 +256,7 @@ const commands = {
     const w = maker(d); if (!it.work.some((x) => x.role === 'implementer' && x.agent === w.agent && x.model === w.model)) it.work.push({ role: 'implementer', ...w, lead: true, at: NOW });
     it.lead = true; const p = pick(d, id, 'verifier', g, Boolean(since)); if (p.nobody) { say(nobody(d, p)); end(d, 3); }
     it.checks = (it.checks || 0) + 1; const round = it.checks > 1 ? `-r${it.checks}` : ''; const spec = `.pods/fast/${id}-check${round}.md`; const report = `.pods/fast/${id}-report${round}.md`;
-    const steps = since ? 12 : g === 'normal' ? 15 : 35;
+    const steps = since ? 12 : g === 'normal' ? 15 : 25;
     const depth = { normal: 'Read the diff, run the tests, then try the two or three ways it is most likely to break, beyond the criteria.',
       serious: 'Spend most of your effort trying to break it: odd input, wrong order, repeats, two at once, failures halfway, who may see or do what, and the code that calls it.' }; depth.critical = depth.serious;
     const text = [`[ORCA-PODS] ROLE: verifier  ITEM: ${id}  GRAVITY: ${g}  EFFORT: ${p.depth}  DOOR: ${g === 'critical' ? 'one-way' : 'two-way'}`,
@@ -265,7 +265,7 @@ const commands = {
       since ? `This is a re-check. Look at: git diff ${since}..${head}. Are the findings in the previous report (.pods/fast/${id}-report${it.checks > 2 ? `-r${it.checks - 1}` : ''}.md) really fixed, and did the fixes break anything that worked? Only those two can block now. Anything else you notice goes under MINOR.` : `Look at: git diff ${base}..${head}`,
       since ? '' : depth[g], 'If behavior changed and it can run here, also use it the way a user would (.pods/VERIFY.md, scripts/verify and .pods/FEATURES.md if they exist). Say what you could not run.', 'Start with the diff. Open other files only to settle a question, and do several reads or commands in one step. Stop when the criteria and these attempts are settled.',
       `Plan for about ${steps} steps. Go past that only to finish a finding you are already onto. Open a skill only if the project requires it for a review.`,
-      'Commit only tests that pass. Leave the report, and any test that shows a problem, in .pods/fast/, uncommitted.',
+      'Commit only tests that pass. Everything else you write (report, logs, evidence, tests that show a problem) goes in .pods/fast/ and nowhere else, uncommitted.',
       ...p.flags.filter((f) => /FAMILY|MAKER|BELOW/.test(f)).map((f) => `Note: ${f}`), '',
       'VERDICT: ACCEPT | REVISE | REJECT, then each finding with file:line, how to reproduce it and the output you got. What you only suspect goes under UNPROVEN.',
       'REVISE only for what breaks a criterion or harms a user in a situation that can really happen. Faults that need a library or the system itself to misbehave in a rare way go under MINOR, and do not block.', ''].join('\n');

@@ -6,7 +6,7 @@
 
 [![skills.sh](https://skills.sh/b/ronhedwigzape/orca-pods)](https://skills.sh/ronhedwigzape/orca-pods)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
-[![Version](https://img.shields.io/badge/version-1.16.0-green.svg)](https://github.com/ronhedwigzape/orca-pods/releases)
+[![Version](https://img.shields.io/badge/version-1.16.1-green.svg)](https://github.com/ronhedwigzape/orca-pods/releases)
 ![Node](https://img.shields.io/badge/node-%E2%89%A518-339933.svg)
 ![Platforms](https://img.shields.io/badge/platform-macOS%20%7C%20Windows%20%7C%20Linux-lightgrey.svg)
 
@@ -45,6 +45,7 @@ Opus, GPT Astra or Gemini Neon, and type what you want. See [Usage](#usage).
 - [Set up Orca](#set-up-orca)
 - [Usage](#usage)
 - [How it works](#how-it-works)
+- [Benchmarks](#benchmarks)
 - [Configuration](#configuration)
 - [What installation changes](#what-installation-changes)
 - [Troubleshooting](#troubleshooting)
@@ -612,6 +613,42 @@ Lauren Tan (pstack, and the GrokBot team's 11,000 PRs a month):
 messages. The talks treat those as the last step, after months of building checks, and with far more tokens
 than most people have. Pods never merges into `main`; you do.
 
+## Benchmarks
+
+Measured on December 17, 2026 with Claude Opus 5.5 as the lead agent. **Each row is a single run**, so read
+them as first measurements, not as proof. The agents never see the hidden checks they are graded on.
+
+**A hard task: GPS that goes silent in a React Native app** (timers, retries, two things at once)
+
+| | One agent alone | Pods 1.14.0 | Pods 1.16.0 |
+|---|---|---|---|
+| Time | **5.6 min** | 21.5 min | 14.1 min |
+| Tokens, mostly context read again | **2.3 million** | 10.2 million | 6.5 million |
+| Hidden checks passed | 11 of 11 | 10 of 11 | 11 of 11 |
+| Independent check | none | not accepted after 3 checks | accepted at the 2nd check |
+
+- **What pods added:** the checker, GPT-6.2 Sol, reproduced four problems that the project's passing tests had
+  missed. Three were fixed, and the fourth, a rare overlap, was reported as a known limit.
+- **What it cost:** about 2.5 times the time and 2.8 times the tokens of one agent, which passed the same hidden
+  checks here. You pay that for a second opinion, so it's worth it where a mistake is expensive.
+- **Progress:** 1.16.0 needed 34% less time and 36% fewer tokens than 1.14.0.
+
+**Smaller tasks, one agent alone**
+
+| Task | Time | Tokens | Hidden checks |
+|---|---|---|---|
+| Rounding bug with one cause in three places | 0.8 min | 0.35 million | 6 of 6 |
+| CSV import with many edge cases | 0.9 min | 0.39 million | 10 of 10 |
+| Session tokens, keeping users logged in | 0.8 min | 0.22 million | 8 of 8 |
+| Wrong error that hides a second failure | 1.7 min | 0.83 million | 7 of 7 |
+| Location refused, shown in one of three places | 2.0 min | 1.28 million | 10 of 10 |
+
+One good agent already gets these right, so pods can't score higher on them, and it hasn't been run on them.
+That's why light work gets no second agent.
+
+**Not measured yet:** team runs, other lead models, large projects, and repeated runs. Try it on your own past
+bugs with the [scoreboard](bench/README.md).
+
 ## Configuration
 
 `~/.orca-pods/models.json` (created by setup):
@@ -673,11 +710,12 @@ Every modified file is backed up first as `<file>.bak-orca-pods-<timestamp>`.
 
 - Orca's orchestration is still evolving. Pods takes every command from Orca's
   version-matched guide, but if Orca changes how orchestration *works*, the pods flow needs re-checking.
-- More agents means more tokens: `standard` uses roughly 4–6 sessions per work item. Use `quick` for small things.
+- A second opinion costs time and tokens: about 2.5 times those of one agent in our [test](#benchmarks). Team
+  runs cost more.
 - Checks are only as good as your test suite. Verifiers add tests where they're missing,
   but a real suite makes the setup far stronger.
-- Nobody has measured yet whether pods beats one good agent. The [scoreboard](bench/README.md) is there
-  to find out, with the same tasks done by a plain agent, a placebo and pods.
+- There is no proof yet that pods gives better results than one good agent. In the [benchmarks](#benchmarks) so
+  far, both passed the same hidden checks.
 - Role preferences are sensible defaults, not benchmark results. Tune them with your own reports.
 
 ## Working with other agents and skills

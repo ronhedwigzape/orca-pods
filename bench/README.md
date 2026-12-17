@@ -22,14 +22,15 @@ node bench/run.mjs plan
 
 `plan` shows what would run and costs nothing. `start` uses your AI quota. Use the same `--model` for
 all three ways, and at least three runs of each before you draw a conclusion. The tasks are small, so
-they say little about large projects. Tokens aren't measured for pods, because its agents run in
-several apps; compare the minutes and the number of sessions instead.
+they say little about large projects. The script doesn't count tokens for pods, because its agents run in
+several apps. Add them up from each app's session logs.
 
 ## First results (December 17, 2026)
 
 One run each with Claude Opus 5.5: plain and placebo both passed every hidden check and project rule,
 in under a minute per task. So on tasks this small, pods can't do better than one agent. Use harder
-tasks to learn more, for example your own.
+tasks to learn more, for example your own. The [main README](../README.md#benchmarks) shows the results on
+harder tasks, pods included.
 
 ## Your own tasks
 
