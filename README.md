@@ -6,15 +6,30 @@
 
 [![skills.sh](https://skills.sh/b/ronhedwigzape/orca-pods)](https://skills.sh/ronhedwigzape/orca-pods)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
-[![Version](https://img.shields.io/badge/version-1.18.0-green.svg)](https://github.com/ronhedwigzape/orca-pods/releases)
+[![Version](https://img.shields.io/badge/version-1.19.0-green.svg)](https://github.com/ronhedwigzape/orca-pods/releases)
 ![Node](https://img.shields.io/badge/node-%E2%89%A518-339933.svg)
 ![Platforms](https://img.shields.io/badge/platform-macOS%20%7C%20Windows%20%7C%20Linux-lightgrey.svg)
+
+</div>
+
+**New here?** Run these three commands in your normal terminal, one at a time, in this order. The third one
+works only after the second. [What each one does](#installation)
 
 ```bash
 npx skills add ronhedwigzape/orca-pods -g -y
 ```
 
-</div>
+```bash
+npm install -g --allow-git=root ronhedwigzape/orca-pods
+```
+
+```bash
+orca-pods
+```
+
+Then open your project in Orca, start a chat with your agent, and type what you want built. You type work in that
+**chat**; the `orca-pods` command only installs, checks and cleans up. Got an error? See
+[Typed the wrong command?](#typed-the-wrong-command)
 
 You can only hand work to agents when you can trust the result. Orca Pods adds that trust to Orca's
 built-in orchestration in two ways:
@@ -134,13 +149,19 @@ This installs the `orca-pods` and `orca-pods-worker` skills **globally** (`-g`) 
   Developer Mode or admin rights).
 - To choose agents yourself, drop `-y` and pick from the list.
 
-**2. Get the short command**
+**2. Get the short command.** `orca-pods` doesn't exist on your computer until you run this:
 
 ```bash
 npm install -g --allow-git=root ronhedwigzape/orca-pods
 ```
 
-You do this once. From then on you type `orca-pods`, with no questions about installing packages.
+You do this once. Check that it worked; this should print a version number:
+
+```bash
+orca-pods --version
+```
+
+If it says "command not found" or "not recognized", open a new terminal and try again.
 
 **3. Run setup**
 
@@ -168,16 +189,42 @@ automatic start then relies on the skill's description alone.
 | `orca-pods space` | Show the disk space pods uses in the current project |
 | `orca-pods space remove` | Remove finished worktrees, after you confirm |
 | `orca-pods reminders on` / `off` | Turn a weekly notice about new versions on or off |
-| `orca-pods uninstall` | Undo setup and remove the skills |
+| `orca-pods uninstall` | Undo setup and remove the skills, after you confirm |
+| `orca-pods --help` | Show every command |
 
 The commands are the same on macOS, Windows and Linux. For plain text, pipe the output; `NO_COLOR=1` turns
 off only the colors.
 
-- **Don't want to install the command?** Put `npx -y --allow-git=root ronhedwigzape/orca-pods` where it says
-  `orca-pods`. Without `-y`, npx asks "Ok to proceed?" after every new version.
+- **Don't want to install the command?** Type `npx -y --allow-git=root ronhedwigzape/orca-pods` wherever it says
+  `orca-pods`, for example `npx -y --allow-git=root ronhedwigzape/orca-pods doctor`. Without `-y`, npx asks
+  "Ok to proceed?" after every new version.
 - **Why `--allow-git=root`?** npm 12 blocks packages that come straight from GitHub. This allows only the one
   you name, for that one command. An older npm may warn that it doesn't know the option, which is harmless.
 - **Another package manager?** Use `bunx ronhedwigzape/orca-pods` or `pnpm dlx ronhedwigzape/orca-pods`.
+
+### Typed the wrong command?
+
+A mistyped `orca-pods` command changes nothing. It names the command you probably meant, and for harmless ones
+it offers to run it for you:
+
+```text
+$ orca-pods docter
+"docter" isn't an orca-pods command. Did you mean "doctor"? Run it now?
+```
+
+Some mistakes never reach `orca-pods`, so it can't help with those. Find yours here:
+
+| You typed | What happened | Type this instead |
+|---|---|---|
+| `orca-pods`, and got "command not found" or "not recognized" | The short command isn't installed yet | `npm install -g --allow-git=root ronhedwigzape/orca-pods`, then open a new terminal |
+| `npx orca-pods`, and got `404 Not Found` | Orca Pods isn't on npm yet, so npm can't find it by that name | `npx -y --allow-git=root ronhedwigzape/orca-pods` |
+| `npm install orca-pods`, and got `404 Not Found` | Same reason | `npm install -g --allow-git=root ronhedwigzape/orca-pods` |
+| `orca pods`, with a space | That is Orca's own command, which has no `pods` | `orca-pods`, with a hyphen |
+| `orca-pods build me a login page` | The terminal command doesn't build things | Open your project in Orca, start a chat with your agent, and type it there |
+| `orca-pods`, and it says the skills aren't installed | Step 1 was skipped | Answer Yes, or run `npx skills add ronhedwigzape/orca-pods -g -y` |
+
+It worked before and now it's "not found"? If you use nvm or fnm, each Node.js version has its own commands, so run
+the `npm install` line again after you switch.
 
 ### Setup options
 
@@ -704,7 +751,7 @@ Every modified file is backed up first as `<file>.bak-orca-pods-<timestamp>`.
 | `Cannot find module …/pods-doctor.mjs` | Use `orca-pods doctor` instead of the old path |
 | `EALLOWGIT`: packages of type "git" have been disabled | Keep `--allow-git=root` in the [install command](#installation) |
 | npx asks "Ok to proceed?" every time | Install the [short command](#installation) once, or add `-y` after `npx` |
-| `orca-pods` isn't found | Run step 2 of the [installation](#installation), then open a new terminal |
+| `orca-pods` isn't found, or a command does something unexpected | See [Typed the wrong command?](#typed-the-wrong-command) |
 | Skill not found | Run the `npx skills add` command again, then the doctor, and restart the session |
 
 ## Limitations
@@ -779,7 +826,7 @@ and setup replaces it with this reminder.
 orca-pods uninstall
 ```
 
-This removes the rules blocks, Codex agents, the weekly reminder, `~/.orca-pods`, the settings
+It asks first; add `--yes` to skip the question. This removes the rules blocks, Codex agents, the weekly reminder, `~/.orca-pods`, the settings
 keys setup added, and both skills. Backups stay next to the files that changed. Add
 `--keep-skills` to undo setup only. To remove the short command too: `npm uninstall -g orca-pods`.
 

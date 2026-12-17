@@ -4,6 +4,21 @@ All notable changes to this project are documented here. The format is based on
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project follows
 [Semantic Versioning](https://semver.org/).
 
+## [1.19.0] - 2026-12-18
+
+### Added
+- A mistyped command names the one you probably meant. At a terminal it offers to run it, unless it removes things.
+- If the skills aren't installed yet, `orca-pods` offers to install them.
+- The README starts with the three commands to run, in order, and has a table of common wrong commands.
+
+### Changed
+- `orca-pods uninstall` asks first at a terminal. Add `--yes` to skip the question.
+- When the short command isn't installed, the suggestions show the longer one that works.
+
+### Fixed
+- `orca-pods uninstall --help` showed no help and uninstalled. Help now always shows help.
+- A mistyped option, such as `uninstall --dryrun`, was ignored and the command ran anyway. Now it stops.
+
 ## [1.18.0] - 2026-12-17
 
 ### Changed
@@ -304,6 +319,7 @@ Lessons from the reports of a real five-item run.
 - First release: coordinator and worker skills, maker–checker pipeline, per-task effort,
   vendor fallback, cross-platform installer with backup and uninstall, and the doctor.
 
+[1.19.0]: https://github.com/ronhedwigzape/orca-pods/releases/tag/v1.19.0
 [1.18.0]: https://github.com/ronhedwigzape/orca-pods/releases/tag/v1.18.0
 [1.17.0]: https://github.com/ronhedwigzape/orca-pods/releases/tag/v1.17.0
 [1.16.1]: https://github.com/ronhedwigzape/orca-pods/releases/tag/v1.16.1

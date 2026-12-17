@@ -1,6 +1,8 @@
 import './tmp.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import { EventEmitter } from 'node:events';
 import { spawnSync } from 'node:child_process';
@@ -44,5 +46,25 @@ test('the spinner gives the result back, and shows the cursor again when the wor
 test('commands print plain text in a pipe', () => {
   const run = (...a) => spawnSync(process.execPath, [CLI, ...a], { encoding: 'utf8' });
   const help = run('--help'); assert.equal(help.status, 0); assert.match(help.stdout, /^Usage: orca-pods/); assert.doesNotMatch(help.stdout, /\x1b|│/);
-  const bad = run('nope'); assert.equal(bad.status, 1); assert.match(bad.stderr, /Unknown command: nope/); assert.doesNotMatch(bad.stderr, /\x1b/);
+  const bad = run('nope'); assert.equal(bad.status, 1); assert.match(bad.stderr, /"nope" isn't an orca-pods command/); assert.doesNotMatch(bad.stderr, /\x1b/);
+});
+
+test('a wrong command changes nothing and names the right one', () => {
+  const home = fs.mkdtempSync(path.join(os.tmpdir(), 'pods-cli-')); const bin = path.join(home, 'bin'); fs.mkdirSync(bin);
+  // A stand-in for the installed setup, which would leave a trace if a mistake ever reached it.
+  const kit = path.join(home, '.agents', 'skills', 'orca-pods', 'kit'); fs.mkdirSync(kit, { recursive: true });
+  fs.writeFileSync(path.join(kit, 'install.mjs'), `import fs from 'node:fs'; fs.writeFileSync(${JSON.stringify(path.join(home, 'ran'))}, process.argv.slice(2).join(' '));`);
+  const env = { ...process.env, HOME: home, USERPROFILE: home }; delete env.Path; env.PATH = bin;
+  const run = (...a) => { const r = spawnSync(process.execPath, [CLI, ...a, '--home', home], { encoding: 'utf8', env }); return { status: r.status, text: r.stdout + r.stderr }; };
+  const wrong = (args, want) => { const r = run(...args); assert.equal(r.status, 1, args.join(' ')); assert.match(r.text, want); assert.equal(fs.existsSync(path.join(home, 'ran')), false, args.join(' ')); };
+
+  wrong(['docter'], /ronhedwigzape\/orca-pods doctor/); // the short command isn't there, so it isn't suggested
+  for (const f of ['orca-pods', 'orca-pods.cmd']) fs.writeFileSync(path.join(bin, f), '');
+  wrong(['docter'], /^ {2}orca-pods doctor$/m); wrong(['--doctor'], /^ {2}orca-pods doctor$/m); wrong(['instal'], /^ {2}orca-pods setup$/m);
+  wrong(['uninstall', '--dryrun'], /^ {2}orca-pods uninstall --dry-run$/m); wrong(['uninstall', 'dry-run'], /uninstall --dry-run/);
+  wrong(['space', 'delete'], /^ {2}orca-pods space remove$/m); wrong(['reminders'], /reminders on\n {2}orca-pods reminders off/);
+  wrong(['remove'], /space remove\n {2}orca-pods uninstall/); wrong(['--with', '--all'], /--with needs a value/); wrong(['xyz'], /Usage: orca-pods/);
+  wrong(['build', 'me', 'a', 'page'], /start a chat with your agent/); wrong(['add', 'login'], /Usage: orca-pods/);
+  const help = run('uninstall', '--help'); assert.equal(help.status, 0); assert.match(help.text, /^Usage/); assert.equal(fs.existsSync(path.join(home, 'ran')), false);
+  assert.equal(run('update', '--dry-run', '--with', 'cursor').status, 0); assert.match(fs.readFileSync(path.join(home, 'ran'), 'utf8'), /^--dry-run --with cursor/);
 });

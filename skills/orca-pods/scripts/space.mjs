@@ -52,7 +52,7 @@ if (command === 'remove' && one) {
   const art = path.join(repo, '.pods', 'artifacts'); if (fs.existsSync(art)) rows.push(null, { label: 'Screenshots and logs:', labelStyle: c.dim, text: gb(sizeOf(art).bytes) });
   ui.box(`Worktrees ${c.dim(`· ${free()} free on this disk`)}`, rows);
   if (!done.length) ui.outro('Nothing to clean up.', 'No worktree is finished.');
-  else if (command === 'list') ui.outro(`${done.length} finished, about ${gb(sum)}.`, 'Remove them with: orca-pods space remove');
+  else if (command === 'list') ui.outro(`${done.length} finished, about ${gb(sum)}.`, `Remove them with: ${process.env.ORCA_PODS_CMD || 'orca-pods'} space remove`);
   else if (args.includes('--yes') || (process.stdin.isTTY && await ui.confirm(`Remove ${done.length} finished worktree${done.length === 1 ? '' : 's'}, about ${gb(sum)}? Their branches stay.`))) take(done);
   else if (process.stdin.isTTY) ui.outro('Nothing was removed.', '', false); else fail('Add --yes to remove the finished ones.');
 } else {
