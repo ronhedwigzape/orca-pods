@@ -2,7 +2,7 @@
 name: orca-pods
 description: Build software in Orca with a checked team of agents. Use inside Orca when the user's prompt asks to change a project in a way that deserves planning or an independent check - build or add a feature, fix a bug that isn't a tiny edit, refactor, migrate, anything touching auth, payments, data or releases - or asks to clean up the codebase, set up checks, or learn from past runs. The user does not need to say "pods", a mode or an objective; read them from the prompt. Also use for "orca-pods", "pods", "/orca-pods". Not for questions, explanations, tiny edits, a plain hand-off or "split this across agents" (Orca's orchestration skill), prompts naming another skill, "no pods", or a task spec headed [ORCA-PODS] (that is orca-pods-worker).
 ---
-<!-- orca-pods-version: 1.14.1 -->
+<!-- orca-pods-version: 1.15.0 -->
 
 # Orca Pods — Coordinator
 
@@ -91,10 +91,16 @@ You build it yourself, because you already know what the user wants.
 2. **Decide.** If something would change the result and the prompt doesn't settle it, ask everything in one
    batch. Who may see or do what, money, and personal data are always worth that question. Otherwise say your
    plan in up to five lines and go on.
-3. **Build**, following the project's own instructions, as you would without pods: its steps, skills and
-   commit format. Open at most two other skills, and only if they clearly fit. For a behavior change, write
+3. **Build.** A bug? First see it happen on the current code, and read the code that really runs there; a
+   cause is a guess until you can turn the failure on and off. It may already be fixed: then say so and stop.
+   Several reports? Look for one shared cause before you fix any. Slow? Measure, change one thing, measure
+   again the same way. Follow the project's own instructions, as you would without pods: its steps, skills
+   and commit format. Open at most two other skills, and only if they clearly fit. For a behavior change, write
    the failing test first. Run the tests for what you touch while you work, then once the project's checks
-   (`.pods/VERIFY.md` if it exists, else what its instructions, CI and package scripts name). Commit.
+   (`.pods/VERIFY.md` if it exists, else what its instructions, CI and package scripts name). **Then use the
+   change yourself** the way a user would: the app, page, command or request, not only its tests
+   (`.pods/FEATURES.md` says how to get there). Can't run it here? Say so at the end. Commit one logical change at
+   a time, so that each can be undone alone.
 4. **Check.** One command records you as the maker, picks the checker and writes its task:
    `node scripts/crew.mjs check --dir <repo> --item <id> --gravity <gravity> --base <BASE> --agent <you>
    --model <yours> --tests "<command>" --criteria "<what must be true, and what must not change>"`
@@ -104,7 +110,9 @@ You build it yourself, because you already know what the user wants.
    yourself, commit, then run `check` again with `--since <the commit that was checked>`, so that it looks
    only at the fixes. MINOR findings don't need a round: list them at the end. A checker that fails or stops → `team.md` "When a worker fails".
 6. **Finish** with a short message: what the user can now do, the branch to merge, who checked it and the
-   deciding evidence, open risks, and older bugs found. No RUN.md and no report page.
+   deciding evidence, what nobody could run, open risks, and older bugs found. No RUN.md and no report page.
+   Log a cause the checker found, or a correction from the user, when it could happen again (`learning.md`).
+   Nothing in the project runs the app for agents? Offer `setup` once: it pays back in every later run.
 
 A one-way door found on the way → stop and ask, then treat that part as critical.
 

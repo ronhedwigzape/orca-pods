@@ -57,6 +57,9 @@ These shape how you brief workers, judge their work and improve the setup.
   rule (judgment only). `learning.md` has the steps.
 - Prefer banning a whole error-prone pattern (a lint rule plus an approved
   alternative) over reviewing for it every time.
+- Fix the kitchen, not only the dish: a one-off mistake gets fixed; the same one from two agents means the
+  project lets it happen, so change the project.
+- A review comment you would write twice should be a check instead.
 - No code comments that justify a workaround. A workaround found in review is a
   REVISE, not an exception.
 

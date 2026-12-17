@@ -2,11 +2,11 @@
 
 # Orca Pods
 
-**Maker–checker agent teams for [Orca](https://github.com/stablyai/orca): one agent builds, another checks, and repeated mistakes become guardrails or tested rules.**
+**Agent work you can trust, for [Orca](https://github.com/stablyai/orca). One agent builds, one from another model family tries to break it, and repeated mistakes become guardrails or tested rules.**
 
 [![skills.sh](https://skills.sh/b/ronhedwigzape/orca-pods)](https://skills.sh/ronhedwigzape/orca-pods)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
-![Version](https://img.shields.io/badge/version-1.14.1-green.svg)
+![Version](https://img.shields.io/badge/version-1.15.0-green.svg)
 ![Node](https://img.shields.io/badge/node-%E2%89%A518-339933.svg)
 ![Platforms](https://img.shields.io/badge/platform-macOS%20%7C%20Windows%20%7C%20Linux-lightgrey.svg)
 
@@ -16,16 +16,18 @@ npx skills add ronhedwigzape/orca-pods -g -y
 
 </div>
 
-Orca Pods turns Orca's built-in orchestration into a small software team that does two things:
+You can only hand work to agents when you can trust the result. Orca Pods adds that trust to Orca's
+built-in orchestration in two ways:
 
-1. **Checks its own work.** One agent builds, and another, ideally running a model from a
-   different **model family**, verifies it against your project's own pass/fail recipe.
+1. **Every change is checked.** One agent builds it and tries it out. Another, ideally from a
+   different **model family**, then tries to break it, using your project's own checks.
 2. **Learns from its mistakes.** Repeated slips and your corrections become lint rules, types,
    tests or scripts. When only a written rule will do, it stays only if a before/after test shows
    it helps.
 
-One agent coordinates, the model and effort are chosen per task, and the team keeps working when
-an agent is missing, logged out or out of quota.
+Most work takes just those two agents. A bigger team joins for work that can be split up, or for critical
+changes. The model and effort are chosen per task, and the work goes on when an agent is missing, logged
+out or out of quota.
 
 It installs once into your user profile, so it applies to every project, new or existing,
 with nothing to add per repo.
@@ -564,9 +566,15 @@ Lauren Tan (pstack, and the GrokBot team's 11,000 PRs a month):
 
 | Practice | How Orca Pods applies it |
 |---|---|
-| Verification is the #1 skill | `setup` builds a pass/fail recipe plus scripts; verifiers save artifacts (output, phone-size screenshots, Mermaid diagrams) |
+| Verification is the #1 skill | the builder and the checker both use the change like a user would, not only its tests; `setup` builds a pass/fail recipe plus scripts; verifiers save artifacts (output, phone-size screenshots, Mermaid diagrams) |
 | Deterministic code for mechanics, tokens for judgment | verification glue lives in `scripts/verify/*`, so agents don't rebuild it every session |
 | Guardrails over prose (inverse trust pyramid) | repeated slips become structure → lint/type/test → verify script → prose, in that order |
+| Don't guess the cause | a bug is reproduced on the current code before it's fixed; if it's already fixed, pods says so |
+| A map of the app | `setup` writes a feature map: each feature's names, how to reach it and its folder, so a vague report is enough |
+| Make the shortest path the right one | `setup` gives each feature one obvious place and one way to add it, most of all in new projects |
+| Fix the kitchen, not only the dish | one mistake gets fixed; the same one twice changes the project, so it can't happen again |
+| Measure performance | measure, change one thing, measure again the same way |
+| Small, separate commits | one logical change each, so you can undo one without the rest |
 | Ban error-prone patterns | comments that justify workarounds trigger an automatic REVISE; lint messages point to the root-cause fix |
 | Codebase gardening with a buffer | `garden` logs findings first, then fixes systemic causes before cleaning up |
 | Group issues by root cause | a root-cause pass before planning, so two workers never fix the same cause |
@@ -580,6 +588,10 @@ Lauren Tan (pstack, and the GrokBot team's 11,000 PRs a month):
 | Keep noise away from workers | unfinished tests stay on their own branch, and the full test suite runs once, at the end |
 | Test with the real thing | code that depends on an outside library is checked with that library, not only a fake |
 | Review by sampling | the report tells you which hunks and artifacts to check first |
+
+**Left out on purpose:** agents that merge their own work, run around the clock, or start from chat
+messages. The talks treat those as the last step, after months of building checks, and with far more tokens
+than most people have. Pods never merges into `main`; you do.
 
 ## Configuration
 

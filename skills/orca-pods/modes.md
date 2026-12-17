@@ -66,11 +66,16 @@ Goal: give agents hands and eyes, and make the right thing the easy thing.
      status codes).
    - `scripts/verify/*` — small scripts/CLIs wrapping the mechanical parts, so agents
      don't rewrite Playwright/CDP glue every session. Each script exits non-zero on failure.
-   - `.pods/FEATURES.md` — a **feature map**: user-facing screens/features with
-     the names everyone uses, so agents and humans share vocabulary.
+   - `.pods/FEATURES.md` — a **feature map**, one short entry for each screen or feature: the names people
+     use for it, what it does, how to get there from the start, shortcuts, the stable selector or
+     command a script can use, and its folder. With it, "the sidebar is slow" or a bare screenshot is
+     enough to find the right place.
 3. **guardrail-smith** proposes the first deterministic guardrails from what the
    explorer saw (lint rules against known anti-patterns, import/directory
-   boundaries, type constraints). Each one is a work item, not prose.
+   boundaries, type constraints). Each one is a work item, not prose. Agents take the shortest path
+   and copy what is there, so make the shortest path the right one: one obvious folder for each feature,
+   one way to add one, and no file everything gets added to. Do this first in a new project: it has
+   nothing good to copy yet.
 4. A verifier runs `.pods/VERIFY.md` end to end on the current code. It must pass,
    or fail only for reasons listed under **Known failures** in that file: test name, cause, and
    whether it only happens in a worktree. Fix the ones that are easy to fix instead.
@@ -99,7 +104,8 @@ Agents copy whatever patterns exist, so weeds spread. Gardening keeps the soil c
 3. Approved guardrails run through the standard flow. Approved rules get their before/after test.
 4. Changes to the global skills are drafted in `.pods/proposals/` for the user to copy into the
    kit; never edit `~/.orca-pods` or global skills yourself.
-5. Prune: retire rules, and AGENTS.md or skill lines, that a deterministic check now covers.
+5. Prune: retire rules, and AGENTS.md or skill lines, that a deterministic check now covers, or that spell
+   out steps today's models do well by themselves. Keep the workflow and the project's own decisions.
 6. Report each rule's before/after result, including the ones that were rejected.
 
 ## Weekly upkeep — garden and retro on a schedule

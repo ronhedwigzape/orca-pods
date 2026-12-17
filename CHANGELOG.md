@@ -4,6 +4,20 @@ All notable changes to this project are documented here. The format is based on
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project follows
 [Semantic Versioning](https://semver.org/).
 
+## [1.15.0] - 2026-12-17
+
+### Added
+- The builder and the checker use a change the way a user would, when it can run, and say what they couldn't.
+- Bugs are reproduced on the current code before they're fixed, and reports that share a cause are fixed together.
+- The feature map now says how to reach each feature, its shortcuts, a stable selector and its folder.
+- `setup` makes the shortest path the right one: one obvious place per feature, first of all in new projects.
+- The fast lane logs mistakes that could happen again, and offers `setup` when nothing can run the app.
+
+### Changed
+- The project description now says what pods is for: work you can trust. Most work takes two agents, not a team.
+- No code comments that retell history; one logical change per commit; `retro` also removes instructions
+  that today's models no longer need.
+
 ## [1.14.1] - 2026-12-17
 
 ### Changed

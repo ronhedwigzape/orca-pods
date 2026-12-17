@@ -104,7 +104,7 @@ results for both, and what's worth porting from the loser.
 Give agents hands and eyes for this repo. Write .pods/VERIFY.md (deterministic
 pass/fail commands: typecheck, lint, tests, and one runtime check suited to the app
 type), scripts/verify/* (each exits non-zero on failure), and .pods/FEATURES.md
-(a feature map with user-facing names). Run all of it. RESULT: DONE — the files
+(for each feature: its names, how to reach it, shortcuts, a stable selector or command, its folder). Run all of it. RESULT: DONE — the files
 plus a pass/fail table.
 ```
 

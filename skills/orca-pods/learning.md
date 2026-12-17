@@ -31,7 +31,8 @@ Work through every candidate and due rule the user approved:
    judge every run without knowing which side it came from.
 4. **Run both sides**, at least three fresh workers each, on the agent, model and effort that
    slipped, each in its own worktree from the replay commit. The specs are identical except that
-   one side has the rule in its RULES line. Don't mention the test or the slip in either.
+   one side has the rule in its RULES line. Don't mention the test or the slip in either, and give
+   folders and branches ordinary names: an agent that knows it is being tested behaves differently.
    Never merge these branches; remove the worktrees afterwards.
 5. Record the passes with `result`. Add `--regressed` if VERIFY.md checks that pass without the
    rule fail with it. The script decides: active, try once more (`reword`, then repeat 4),

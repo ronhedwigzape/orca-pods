@@ -2,7 +2,7 @@
 name: orca-pods-worker
 description: Protocol for an agent started by an Orca Pods coordinator — any task spec beginning with [ORCA-PODS] ROLE (explorer, planner, plan-critic, test-writer, implementer, verifier, judge, verification-smith, guardrail-smith, scanner). Use together with Orca's own orchestration worker instructions whenever your task mentions orca-pods.
 ---
-<!-- orca-pods-version: 1.14.1 -->
+<!-- orca-pods-version: 1.15.0 -->
 
 # Orca Pods — Worker
 
@@ -63,7 +63,10 @@ This skill adds the pods *craft rules* and the *report format*.
 
 ## Craft rules (all roles)
 - **Root cause, not workaround.** No timer/retry/flag hacks to hide a problem. No
-  comments justifying a shortcut. If the right fix is out of scope, say BLOCKED and why.
+  comments justifying a shortcut, and none that retell the history or this conversation: that belongs in
+  the commit message. If the right fix is out of scope, say BLOCKED and why.
+- **See it, don't guess it.** Before you name a cause, read the code that really runs and reproduce the
+  failure. If you couldn't, call it a guess.
 - **Real tests.** TDD where you write code. No tautological tests: don't restate
   the implementation and don't assert only on mocks. Never weaken, skip, `.only`
   or delete tests.
