@@ -20,6 +20,8 @@ REPORT: .pods/reports/<item-id>-<role>[-<a|b>][-r<round>].md
 Verification recipe: .pods/VERIFY.md   Feature names: .pods/FEATURES.md
 Copy patterns from: <2–3 exemplar files>
 RULES: <lines for this role from .pods/RULES.md, or none>
+PROJECT: <this worker's rows from the project pipeline: steps, commands, limits, commit format; or none>
+SKILLS: <name and path to its SKILL.md, each on its own line; or none>
 ```
 
 Keep the rest short. Read-only roles may write their REPORT file and nothing else (the
@@ -82,7 +84,11 @@ Item <id>. Criteria are the source of truth: <paste>. Range: git diff <start-sha
 3. Add a missing test or verify script if needed. Don't fix the implementation.
 4. Save artifacts to .pods/artifacts/<item>/ (outputs, phone-size screenshots, a
    Mermaid diagram if behavior changed).
-VERDICT: ACCEPT | REVISE | REJECT — evidence, then findings with file:line.
+5. Use the changed feature the way a user would, beyond the criteria: odd input, wrong order,
+   going back, reload, small screen. For serious and critical items, spend most of your effort here.
+VERDICT: ACCEPT | REVISE | REJECT — evidence, then findings with file:line. Each finding needs
+the command or steps that show it and the output you got. List what you suspect but couldn't
+show under UNPROVEN; it doesn't decide the verdict.
 ```
 
 ## judge (critical)
@@ -123,5 +129,15 @@ and these known slips: <paste from rules.mjs status>. Append each finding to .po
 `- [pattern] file:line — note`. Fix nothing. RESULT: SCAN — counts per pattern.
 ```
 
+## verification-smith (garden upkeep)
+```
+<header>
+Check that .pods/VERIFY.md and .pods/FEATURES.md still match the app: run every command, open
+every listed feature, and look for features that aren't listed. Fix only those two files and
+scripts/verify/*. A feature that stopped working is a bug: report it, don't edit it out.
+RESULT: CLEAN | CHANGED | BLOCKED — features covered, what changed, bugs found.
+```
+
 ## final-verifier
-Same as verifier, with range `git diff BASE..HEAD` and every item in PLAN.md.
+Same as verifier, with range `git diff BASE..HEAD` and every item in PLAN.md. Also walk the
+features in FEATURES.md that share code with the change, and check every PROJECT row.

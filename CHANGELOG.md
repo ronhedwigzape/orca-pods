@@ -4,6 +4,29 @@ All notable changes to this project are documented here. The format is based on
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project follows
 [Semantic Versioning](https://semver.org/).
 
+## [1.11.0] - 2026-12-17
+
+### Added
+- Pods finds the skills installed on the machine, in Claude Code, Codex and Cursor plugins, and in the project, and names up to two that fit in
+  each worker's task. Workers open them by path, so a skill installed for one agent works for all.
+- Workers report whether each skill helped; ones that keep not helping are no longer suggested in
+  that project.
+- `scripts/skills.mjs` with tests.
+- Pods follows the project's own pipeline. It reads AGENTS.md, CLAUDE.md and similar files, maps each
+  required step, skill and check to a worker, and shows proof for each one in the report. Skills the
+  project names come first (`pipeline.md`).
+- A run report you can open in the browser (`.pods/report.html`). `scripts/report.mjs` builds it and
+  `REPORT.md` from one file, and refuses claims without proof.
+- Weekly upkeep: pods can schedule `garden` and `retro` with Orca's automations. Those runs only prepare
+  changes for your review.
+- `bench/`: a scoreboard that compares pods with one plain agent and with a placebo skill on three
+  tasks with hidden checks.
+- `garden` checks that VERIFY.md and FEATURES.md still match the app.
+
+### Changed
+- Verifiers must show each finding with a command or steps and its output, and try the changed
+  feature the way a user would.
+
 ## [1.10.0] - 2026-12-17
 
 ### Added

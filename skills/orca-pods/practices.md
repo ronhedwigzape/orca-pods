@@ -47,14 +47,12 @@ These shape how you brief workers, judge their work and improve the setup.
 - No code comments that justify a workaround. A workaround found in review is a
   REVISE, not an exception.
 
-## 6. Report format (`.pods/REPORT.md`)
-1. Objective, mode, SINGLE-FAMILY MODE yes/no, agents and families used, fallbacks and why.
-2. Per item: maker → checker (agent/family, model confirmed or only requested), effort, rounds, verdict, door type, and the
-   artifact paths a human should sample first.
-3. VERIFY.md result on the final HEAD (full command output summary).
-4. A Mermaid diagram of the changed flow or state, when behavior changed.
-5. Candidates and due rules from `rules.mjs status`, each with the layer you'd fix it at.
-6. Open risks, gated items and REJECTs.
+## 6. What goes in the report
+`scripts/report.mjs` sets the format. Beyond the required fields:
+- **sample:** the riskiest diff hunks first, each with file:line.
+- **artifacts:** phone-size screenshots show up in the page; add a Mermaid file when behavior changed.
+- **summary:** what the user can now do, in their words. Name fallbacks between agents, and why.
+- **learning:** candidates and due rules from `rules.mjs status`, with the layer you'd fix each at.
 
 ## 7. Human review by sampling
 Tell the user what to sample: the riskiest diff hunks, the artifacts, and the

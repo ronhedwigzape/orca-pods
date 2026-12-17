@@ -24,8 +24,10 @@ Open an issue with:
    node skills/orca-pods/kit/install.mjs --home /tmp/pods-test --uninstall
    ```
 
-5. Add an entry under a new version in `CHANGELOG.md`.
-6. Open a pull request that explains the problem and how you tested the change.
+5. If the change should make pods work better, say how you know. [`bench/`](bench/README.md) compares
+   it with a plain agent.
+6. Add an entry under a new version in `CHANGELOG.md`.
+7. Open a pull request that explains the problem and how you tested the change.
 
 ## Adding an agent
 

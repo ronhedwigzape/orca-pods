@@ -1,5 +1,8 @@
 # Orca Pods — modes
 
+**The project's own pipeline comes first** (`pipeline.md`): the steps below are the default, and the
+project's stages are added to them or replace them.
+
 The mode comes from the prompt's meaning (`SKILL.md` §1). Models and effort come from
 each item's gravity (`SKILL.md` §2).
 
@@ -71,7 +74,8 @@ Agents copy whatever patterns exist, so weeds spread. Gardening keeps the soil c
    findings become small fix items.
 3. Run the items through the standard per-item flow. Guardrail items go first, so
    the cleanup is enforced afterwards.
-4. Clear the handled entries from GARDEN.md. Keep the unhandled ones.
+4. A verification-smith checks that VERIFY.md and FEATURES.md still match the app.
+5. Clear the handled entries from GARDEN.md. Keep the unhandled ones.
 
 ## retro — improve the kitchen from past runs
 1. Run `rules.mjs status` and follow `learning.md`. Also read recent `.pods/REPORT.md` files,
@@ -84,3 +88,15 @@ Agents copy whatever patterns exist, so weeds spread. Gardening keeps the soil c
    kit; never edit `~/.orca-pods` or global skills yourself.
 5. Prune: retire rules, and AGENTS.md or skill lines, that a deterministic check now covers.
 6. Report each rule's before/after result, including the ones that were rejected.
+
+## Weekly upkeep — garden and retro on a schedule
+Set it up only on the user's yes, with Orca's own automations (`orca automations create --help`):
+weekly, in this repository, a new worktree for each run, at a time the user picks. Use this prompt:
+
+> Use orca-pods for weekly upkeep. Run garden, then retro, and only prepare: scan, group and write
+> the plan. Change no product code, test no rules and merge nothing. Finish with the three most
+> useful changes and what each would cost in worker runs.
+
+In an upkeep run nobody is there to answer. Stop at the plan gate, commit `.pods/` on
+`pods/upkeep-<date>`, and report. If the last upkeep branch hasn't been reviewed, add to its findings
+instead of starting another. If there is nothing worth changing, say so in one line.

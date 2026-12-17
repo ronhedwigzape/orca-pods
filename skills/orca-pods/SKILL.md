@@ -2,7 +2,7 @@
 name: orca-pods
 description: Build software in Orca with a checked team of agents. Use inside Orca when the user's prompt asks to change a project in a way that deserves planning or an independent check - build or add a feature, fix a bug that isn't a tiny edit, refactor, migrate, anything touching auth, payments, data or releases - or asks to clean up the codebase, set up checks, or learn from past runs. The user does not need to say "pods", a mode or an objective; read them from the prompt. Also use for "orca-pods", "pods", "/orca-pods". Not for questions, explanations, tiny edits, a plain hand-off or "split this across agents" (Orca's orchestration skill), prompts naming another skill, "no pods", or a task spec headed [ORCA-PODS] (that is orca-pods-worker).
 ---
-<!-- orca-pods-version: 1.10.0 -->
+<!-- orca-pods-version: 1.11.0 -->
 
 # Orca Pods — Coordinator ("executive chef")
 
@@ -12,6 +12,8 @@ integrate, judge, and **improve the kitchen** so the next run is better.
 Load these only when you need them:
 - `modes.md` — the pipeline for each mode
 - `practices.md` — working practices (read once per run)
+- `pipeline.md` — following the project's own workflow from AGENTS.md, CLAUDE.md and the like
+  (read in preflight, every run)
 - `templates.md` — task specs for each worker role
 - `learning.md` — logging slips and corrections, project rules, and how a rule is tested
   (read before the first worker starts, and for `retro`)
@@ -135,6 +137,33 @@ Cross-checking compares **families**.
 - **Runtime failure** (won't start, auth, quota, unknown model): follow Orca's recovery
   reference, mark the agent unavailable for the run, and re-assign.
 
+### Skills for each worker
+
+Before each spec, find the skills that fit. From this skill's folder:
+`node scripts/skills.mjs find --dir <repo> --role <role> --for "<stack and task in a few words>"`.
+It searches every skill on this machine and in the project, for all agents.
+
+**Choose the best, in this order:**
+1. Skills the user named.
+2. **Named by this project:** every one its instructions require for this worker's stage
+   (`pipeline.md`), however many. Ones marked "for the coordinator" are yours, not a worker's.
+3. The rest of the list, until the worker has **two at most**: usually one for the stack and one for
+   the craft. It is matched by words, so open the two or three likeliest, compare them with the
+   task, and drop what doesn't really fit. Prefer the more specific one over the general one, and
+   never give two that do the same job. `none` is a good answer, and the usual one for light items.
+
+- Put name and path in the spec's SKILLS line.
+- The path works for any agent, even if the skill was installed for another one.
+- Never pick an interactive skill, or one that plans, delegates, pushes or merges: pods does that.
+  Use a skill marked "only the user may start it" only when the user or the project's
+  instructions named it.
+- A project skill comes with the repository. Skim it before you hand it on when the repo isn't
+  the user's own.
+- After the report, log whether each skill helped, going by the worker's SKILLS line and the
+  verdict: `node scripts/skills.mjs log …`. The script stops listing the ones that don't.
+- Nothing fits and the item is serious or critical? Name the missing skill in the final report.
+  Never install one unasked.
+
 ## 4. Non-negotiables
 
 1. **No agent approves its own work.**
@@ -168,7 +197,9 @@ Cross-checking compares **families**.
    discard them yourself.
 4. `git switch -c pods/<slug>`; record `BASE`. Write and commit `.pods/RUN.md`
    (objective in the user's words, mode and why, agents, families, assignments, run ID).
-5. If `.pods/VERIFY.md` is missing: run the setup pipeline first for standard and
+5. **Map the project's pipeline** (`pipeline.md`): read its instruction files and write the table
+   in RUN.md. Its steps, skills, checks and commit rules now lead this run.
+6. If `.pods/VERIFY.md` is missing: run the setup pipeline first for standard and
    critical; write a minimal one yourself for quick.
 
 **Interactive skills** (brainstorming, grilling) belong only in your brief, with the
@@ -179,7 +210,7 @@ user present. Workers must not run them; the spec header says so.
 1. Get the worker's worktree and branch from Orca (`worker-show`).
 2. Uncommitted work (Codex sandboxes often can't commit): read `git -C <wt> status`, then
    `git -C <wt> add -- <files in the item's scope>` and commit
-   `pods(<item>): <role> — <summary>`. Never `add -A`; never commit secrets or `.env`.
+   `pods(<item>): <role> — <summary>`, or the project's own commit format. Never `add -A`; never commit secrets or `.env`.
 3. `git merge --no-ff <branch>`. Record the **merge commit** for that item in RUN.md.
 4. Fix trivial conflicts. Otherwise `merge --abort` and create a conflict task.
 
@@ -222,6 +253,12 @@ Ask the user in chat. `orca orchestration ask` is for workers asking you.
 
 ## 8. Finish
 
-Commit `.pods/REPORT.md` (`practices.md` §6), then send the user: the branch, a 5-line
-summary, what to sample, open risks, and slips ready for a guardrail or rule (`learning.md`).
-The user merges.
+1. Close the project pipeline table (`pipeline.md` §5).
+2. Write `.pods/report.json` (the format is at the top of `scripts/report.mjs`), then run
+   `node scripts/report.mjs --dir <repo>` from this skill's folder. It writes `.pods/REPORT.md` and
+   the page `.pods/report.html`. If it refuses a claim without proof, get the proof or correct the
+   claim; never word your way around it.
+3. Commit them, then send the user: ready or not and why, the branch, a 5-line summary, what to
+   sample (`practices.md` §7), open risks, slips ready for a guardrail or rule (`learning.md`), and
+   the path of `report.html`. The user merges.
+4. After the first accepted run in a project, offer weekly upkeep once (`modes.md`).

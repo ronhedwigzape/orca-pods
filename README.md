@@ -6,7 +6,7 @@
 
 [![skills.sh](https://skills.sh/b/ronhedwigzape/orca-pods)](https://skills.sh/ronhedwigzape/orca-pods)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
-![Version](https://img.shields.io/badge/version-1.10.0-green.svg)
+![Version](https://img.shields.io/badge/version-1.11.0-green.svg)
 ![Node](https://img.shields.io/badge/node-%E2%89%A518-339933.svg)
 ![Platforms](https://img.shields.io/badge/platform-macOS%20%7C%20Windows%20%7C%20Linux-lightgrey.svg)
 
@@ -67,6 +67,12 @@ with nothing to add per repo.
 - **Rules that earn their place.** When a guardrail can't catch a slip, `retro` mode tests a short
   rule with and without it, keeps it only if it works, and flags it for a retest after 60 days. See
   [How it learns](#how-it-learns).
+- **Follows your project's own pipeline.** Pods reads `AGENTS.md`, `CLAUDE.md` and similar files, maps
+  every required stage, skill and check to a worker, and proves each one in the report. See
+  [Following your project's pipeline](#following-your-projects-pipeline).
+- **Uses the skills you already have.** Like an orca pod that hunts with what it knows, each worker
+  gets the best matching skills found on your machine or in the project. See
+  [Finding your skills](#finding-your-skills).
 - **Resilient.** Roles fall back to whatever agents are available, down to a single-family
   mode, and failing agents are re-assigned mid-run.
 - **Layered on Orca, not reinventing it.** All orchestration mechanics come from Orca's
@@ -258,7 +264,7 @@ Say "skip the plan" to skip the plan-approval step. Irreversible changes still c
 3. In `standard` and `critical` you get a **decision gate** to approve `.pods/PLAN.md`. Answer it in Orca.
 4. The coordinator sleeps between steps; Orca wakes it when a worker finishes, asks or stops.
 5. You get another gate if an item fails verification twice, and for every irreversible change.
-6. Review `pods/<slug>` in Orca's source control (start with `.pods/REPORT.md`), then merge it yourself.
+6. Review `pods/<slug>` in Orca's source control (open `.pods/report.html` first), then merge it yourself.
 
 To stop a run, tell the coordinator "stop the run".
 
@@ -275,6 +281,8 @@ To stop a run, tell the coordinator "stop the run".
 | `learning.json` | slips, your corrections, and each rule's test results |
 | `RULES.md` | the project rules that passed their test; workers get the ones for their role |
 | `replays/` | the small task used to test each rule |
+| `skills.json` | which skills workers used, and whether they helped |
+| `report.json`, `report.html` | the run's data, and the page made from it |
 | `GARDEN.md` | the gardening buffer |
 | `HANDOFF.md` | written only when the coordinator hands over to a fresh session |
 
@@ -296,6 +304,55 @@ Pods doesn't collect rules; a rule has to earn its place.
 
 Testing one rule takes at least six short worker runs of your AI quota. The counting and the
 keep-or-drop decision are done by a script (`scripts/rules.mjs`), not by an agent's opinion.
+
+### Following your project's pipeline
+
+If your project says how work must be done, pods follows that instead of only its own steps:
+
+1. It reads `AGENTS.md`, `CLAUDE.md`, `GEMINI.md`, `.cursor/rules`, Copilot instructions and
+   `CONTRIBUTING.md`, including the ones in subfolders.
+2. Each required stage, skill, check and commit rule goes into a table in `.pods/RUN.md`, with the
+   worker responsible. You see it when you approve the plan.
+3. Workers get their own steps, with the exact commands and limits.
+4. The report shows proof for each step, or why it didn't apply.
+
+A project can make pods stricter, never looser. If it says to push or deploy after every change, pods
+still works on a `pods/<slug>` branch and asks you before it pushes or deploys.
+
+### The run report
+
+Each run ends with `.pods/report.html`, a page you can open in any browser. It says first whether the
+work is ready to merge, and if not, why. Each item opens to show who built it, who checked it, the
+evidence and the screenshots, and you can filter to what needs your attention.
+
+A script builds the page and refuses claims without proof: an accepted item needs a separate checker
+and evidence, and a project step marked as done needs its result.
+
+### Weekly upkeep
+
+After the first accepted run, pods offers to schedule `garden` and `retro` every week with Orca's
+automations. Those runs only prepare: they look for clean-up work and repeated slips, write a plan, and
+wait for you. They change no product code.
+
+### Finding your skills
+
+You don't need to tell pods which skills to use:
+
+1. Before each task, pods searches every agent's global skill folders, your Claude Code, Codex and
+   local Cursor plugins, and the project's own skill folders.
+2. Skills named in your project's instructions come first, and workers get all the ones required for
+   their stage. Otherwise the coordinator picks at most two that fit, usually one for the stack (React Native, Cloudflare,
+   …) and one for the craft (TDD, debugging, code review). More than a few tends to help less.
+3. The worker gets the exact path, so a skill installed for one agent works for all of them.
+4. Skills that don't help in two tasks, and fail more often than they help, stop being suggested in
+   that project (`.pods/skills.json`).
+
+Pods tells you when a useful skill is missing, and never installs one by itself. To see what it
+would find, run this in a clone of this repo:
+
+```bash
+node skills/orca-pods/scripts/skills.mjs find --dir /path/to/project --role test-writer --for "react native login"
+```
 
 ## How it works
 
@@ -492,6 +549,8 @@ Every modified file is backed up first as `<file>.bak-orca-pods-<timestamp>`.
 - More agents means more tokens: `standard` uses roughly 4–6 sessions per work item. Use `quick` for small things.
 - Checks are only as good as your test suite. Verifiers add tests where they're missing,
   but a real suite makes the setup far stronger.
+- Nobody has measured yet whether pods beats one good agent. The [scoreboard](bench/README.md) is there
+  to find out, with the same tasks done by a plain agent, a placebo and pods.
 - Role preferences are sensible defaults, not benchmark results. Tune them with your own reports.
 
 ## Working with other agents and skills
@@ -505,7 +564,8 @@ and the doctor to handle it.
 **Other skill packs** (for example superpowers or mattpocock-skills) stay installed and active:
 
 - The **coordinator** may use them freely, especially brainstorming and grilling during the brief.
-- **Workers** may use non-interactive ones (TDD, debugging, verification, code review).
+- **Workers** get up to two matching ones named in their task (see [Finding your skills](#finding-your-skills))
+  and may use other non-interactive ones.
   The rules block tells them to skip interactive planning skills.
 - If a pack fights the pods flow, a `retro` surfaces it as a repeated slip.
 
