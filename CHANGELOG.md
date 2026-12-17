@@ -275,5 +275,18 @@ Lessons from the reports of a real five-item run.
 - First release: coordinator and worker skills, maker–checker pipeline, per-task effort,
   vendor fallback, cross-platform installer with backup and uninstall, and the doctor.
 
+[1.16.0]: https://github.com/ronhedwigzape/orca-pods/releases/tag/v1.16.0
+[1.15.0]: https://github.com/ronhedwigzape/orca-pods/releases/tag/v1.15.0
+[1.14.1]: https://github.com/ronhedwigzape/orca-pods/releases/tag/v1.14.1
+[1.14.0]: https://github.com/ronhedwigzape/orca-pods/releases/tag/v1.14.0
+[1.13.0]: https://github.com/ronhedwigzape/orca-pods/releases/tag/v1.13.0
+[1.12.2]: https://github.com/ronhedwigzape/orca-pods/releases/tag/v1.12.2
+[1.12.1]: https://github.com/ronhedwigzape/orca-pods/releases/tag/v1.12.1
+[1.12.0]: https://github.com/ronhedwigzape/orca-pods/releases/tag/v1.12.0
+[1.11.0]: https://github.com/ronhedwigzape/orca-pods/releases/tag/v1.11.0
+[1.10.0]: https://github.com/ronhedwigzape/orca-pods/releases/tag/v1.10.0
+[1.9.1]: https://github.com/ronhedwigzape/orca-pods/releases/tag/v1.9.1
+[1.9.0]: https://github.com/ronhedwigzape/orca-pods/releases/tag/v1.9.0
+[1.8.0]: https://github.com/ronhedwigzape/orca-pods/releases/tag/v1.8.0
+[1.7.0]: https://github.com/ronhedwigzape/orca-pods/releases/tag/v1.7.0
 [1.6.0]: https://github.com/ronhedwigzape/orca-pods/releases/tag/v1.6.0
-[1.4.0]: https://github.com/ronhedwigzape/orca-pods/releases/tag/v1.4.0

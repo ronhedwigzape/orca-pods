@@ -1,0 +1,26 @@
+name: Release
+# A push to master that changes VERSION publishes that version, once the tests pass.
+on:
+  push:
+    branches: [master]
+    paths: [VERSION]
+permissions:
+  contents: write
+concurrency: release
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm test
+      - name: Publish the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          version="$(tr -d '[:space:]' < VERSION)"
+          if gh release view "v$version" >/dev/null 2>&1; then echo "v$version is already out."; exit 0; fi
+          node .github/release-notes.mjs "$version" > "$RUNNER_TEMP/notes.md"
+          gh release create "v$version" --target "$GITHUB_SHA" --title "v$version" --notes-file "$RUNNER_TEMP/notes.md"

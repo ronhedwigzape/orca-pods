@@ -26,7 +26,7 @@ Open an issue with:
 
 5. If the change should make pods work better, say how you know. [`bench/`](bench/README.md) compares
    it with a plain agent.
-6. Add an entry under a new version in `CHANGELOG.md`.
+6. Add an entry under a new version in `CHANGELOG.md`. Raising `VERSION` on `master` publishes a GitHub release with that entry.
 7. Open a pull request that explains the problem and how you tested the change.
 
 ## Adding an agent
