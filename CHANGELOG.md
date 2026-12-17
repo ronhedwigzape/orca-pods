@@ -4,6 +4,12 @@ All notable changes to this project are documented here. The format is based on
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project follows
 [Semantic Versioning](https://semver.org/).
 
+## Unreleased
+
+- When an agent fails or runs out of quota, the next one continues its unfinished work on the best
+  model left. Another agent can also take over from the lead agent through `.pods/RUN.md`.
+- The scoreboard can use your own tasks (`--tasks`), and deleted tests no longer count as added.
+
 ## [1.11.0] - 2026-12-17
 
 ### Added

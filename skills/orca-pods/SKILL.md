@@ -136,6 +136,12 @@ Cross-checking compares **families**.
 - **No agents:** stop and say so.
 - **Runtime failure** (won't start, auth, quota, unknown model): follow Orca's recovery
   reference, mark the agent unavailable for the run, and re-assign.
+- **The next agent continues the work:** pick the best model left for the role (§2), even if only one
+  agent remains, such as Antigravity. Once the old worker has stopped, give the new one the same spec,
+  the branch or worktree with the unfinished work, and what was done, what failed and what is left. It checks
+  that work before building on it. Compare the checker's family with everyone who built the item.
+- **You may run out too:** keep RUN.md current after every step, so that another agent can take over
+  with "Use orca-pods. Resume from .pods/RUN.md".
 
 ### Skills for each worker
 

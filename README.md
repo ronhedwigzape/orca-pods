@@ -479,7 +479,10 @@ family each runs, and which ones Orca has enabled. It then fills each role from 
 - **Cursor as a family switch:** with only one family installed, Cursor running a model
   from another family still gives you a cross-family checker.
 - **Mid-run failure:** a worker that can't start, or hits a login, quota, rate-limit or
-  model error, is re-assigned to the next agent in its list.
+  model error, is re-assigned to the next agent in its list. That agent continues the unfinished work
+  on the best model left, even if only Gemini remains.
+- **The lead agent runs out:** start a chat with another agent in the same worktree and type
+  "Use orca-pods. Resume from .pods/RUN.md".
 
 ### Working practices built in
 
