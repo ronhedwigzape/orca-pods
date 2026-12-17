@@ -2,7 +2,7 @@
 
 # Orca Pods
 
-**Maker–checker agent teams for [Orca](https://github.com/stablyai/orca): every change is built by one AI model and verified by another.**
+**Maker–checker agent teams for [Orca](https://github.com/stablyai/orca): one agent builds, another checks, and repeated mistakes become guardrails or tested rules.**
 
 [![skills.sh](https://skills.sh/b/ronhedwigzape/orca-pods)](https://skills.sh/ronhedwigzape/orca-pods)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
@@ -16,11 +16,16 @@ npx skills add ronhedwigzape/orca-pods -g -y
 
 </div>
 
-Orca Pods turns Orca's built-in orchestration into a small software team. One agent
-coordinates; every role is filled by a **pair** of agents. One builds, and another,
-ideally running a model from a different **model family**, checks the work. Effort is
-chosen per task, the work is verified against your project's own pass/fail recipe,
-and the setup keeps working when an agent is missing, logged out or out of quota.
+Orca Pods turns Orca's built-in orchestration into a small software team that does two things:
+
+1. **Checks its own work.** One agent builds, and another, ideally running a model from a
+   different **model family**, verifies it against your project's own pass/fail recipe.
+2. **Learns from its mistakes.** Repeated slips and your corrections become lint rules, types,
+   tests or scripts. When only a written rule will do, it stays only if a before/after test shows
+   it helps.
+
+One agent coordinates, the model and effort are chosen per task, and the team keeps working when
+an agent is missing, logged out or out of quota.
 
 It installs once into your user profile, so it applies to every project, new or existing,
 with nothing to add per repo.
@@ -58,8 +63,10 @@ with nothing to add per repo.
 - **Verification-first.** A `setup` mode builds a deterministic pass/fail recipe and a
   feature map for your repo. Every implementer and verifier runs it and saves evidence.
 - **Guardrails over prose.** Repeated mistakes become lint rules, types, tests or verify
-  scripts, not more instructions. `garden` and `retro` modes keep the codebase and the
-  rules improving.
+  scripts, not more instructions. `garden` mode keeps the codebase clean.
+- **Rules that earn their place.** When a guardrail can't catch a slip, `retro` mode tests a short
+  rule with and without it, keeps it only if it works, and flags it for a retest after 60 days. See
+  [How it learns](#how-it-learns).
 - **Resilient.** Roles fall back to whatever agents are available, down to a single-family
   mode, and failing agents are re-assigned mid-run.
 - **Layered on Orca, not reinventing it.** All orchestration mechanics come from Orca's

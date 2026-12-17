@@ -1,7 +1,7 @@
 {
   "name": "orca-pods",
   "version": "1.10.0",
-  "description": "Maker-checker agent teams for Orca: set up, check, update or uninstall the orca-pods skills.",
+  "description": "Maker-checker agent teams for Orca: one agent builds, another checks, and repeated mistakes become guardrails or tested rules.",
   "type": "module",
   "bin": { "orca-pods": "cli.mjs" },
   "files": ["cli.mjs", "skills"],
