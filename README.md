@@ -6,7 +6,7 @@
 
 [![skills.sh](https://skills.sh/b/ronhedwigzape/orca-pods)](https://skills.sh/ronhedwigzape/orca-pods)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
-[![Version](https://img.shields.io/badge/version-1.17.0-green.svg)](https://github.com/ronhedwigzape/orca-pods/releases)
+[![Version](https://img.shields.io/badge/version-1.18.0-green.svg)](https://github.com/ronhedwigzape/orca-pods/releases)
 ![Node](https://img.shields.io/badge/node-%E2%89%A518-339933.svg)
 ![Platforms](https://img.shields.io/badge/platform-macOS%20%7C%20Windows%20%7C%20Linux-lightgrey.svg)
 
@@ -167,7 +167,7 @@ automatic start then relies on the skill's description alone.
 | `orca-pods doctor` | Check your agents, models and setup |
 | `orca-pods space` | Show the disk space pods uses in the current project |
 | `orca-pods space remove` | Remove finished worktrees, after you confirm |
-| `orca-pods auto-update on` / `off` | Turn weekly updates on or off |
+| `orca-pods reminders on` / `off` | Turn a weekly notice about new versions on or off |
 | `orca-pods uninstall` | Undo setup and remove the skills |
 
 The commands are the same on macOS, Windows and Linux. For plain text, pipe the output; `NO_COLOR=1` turns
@@ -751,27 +751,27 @@ coordinator compares your version with GitHub and, if there's a newer one, asks 
 update. It never updates without your yes, and it stays silent when you're offline. The
 doctor shows your version too. To turn the check off, set `ORCA_PODS_NO_UPDATE_CHECK=1`.
 
-### Automatic updates (opt-in)
+### Weekly reminder (opt-in)
 
 Turn on:
 
 ```bash
-orca-pods auto-update on
+orca-pods reminders on
 ```
 
 Turn off:
 
 ```bash
-orca-pods auto-update off
+orca-pods reminders off
 ```
 
-Once a week (Monday 10:17 local time) this runs `npx skills update` for the two skills, then
-setup. It uses launchd on macOS, Task Scheduler on Windows and cron on Linux, and logs to
+Once a week (Monday 10:17 local time) this checks GitHub and shows a desktop notification if there's a newer
+version. **It never installs anything.** To update, read the [changelog](CHANGELOG.md) if you like, then run
+`orca-pods`. It uses launchd on macOS, Task Scheduler on Windows and cron on Linux, and logs to
 `~/.orca-pods/autoupdate.log`.
 
-> **Note:** automatic updates mean new skill instructions reach your agents without you
-> reviewing them first. If you'd rather read each release, keep this off and update by hand
-> after checking the [changelog](CHANGELOG.md).
+**Did you turn on automatic updates before v1.18?** That job installed updates by itself. Run `orca-pods` once,
+and setup replaces it with this reminder.
 
 ### Uninstall
 
@@ -779,7 +779,7 @@ setup. It uses launchd on macOS, Task Scheduler on Windows and cron on Linux, an
 orca-pods uninstall
 ```
 
-This removes the rules blocks, Codex agents, the auto-update job, `~/.orca-pods`, the settings
+This removes the rules blocks, Codex agents, the weekly reminder, `~/.orca-pods`, the settings
 keys setup added, and both skills. Backups stay next to the files that changed. Add
 `--keep-skills` to undo setup only. To remove the short command too: `npm uninstall -g orca-pods`.
 

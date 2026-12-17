@@ -5,11 +5,13 @@
 //   node check-update.mjs            print a notice if an update is available
 //   node check-update.mjs --json     {"installed","latest","update","checkedAt"}
 //   node check-update.mjs --force    ignore the once-a-day cache
+//   node check-update.mjs --notify   also show the notice on the desktop (the weekly reminder uses this)
 //
 // Opt out: set ORCA_PODS_NO_UPDATE_CHECK=1.
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 
 const REPO = 'ronhedwigzape/orca-pods';
@@ -70,7 +72,20 @@ async function main() {
   return finish(out);
 }
 
+// The versions are digits and dots only (checked above), so they are safe inside these commands.
+function notify(out) {
+  const text = `Version ${out.latest} is available. You have ${out.installed}. To update, run: orca-pods`;
+  const [bin, args] = process.platform === 'darwin' ? ['osascript', ['-e', `display notification "${text}" with title "Orca Pods"`]]
+    : process.platform === 'win32' ? ['powershell', ['-NoProfile', '-Command', `(New-Object -ComObject WScript.Shell).Popup('${text}', 3600, 'Orca Pods', 64)`]]
+      : ['notify-send', ['Orca Pods', text]];
+  // A cron job doesn't know where the desktop is.
+  const bus = process.platform === 'linux' && !process.env.DBUS_SESSION_BUS_ADDRESS ? { DBUS_SESSION_BUS_ADDRESS: `unix:path=/run/user/${process.getuid()}/bus` } : {};
+  const r = spawnSync(bin, args, { stdio: 'ignore', windowsHide: true, env: { ...process.env, ...bus } });
+  if (r.status !== 0 && process.platform !== 'win32') console.log('The desktop notification could not be shown.');
+}
+
 function finish(out) {
+  if (out.update && args.includes('--notify')) notify(out);
   if (JSON_OUT) { console.log(JSON.stringify(out)); return; }
   if (out.update) {
     console.log(`Orca Pods v${out.latest} is available (you have v${out.installed}). Update: npx --allow-git=root ronhedwigzape/orca-pods  Changes: https://github.com/${REPO}/blob/master/CHANGELOG.md`);

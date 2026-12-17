@@ -4,6 +4,14 @@ All notable changes to this project are documented here. The format is based on
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project follows
 [Semantic Versioning](https://semver.org/).
 
+## [1.18.0] - 2026-12-17
+
+### Changed
+- Orca Pods never updates by itself anymore. The weekly job now only shows a notification about a new version,
+  and you install it by running `orca-pods`. Turn it on with `orca-pods reminders on`; `auto-update on` still
+  works and gives the same reminder.
+- Setup replaces a weekly job from an earlier version with the reminder.
+
 ## [1.17.0] - 2026-12-17
 
 ### Added
@@ -296,6 +304,7 @@ Lessons from the reports of a real five-item run.
 - First release: coordinator and worker skills, maker–checker pipeline, per-task effort,
   vendor fallback, cross-platform installer with backup and uninstall, and the doctor.
 
+[1.18.0]: https://github.com/ronhedwigzape/orca-pods/releases/tag/v1.18.0
 [1.17.0]: https://github.com/ronhedwigzape/orca-pods/releases/tag/v1.17.0
 [1.16.1]: https://github.com/ronhedwigzape/orca-pods/releases/tag/v1.16.1
 [1.16.0]: https://github.com/ronhedwigzape/orca-pods/releases/tag/v1.16.0

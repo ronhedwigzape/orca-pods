@@ -17,8 +17,8 @@ Commands:
   doctor            Check your agents, models and setup
   space             Show the disk space that pods worktrees use in this project
   space remove      Remove the finished ones, after you confirm
-  auto-update on    Update by itself once a week
-  auto-update off   Stop weekly updates
+  reminders on      Tell you once a week when there's a newer version
+  reminders off     Stop the reminders
   uninstall         Undo setup and remove the skills
 
 Options:
@@ -82,10 +82,10 @@ function main() {
       if (!fs.existsSync(path.join(kit, '../scripts/space.mjs'))) return problem('Update Orca Pods first: run this command without "space".');
       return run('../scripts/space.mjs', rest);
     case 'uninstall': return uninstall(rest);
-    case 'auto-update':
-      if (rest[0] === 'on') return setup(['--auto-update', ...rest.slice(1)]);
+    case 'reminders': case 'auto-update': // the old name
+      if (rest[0] === 'on') return setup(['--reminders', ...rest.slice(1)]);
       if (rest[0] === 'off') return setup(['--no-auto-update', ...rest.slice(1)]);
-      return problem('Use: orca-pods auto-update on, or orca-pods auto-update off');
+      return problem('Use: orca-pods reminders on, or orca-pods reminders off');
     case '--version': case '-v':
       console.log(JSON.parse(fs.readFileSync(path.join(HERE, 'package.json'), 'utf8')).version);
       return 0;

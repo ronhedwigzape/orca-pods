@@ -12,8 +12,8 @@
 //   node install.mjs --with opencode,cursor   include extra agents even if their CLI isn't on PATH
 //   node install.mjs --with gemini        also set up legacy Gemini CLI
 //   node install.mjs --force              replace Codex agent files you already have
-//   node install.mjs --auto-update        opt in: update weekly by itself
-//   node install.mjs --no-auto-update     turn weekly auto-update off again
+//   node install.mjs --reminders          opt in: a weekly reminder when there's a newer version
+//   node install.mjs --no-reminders       turn the reminder off again
 //   node install.mjs --uninstall          remove everything this script added (not the skills)
 //
 // Every file it modifies is backed up first as <file>.bak-orca-pods-<timestamp>.
@@ -26,7 +26,7 @@ import { AGENTS, SKILLS, orcaAgents, runTool, MARK_START, MARK_END } from './bin
 import { capture, createUi } from './bin/ui.mjs';
 
 const KIT = path.dirname(fileURLToPath(import.meta.url));
-const VERSION = '1.17.0';
+const VERSION = '1.18.0';
 const ADD_CMD = 'npx skills add ronhedwigzape/orca-pods -g -y';
 const REMOVE_CMD = 'npx skills remove orca-pods orca-pods-worker -g';
 const args = process.argv.slice(2);
@@ -36,8 +36,9 @@ const opt = (n) => { const i = args.indexOf(n); return i >= 0 ? args[i + 1] : un
 const HOME = path.resolve(opt('--home') || os.homedir());
 const DRY = has('--dry-run');
 const FORCE = has('--force');
-const AUTO_ON = has('--auto-update');
-const AUTO_OFF = has('--no-auto-update');
+// The old names still work, and give the reminder.
+const AUTO_ON = has('--reminders') || has('--auto-update');
+const AUTO_OFF = has('--no-reminders') || has('--no-auto-update');
 const ALL = has('--all');
 const WITH = (opt('--with') || '').split(',').map((s) => s.trim()).filter(Boolean);
 const UNINSTALL = has('--uninstall');
@@ -209,14 +210,17 @@ function mergeModels() {
   note('merged', `${file} (added: ${added.join(', ')}; your values kept)`);
 }
 
-// ---------- opt-in weekly auto-update ----------
-// Runs `npx skills update` for the two skills, then this script again. Never on by default; --no-auto-update or --uninstall removes it.
+// ---------- opt-in weekly reminder ----------
+// Tells the user about a new version. It never installs anything: they do that by running orca-pods. Never on
+// by default; --no-reminders or --uninstall removes it. Before v1.18 this job updated by itself, so setup
+// replaces such a job. The names of the job and its files stay the same for that reason.
 const JOB = 'com.orca-pods.autoupdate';
 const WIN_TASK = 'OrcaPodsAutoUpdate';
 const CRON_TAG = '# orca-pods-autoupdate';
 const SHARED = '.agents/skills'; // where the skills CLI keeps global skills
 const SETUP = H(`${SHARED}/orca-pods/kit/install.mjs`);
-const OFF_HINT = 'npx --allow-git=root ronhedwigzape/orca-pods auto-update off';
+const CHECK = path.join(KIT, '..', 'scripts', 'check-update.mjs');
+const OFF_HINT = 'npx --allow-git=root ronhedwigzape/orca-pods reminders off';
 const SCHEDULE = 'weekly, Monday 10:17 local time';
 
 function which(cmd) {
@@ -229,32 +233,26 @@ function sh(cmd, cmdArgs, input) {
 }
 
 function enableAutoUpdate(state) {
-  part('auto-update');
-  const npx = which('npx');
-  if (!npx || !fs.existsSync(SETUP)) {
-    note('SKIP', `auto-update needs npx and the skills in ~/${SHARED}. Run: ${ADD_CMD}`);
-    return;
-  }
+  part('weekly reminder');
   const node = process.execPath;
   const logFile = path.join(POD_HOME, 'autoupdate.log');
-  const dirs = [...new Set([path.dirname(node), path.dirname(npx)])];
   let script;
   if (IS_WIN) {
     script = path.join(POD_HOME, 'autoupdate.cmd');
-    write(script, ['@echo off', `REM orca-pods weekly auto-update. Turn off: ${OFF_HINT}`,
-      `set "PATH=${dirs.join(';')};%PATH%"`, `echo == %date% %time% >> "${logFile}"`,
-      `call "${npx}" -y skills update -g orca-pods orca-pods-worker >> "${logFile}" 2>&1 && "${node}" "${SETUP}" --no-update >> "${logFile}" 2>&1`, ''].join('\r\n'));
+    write(script, ['@echo off', `REM orca-pods weekly reminder: it only tells you about a new version. Turn off: ${OFF_HINT}`,
+      `"${node}" "${CHECK}" --notify >> "${logFile}" 2>&1`, ''].join('\r\n'));
     const r = sh('schtasks', ['/Create', '/F', '/SC', 'WEEKLY', '/D', 'MON', '/ST', '10:17', '/TN', WIN_TASK, '/TR', script]);
     if (r.status !== 0) { note('FAILED', `Task Scheduler: ${(r.stderr || r.stdout).trim()}`); return; }
   } else {
     script = path.join(POD_HOME, 'autoupdate.sh');
-    write(script, ['#!/bin/sh', `# orca-pods weekly auto-update. Turn off: ${OFF_HINT}`,
-      `export PATH="${dirs.join(':')}:$PATH"`, `echo "== $(date)" >> "${logFile}"`,
-      `"${npx}" -y skills update -g orca-pods orca-pods-worker >> "${logFile}" 2>&1 && "${node}" "${SETUP}" --no-update >> "${logFile}" 2>&1`, ''].join('\n'));
-    if (!DRY) fs.chmodSync(script, 0o755);
+    // Through a new file, because the old job may be running this script right now.
+    write(`${script}.new`, ['#!/bin/sh', `# orca-pods weekly reminder: it only tells you about a new version. Turn off: ${OFF_HINT}`,
+      `"${node}" "${CHECK}" --notify >> "${logFile}" 2>&1`, ''].join('\n'));
+    if (!DRY) { fs.chmodSync(`${script}.new`, 0o755); fs.renameSync(`${script}.new`, script); }
     if (process.platform === 'darwin') {
       const plist = H(`Library/LaunchAgents/${JOB}.plist`);
-      write(plist, `<?xml version="1.0" encoding="UTF-8"?>
+      const uid = String(process.getuid());
+      const old = read(plist); const job = `<?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0"><dict>
   <key>Label</key><string>${JOB}</string>
@@ -262,11 +260,15 @@ function enableAutoUpdate(state) {
   <key>StartCalendarInterval</key><dict><key>Weekday</key><integer>1</integer><key>Hour</key><integer>10</integer><key>Minute</key><integer>17</integer></dict>
   <key>RunAtLoad</key><false/>
 </dict></plist>
-`);
-      const uid = String(process.getuid());
-      sh('launchctl', ['bootout', `gui/${uid}/${JOB}`]);
-      let r = sh('launchctl', ['bootstrap', `gui/${uid}`, plist]);
-      if (r.status !== 0) r = sh('launchctl', ['load', '-w', plist]);
+`;
+      // Already loaded with this script? Then leave it: reloading would stop a job that is running this setup.
+      let r = { status: old === job && !DRY ? spawnSync('launchctl', ['print', `gui/${uid}/${JOB}`], { stdio: 'ignore' }).status : 1 };
+      if (r.status !== 0) {
+        write(plist, job);
+        sh('launchctl', ['bootout', `gui/${uid}/${JOB}`]);
+        r = sh('launchctl', ['bootstrap', `gui/${uid}`, plist]);
+        if (r.status !== 0) r = sh('launchctl', ['load', '-w', plist]);
+      }
       if (r.status !== 0) { note('FAILED', `launchd: ${(r.stderr || r.stdout).trim()}`); return; }
     } else {
       if (!which('crontab')) { note('SKIP', 'crontab not found; add this weekly job yourself: ' + script); return; }
@@ -276,13 +278,13 @@ function enableAutoUpdate(state) {
       if (r.status !== 0) { note('FAILED', `crontab: ${(r.stderr || r.stdout).trim()}`); return; }
     }
   }
-  state.autoUpdate = { schedule: SCHEDULE, script, log: logFile };
-  note('on', `${SCHEDULE}. Log: ${logFile}. Turn off: ${OFF_HINT}`);
+  state.autoUpdate = { schedule: SCHEDULE, script, log: logFile, notifyOnly: true };
+  note('on', `${SCHEDULE}. It only tells you about a new version. Turn off: ${OFF_HINT}`);
 }
 
 function disableAutoUpdate(state) {
   if (!state.autoUpdate && !AUTO_OFF) return;
-  part('auto-update');
+  part('weekly reminder');
   if (IS_WIN) sh('schtasks', ['/Delete', '/F', '/TN', WIN_TASK]);
   else if (process.platform === 'darwin') {
     const plist = H(`Library/LaunchAgents/${JOB}.plist`);
@@ -295,7 +297,7 @@ function disableAutoUpdate(state) {
   }
   for (const f of ['autoupdate.sh', 'autoupdate.cmd']) { const p = path.join(POD_HOME, f); if (fs.existsSync(p) && !DRY) fs.rmSync(p); }
   delete state.autoUpdate;
-  note('off', 'weekly auto-update removed');
+  note('off', 'weekly reminder removed');
 }
 
 // ---------- update the skills first ----------
@@ -428,9 +430,9 @@ function install() {
   state.kitVersion = VERSION;
   state.agents = t.map(([n]) => n);
   if (AUTO_OFF) disableAutoUpdate(state);
-  // v1.6 jobs saved `kit` and didn't use the skills CLI alone; rewrite them.
-  else if (AUTO_ON || state.autoUpdate?.kit) enableAutoUpdate(state);
-  else if (state.autoUpdate) { part('auto-update'); note('on', `${state.autoUpdate.schedule}. Turn off: ${OFF_HINT}`); };
+  // Jobs from before v1.18 installed updates by themselves; replace them with the reminder.
+  else if (AUTO_ON || (state.autoUpdate && !state.autoUpdate.notifyOnly)) enableAutoUpdate(state);
+  else if (state.autoUpdate) { part('weekly reminder'); note('on', `${state.autoUpdate.schedule}. Turn off: ${OFF_HINT}`); };
   write(STATE_FILE, `${JSON.stringify(state, null, 2)}\n`);
 
   if (ui.fancy) showParts(DRY ? 'What setup would do' : `Set up ${t.length} agent${t.length > 1 ? 's' : ''}`); else console.log('\n— doctor —');
