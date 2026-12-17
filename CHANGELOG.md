@@ -4,6 +4,23 @@ All notable changes to this project are documented here. The format is based on
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project follows
 [Semantic Versioning](https://semver.org/).
 
+## [1.14.0] - 2026-12-17
+
+### Changed
+- **Fast lane by default.** The agent you chat with builds the change itself, and one agent from another
+  model family checks it. A team is used for three or more independent items, or for critical work.
+- The lead agent reads about 80% less of pods' instructions for such a change. Team instructions moved to
+  `team.md` and load only when needed.
+- Team runs use fewer sessions: the lead agent plans and runs the full test suite itself, a separate test
+  writer joins only for critical items, and a final verifier only where items meet. Two competing solutions
+  are built only when the right approach is really open.
+- The skill search prints a short list instead of every match, and startup reuses what it knows about
+  agents, models and project size.
+
+### Added
+- `crew.mjs check` picks the checker and writes its task in one step. After a fix, the checker looks only
+  at what changed.
+
 ## [1.13.0] - 2026-12-17
 
 ### Added

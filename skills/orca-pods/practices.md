@@ -32,7 +32,7 @@ These shape how you brief workers, judge their work and improve the setup.
   contexts degrade.
 - Your own state lives in files (`RUN.md`, `PLAN.md`, `learning.json`), not in your
   memory. Re-read them when Orca wakes you.
-- If your own context gets long or you start missing rules, update `.pods/RUN.md` (`SKILL.md` §3)
+- If your own context gets long or you start missing rules, update `.pods/RUN.md` (`team.md` §2)
   and tell the user to start a new coordinator with "Use orca-pods. Resume from .pods/RUN.md".
 
 ### Spend tokens where they change the result

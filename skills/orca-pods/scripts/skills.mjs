@@ -9,6 +9,7 @@
 // --role also lists skills for that role's craft, such as TDD for a test-writer.
 // --manual also lists skills that only the user may start (disable-model-invocation).
 // Skills named in the project's instruction files (AGENTS.md, CLAUDE.md, …) are listed first.
+// Prints a short list; --json has everything. "path --name <skill>" prints where one skill is.
 // Data: .pods/skills.json.
 import fs from 'node:fs';
 import os from 'node:os';
@@ -123,6 +124,7 @@ function benched(d, name) {
 }
 
 const commands = {
+  path() { const name = need('--name'); return installed().find((s) => s.name === name)?.path || fail(`${name} isn't installed.`); },
   find() {
     const query = words(need('--for')); const role = opt('--role'); const d = history();
     if (role && !CRAFT[role]) fail(`--role is one of: ${Object.keys(CRAFT).join(', ')}.`);
@@ -135,11 +137,13 @@ const commands = {
     const isNamed = new Set(named.map((s) => s.name));
     const helped = new Set(d.uses.filter((u) => u.helped).map((u) => u.name));
     const trust = (s) => (s.scope === 'project' ? 1.5 : 1) * (helped.has(s.name) ? 1.25 : 1);
-    const rank = (terms) => {
+    const rank = (terms, withNamed = false) => {
       const weight = new Map(terms.map((w) => [w, Math.log(1 + index.length / (1 + index.filter((x) => x.text.includes(w)).length))]));
       return index.map((x) => ({ ...x.s, score: terms.reduce((n, w) => n + (x.name.includes(w) ? 2 : x.text.includes(w) ? 1 : 0) * weight.get(w), 0) * trust(x.s) }))
-        .filter((s) => s.score > 0 && !isNamed.has(s.name)).sort((a, b) => b.score - a.score || a.name.localeCompare(b.name));
+        .filter((s) => s.score > 0 && (withNamed || !isNamed.has(s.name))).sort((a, b) => b.score - a.score || a.name.localeCompare(b.name));
     };
+    const fit = new Map(rank.call(null, [...query, ...(role ? words(CRAFT[role]) : [])], true).map((s) => [s.name, s.score]));
+    named.sort((a, b) => (fit.get(b.name) || 0) - (fit.get(a.name) || 0));
     const show = (list, limit) => list.filter((s) => !benched(d, s.name)).slice(0, limit).map(({ score, ...s }) => s);
     const ranked = rank(query); const craft = role ? rank(words(CRAFT[role])) : [];
     const list = show(ranked, Number(opt('--limit')) || 8); const top = new Set(list.map((s) => s.name));
@@ -159,11 +163,16 @@ const commands = {
   },
 };
 
-if (!Object.hasOwn(commands, command || '')) fail('Use find or log. See the top of this file.');
+if (!Object.hasOwn(commands, command || '')) fail('Use find, path or log. See the top of this file.');
 const out = commands[command]();
 if (args.includes('--json')) console.log(JSON.stringify(out));
+else if (command === 'path') console.log(out);
 else if (command === 'find') {
-  console.log(`${out.installed} skills installed. Project instructions: ${out.instructions.join(', ') || 'none'}`);
-  for (const [title, list] of [['Named by this project', out.named], ['For this task', out.skills], [`For the role`, out.craft]]) for (const [i, s] of list.entries()) console.log(`${i ? '' : `${title}:\n`}- ${s.name} (${s.scope}${s.manual ? ', only the user may start it' : ''}${s.forWorkers ? '' : ', for the coordinator'}${s.namedIn ? `, in ${s.namedIn.join(', ')}` : ''}): ${s.description.length > 180 ? `${s.description.slice(0, 177)}...` : s.description}\n  ${s.path}`);
+  // Everything printed here stays in the coordinator's context for the whole run, so keep it short.
+  const short = (t, n) => (t.length > n ? `${t.slice(0, n - 3)}...` : t); const home = (p) => p.replace(HOME, '~');
+  const line = (s) => `- ${s.name}${s.manual ? ' (only the user may start it)' : ''}${s.forWorkers ? '' : ' (for the coordinator)'}: ${short(s.description, 110)}\n  ${home(s.path)}`;
+  console.log(`${out.installed} skills installed. Project instructions: ${out.instructions.slice(0, 6).join(', ') || 'none'}${out.instructions.length > 6 ? ` and ${out.instructions.length - 6} more` : ''}`);
+  for (const [title, list, n] of [['Named by this project, best match first', out.named, 6], ['For this task', out.skills, Number(opt('--limit')) || 5], ['For the role', out.craft, 3]]) if (list.length) console.log(`${title}:\n${list.slice(0, n).map(line).join('\n')}`);
+  const rest = out.named.slice(6).map((s) => s.name); if (rest.length) console.log(`Also named by the project (use one only if its stage applies; "path --name" shows where it is): ${short(rest.join(', '), 900)}`);
   if (out.benched.length) console.log(`Didn't help here before: ${out.benched.join(', ')}`);
 } else console.log(`${out.name}: logged${out.benched ? ', no longer suggested in this project' : ''}`);

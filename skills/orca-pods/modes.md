@@ -3,17 +3,14 @@
 **The project's own pipeline comes first** (`pipeline.md`): the steps below are the default, and the
 project's stages are added to them or replace them.
 
-The mode comes from the prompt's meaning (`SKILL.md` §1). Models and effort come from
+The mode comes from the prompt's meaning (`SKILL.md` §1), and the lane from its §3. Models and effort come from
 each item's gravity (`SKILL.md` §2).
 
-## quick — small change, ≤ ~3 files, low risk
-`implement → verify`. No brief, no plan gate. The verifier writes any missing tests.
-**Light item, two-way door, and you are from another family than its maker?** Be the checker yourself:
-run VERIFY.md and read every diff line. That saves a session. Otherwise start a verifier.
-If it turns out to touch a one-way door, stop and gate it. If it outgrows ~3 files,
-say so and continue as `standard`.
+## quick — small change, low risk
+Always the fast lane (`SKILL.md` §4).
 
 ## standard — normal feature or fix
+Work that fits one session goes through the fast lane (`SKILL.md` §4). For the team lane:
 1. **Brief (cold start).** If the request is short or ambiguous, ask the user the
    questions you need in **one** batch (goal, what to avoid, what "done" looks
    like, examples of good existing code), directly
@@ -21,43 +18,40 @@ say so and continue as `standard`.
    Write the answers to `.pods/BRIEF.md`. This is the one place where interactive
    skills (brainstorming, grilling) are welcome, if you have them, because the
    user is present.
-2. **Explore** (explorer, cheap) → `.pods/MAP.md`: repo map, plus 2–3 **exemplar files** that show
-   the patterns new code should copy, and the commit it describes. If MAP.md exists, only have the
-   changes since that commit looked at. Skip this step when you already know the files.
-3. **Root-cause pass.** If the objective bundles several issues or bug reports,
-   group them by shared root cause first, so two workers never fix the same cause.
-4. **Plan** (planner) ⇄ **critique** (plan-critic, other family). Merge both into
-   `.pods/PLAN.md`: work items with files, testable acceptance criteria, risk,
-   gravity, dependencies, parallel-safe, **door type** (one-way/two-way), and the
-   exemplars to follow. With one or two light or normal items, write PLAN.md yourself and skip the
-   critique.
+2. **Look around yourself**: the files involved and 2–3 **exemplar files** that show the patterns to copy.
+   Use an explorer (cheap) only for a large project you don't know; it writes `.pods/MAP.md`, which later
+   runs reuse.
+3. **Plan.** Group issues by shared root cause first, so two workers never fix the same cause. Write
+   `.pods/PLAN.md` yourself: work items with files, testable acceptance criteria, gravity, dependencies,
+   parallel-safe, **door type** (one-way/two-way), and exemplars. Make items as large as one session can
+   carry, and join those that touch the same files. Use a planner only when the design itself is hard.
    **Access table:** when an item decides who may see or do something, PLAN.md lists every role,
    what it may do today and what it may do after, also for records with no owner and for when the
    sign-in or role service is down. Anything unclear is a question for the user.
+4. **Critique** (plan-critic, other family), only when the plan has a serious or critical item. First record
+   who wrote the plan: `crew.mjs done --item plan --role planner --agent <you> --model <yours>`.
 5. **Plan gate** (unless `no-gate`) → the user approves PLAN.md. An access table needs the user's
    yes before its tests are written, also with `no-gate`. If the rule changes later, ask again.
 6. **Per item** (parallel-safe items run in parallel, up to the limit `crew.mjs start` printed):
-   - serious or critical: test-writer → implementer, in the test-writer's worktree (`--worktree
-     path:<path>`) once that worker has finished → integrate tests and code together → verifier (`new-child`)
-   - light or normal: implementer, who writes failing tests first → integrate → verifier, who also
-     judges the tests against the criteria. One verifier may take several small items that are ready
-     at the same time, with one verdict for each.
+   - critical: test-writer → implementer, in the test-writer's worktree (`--worktree path:<path>`) once
+     that worker has finished → integrate tests and code together → verifier (`new-child`)
+   - all others: implementer, who writes failing tests first → integrate → verifier, who also judges the
+     tests against the criteria. One verifier may take several small items that are ready at the same
+     time, with one verdict for each.
    One-way-door items also need a user gate after ACCEPT.
    **Never merge tests that still fail** into `pods/<slug>`: every other worker would have to sort
    through them.
-   **Settle risks before the verifier starts** (`SKILL.md` §7).
-7. **Final verify** of `git diff BASE..HEAD` by a strong verifier from a family that built none of it.
-   It runs the full test suite, once for the whole run; workers run only the tests for their item.
-   Skip it when the run has a single item and nothing was merged after its ACCEPT; that item's
-   verifier then runs the full suite.
+   **Settle risks before the verifier starts** (`team.md` §4).
+7. **Final check.** Run the full test suite yourself, once, after the last merge; workers run only the tests
+   for their item. Add a final verifier for `git diff BASE..HEAD` (a family that built none of it) only when
+   items touch the same files or data, or one is critical. It looks at where they meet, not at every item again.
 8. **Learn** (`practices.md` §5) → **Report**.
 
 ## critical — auth, payments, data, architecture, irreversible work
-`standard` with every step, nothing skipped, plus for high-risk items:
-- **Best of two:** two implementers from different families (`--name <item>-a/-b`).
-  Each starts in its own worktree with `--base-branch <the test-writer's branch>`.
-  A judge compares them read-only and runs both; integrate the winner, then verify it.
-- Two final verifiers from different families when 3+ families are available.
+The team lane of `standard`, with critique, test-writer and final verifier, plus:
+- **Two solutions** only when the right approach is really open, or the user asks: two implementers from
+  different families (`--name <item>-a/-b`), each in its own worktree with `--base-branch <the
+  test-writer's branch>`. A judge compares them read-only; integrate the winner, then verify it.
 - Every one-way-door item is gated, with its verification evidence attached.
 
 ## setup — "design the kitchen" (once per repo, then refresh as needed)

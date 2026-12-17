@@ -161,7 +161,7 @@ const commands = {
     const reps = Number(opt('--reps', '1'));
     console.log(`${TASKS.length} tasks × ${ARMS.length} ways × ${reps} = ${TASKS.length * ARMS.length * reps} runs`);
     for (const id of TASKS) { const t = task(id); console.log(`\n${id} (${t.gravity}): ${t.title}\n  ${t.prompt}`); }
-    console.log('\nplain and placebo are one agent session each. One pods run is about 4 to 10 sessions.');
+    console.log('\nplain and placebo are one agent session each. One pods run is 2 sessions in the fast lane, and more with a team.');
   },
   start() {
     const s = selected(); if (!opt('--model')) fail('Give --model, and use the same one for all three ways.');

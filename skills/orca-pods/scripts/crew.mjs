@@ -3,6 +3,9 @@
 // built what. Picks the best one for a role, also after a failure. Only the coordinator runs it.
 //
 //   node crew.mjs start                                    once per run, on its branch: who is available
+//   node crew.mjs check  --item A1 --gravity normal --base <sha> --agent claude --model <id>
+//                        --tests "npm test -- cart" --criteria "…" [--since <sha>]
+//                        you built it yourself: picks the checker and writes its task, ready to start
 //   node crew.mjs pick   --item A1 --role implementer --gravity serious
 //   node crew.mjs done   --item A1 --role implementer --agent codex --model <id>
 //   node crew.mjs revise --item A1                         the checker said REVISE or REJECT
@@ -14,14 +17,14 @@
 //   node crew.mjs back   --agent codex                     it works again (signed in, quota added)
 //
 // Reasons: quota, rate-limit, auth, model, start, crash, stuck, context, environment, spec, refused.
-// Options: --dir <repo> (default: current folder), --json. Data: .pods/crew.json.
+// Options: --dir <repo> (default: current folder), --json, --fresh (with start: don't reuse the last look). Data: .pods/crew.json.
 // Exit codes: 0 fine, 1 wrong use, 3 nobody can do it now: follow the printed line.
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { freeSpace, gb, RESERVE, room } from './disk.mjs';
+import { freeSpace, gb, GB, RESERVE, room } from './disk.mjs';
 import { ORCA, runTool, familyOf, tierOf } from '../kit/bin/agents.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
@@ -74,10 +77,15 @@ function readQuota() {
   return out;
 }
 function look(d) {
+  // Agents and models hardly change, so one look serves every project for 12 hours.
+  const home = path.join(os.homedir(), '.orca-pods'); const cache = path.join(home, 'doctor-cache.json');
+  const stamp = () => { try { return fs.statSync(path.join(home, 'models.json')).mtimeMs; } catch { return 0; } };
+  const kept = () => { if (process.env.ORCA_PODS_DOCTOR || has('--fresh') || command === 'back') return null; try { const c = JSON.parse(fs.readFileSync(cache, 'utf8')); return c.version === version() && c.stamp === stamp() && NOW - c.at < 12 * 60 * MIN && c.report.orca?.orchestration ? c.report : null; } catch { return null; } };
   let r; try {
     r = process.env.ORCA_PODS_DOCTOR ? JSON.parse(fs.readFileSync(process.env.ORCA_PODS_DOCTOR, 'utf8'))
-      : JSON.parse(spawnSync(process.execPath, [path.join(HERE, '../kit/bin/pods-doctor.mjs'), '--json'], { encoding: 'utf8', timeout: 180000, maxBuffer: 1e8 }).stdout);
+      : kept() || JSON.parse(spawnSync(process.execPath, [path.join(HERE, '../kit/bin/pods-doctor.mjs'), '--json'], { encoding: 'utf8', timeout: 180000, maxBuffer: 1e8 }).stdout);
   } catch { fail('The doctor gave no answer. Run kit/bin/pods-doctor.mjs to see why.'); }
+  if (!process.env.ORCA_PODS_DOCTOR && fs.existsSync(home) && !kept()) try { fs.writeFileSync(cache, JSON.stringify({ version: version(), stamp: stamp(), at: NOW, report: r })); } catch { /* read-only is fine */ }
   d.agents = {};
   for (const [name, ok] of Object.entries(r.available)) {
     if (!ok) continue;
@@ -96,7 +104,9 @@ function look(d) {
   }
   d.limits = { parallel: r.models?.maxParallelWorkers || 4, revise: r.models?.reviseLimit ?? 2 };
   d.orca = r.orca?.orchestration !== false; d.warnings = (r.warnings || []).map((w) => w.replaceAll(os.homedir(), '~')); d.lookedAt = NOW; d.quota = readQuota();
-  d.disk = room(REPO); d.limits.parallel = Math.max(1, Math.min(d.limits.parallel, d.disk.fits));
+  // Measuring a big project takes seconds, so only when space could matter, and once a week.
+  const measured = d.disk?.need && NOW - d.disk.at < 7 * 24 * 60 * MIN ? d.disk.need : undefined; const free = freeSpace(REPO);
+  d.disk = free > 100 * GB ? { free, need: 0, fits: 99, at: 0 } : { at: measured ? d.disk.at : NOW, ...room(REPO, measured) }; d.limits.parallel = Math.max(1, Math.min(d.limits.parallel, d.disk.fits));
 }
 let news = '';
 function load({ fresh = false } = {}) {
@@ -127,7 +137,7 @@ function pick(d, id, role, gravity) {
   let min = TIERS.indexOf(tier); let eff = EFFORTS.indexOf(effort); const flags = [];
   const against = CHECKS[role] ? it.work.filter((w) => CHECKS[role].includes(w.role)) : [];
   if (MAKERS.includes(role)) { if (it.revisions >= 1) eff++; if (it.revisions >= 2) min = Math.min(3, min + 1); }
-  for (const w of against) if (w.tier) min = Math.max(min, TIERS.indexOf(w.tier)); // never weaker than the maker
+  for (const w of against) if (w.tier && !w.lead) min = Math.max(min, TIERS.indexOf(w.tier)); // never weaker than the maker
   const makers = new Set(against.map((w) => w.family)); const unsure = against.some((w) => w.family === 'unknown');
   const last = against.at(-1);
   const testers = new Set(role === 'implementer' ? it.work.filter((w) => w.role === 'test-writer').map((w) => w.family) : []);
@@ -185,7 +195,7 @@ function summary(d) {
   }
   const fams = new Set(Object.entries(d.agents).flatMap(([n, a]) => (a.options.length ? a.options : [{ family: a.family }]).filter((o) => !outReason(d, null, n, o)).map((o) => o.family)).filter((f) => f !== 'unknown'));
   out.push(`Families that can check each other now: ${[...fams].join(', ') || 'none'}${fams.size < 2 ? ' (SINGLE-FAMILY)' : ''}`);
-  if (d.disk && Number.isFinite(d.disk.free)) out.push(lowDisk(d) || `Disk: ${gb(freeSpace(REPO))} free; a new worktree needs about ${gb(d.disk.need)}.`);
+  if (d.disk && Number.isFinite(d.disk.free)) out.push(lowDisk(d) || `Disk: ${gb(freeSpace(REPO))} free${d.disk.need ? `; a new worktree needs about ${gb(d.disk.need)}` : ''}.`);
   if (!d.orca) out.push('Orca orchestration is off: Settings → AI Capabilities → Orchestration.');
   return [...out, ...d.warnings.map((w) => `! ${w}`)].join('\n');
 }
@@ -215,9 +225,32 @@ const commands = {
   },
   pick() { const d = load(); const id = need('--item'); const r = role(); end(d, printPick(d, id, r, gravity(item(d, id)))); },
   done() { const d = load(); const it = item(d, need('--item')); const w = maker(d); it.work.push({ role: role(), ...w, at: NOW }); delete it.unfinished; say(`Recorded: ${w.agent}, ${w.family}.`); end(d); },
+  check() {
+    const d = load(); const id = need('--item'); if (!/^[\w.-]+$/.test(id)) fail('--item is a short name: letters, digits, dots and dashes.');
+    const it = item(d, id); const g = gravity(it); const base = need('--base'); const since = opt('--since'); const criteria = need('--criteria'); const tests = need('--tests');
+    for (const c of [base, since].filter(Boolean)) if (c.startsWith('-') || !git(REPO, 'rev-parse', '--verify', `${c}^{commit}`)) fail(`${c} isn't a commit here.`);
+    if (git(REPO, 'status', '--porcelain').split('\n').some((l) => l && !l.slice(2).trim().startsWith('.pods/'))) fail('Commit your work first: the checker looks at commits.');
+    const head = git(REPO, 'rev-parse', 'HEAD'); if (head === git(REPO, 'rev-parse', `${since || base}^{commit}`)) fail(`Nothing was committed after ${since || base}.`);
+    const w = maker(d); if (!it.work.some((x) => x.role === 'implementer' && x.agent === w.agent && x.model === w.model)) it.work.push({ role: 'implementer', ...w, lead: true, at: NOW });
+    it.lead = true; const p = pick(d, id, 'verifier', g); if (p.nobody) { say(nobody(d, p)); end(d, 3); }
+    it.checks = (it.checks || 0) + 1; const round = it.checks > 1 ? `-r${it.checks}` : ''; const spec = `.pods/specs/${id}-verifier${round}.md`; const report = `.pods/reports/${id}-verifier${round}.md`;
+    const depth = { light: 'Read the diff and run the tests. Add tests only where something looks wrong.', normal: 'Read the diff, run the tests, then try the two or three ways it is most likely to break, beyond the criteria.',
+      serious: 'Spend most of your effort trying to break it: odd input, wrong order, repeats, two at once, failures halfway, who may see or do what, and the code that calls it.' }; depth.critical = depth.serious;
+    const text = [`[ORCA-PODS] ROLE: verifier  ITEM: ${id}  GRAVITY: ${g}  EFFORT: ${p.depth}  DOOR: ${g === 'critical' ? 'one-way' : 'two-way'}`,
+      'Use the orca-pods-worker skill. One task, in scope, this session only. Change no product code: you may add tests and your report.', `REPORT: ${report}`, `TESTS: ${tests}`, '',
+      'Criteria, which are the source of truth:', criteria, '',
+      since ? `This is a re-check. Look at: git diff ${since}..${head}. Are the findings in the previous report (.pods/reports/${id}-verifier${it.checks > 2 ? `-r${it.checks - 1}` : ''}.md) really fixed, and did the fixes break anything? Don't repeat the rest.` : `Look at: git diff ${base}..${head}`,
+      depth[g], 'Start with the diff. Open other files only to settle a question, and do several reads or commands in one step. Stop when the criteria and these attempts are settled.',
+      ...p.flags.filter((f) => /FAMILY|MAKER|BELOW/.test(f)).map((f) => `Note: ${f}`), '',
+      'VERDICT: ACCEPT | REVISE | REJECT, then each finding with file:line, how to reproduce it and the output you got. What you only suspect goes under UNPROVEN.', ''].join('\n');
+    for (const f of [spec, report]) fs.mkdirSync(path.dirname(path.join(REPO, f)), { recursive: true }); fs.writeFileSync(path.join(REPO, spec), text);
+    say([`Checker: ${p.agent} (${p.family}, ${p.tier})`, `${ORCA} orchestration worker-start --worktree current --spec-file ${spec} --task-title "Check ${id}" --agent ${p.agent}${p.model ? ` --model ${p.model}` : ''}${p.effort ? ` --effort ${p.effort}` : ''}`, ...p.flags.filter((f) => !f.startsWith('LOW-DISK')).map((f) => `  ${f}`), `Its report: ${report}`].join('\n'));
+    end(d);
+  },
   revise() {
     const d = load(); const id = need('--item'); const it = item(d, id); it.revisions++;
     if (it.revisions > d.limits.revise) { say(`${id}: ${it.revisions} rounds, over the limit of ${d.limits.revise}. Stop and ask the user, with the findings.`); end(d, 3); }
+    if (it.lead) { say(`${id}: round ${it.revisions}. Fix the findings at their cause, commit, then run check again with --since ${git(REPO, 'rev-parse', '--short', 'HEAD')}.`); end(d); }
     say(`${id}: round ${it.revisions}. Next implementer:`); end(d, printPick(d, id, 'implementer', gravity(it)));
   },
   failed() {

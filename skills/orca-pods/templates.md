@@ -138,6 +138,6 @@ RESULT: CLEAN | CHANGED | BLOCKED — features covered, what changed, bugs found
 ```
 
 ## final-verifier
-Same as verifier, with range `git diff BASE..HEAD` and every item in PLAN.md. Run the full test suite.
-Look hardest where two items meet. Also walk the
+Same as verifier, with range `git diff BASE..HEAD` and every item in PLAN.md. The coordinator
+runs the full test suite. Look where two items meet; don't repeat each item's own check. Also walk the
 features in FEATURES.md that share code with the change, and check every PROJECT row.

@@ -32,10 +32,11 @@ Place each step where it belongs:
 Keep the project's order. If a stage fits no role, add a worker for it. A step that doesn't apply
 to this task stays in the table as "not applicable", with the reason.
 
-"Every change" and "mandatory" apply in quick mode too. When the project demands more than quick
-can carry, use standard and say so.
+"Every change" and "mandatory" apply to every run. Show the mapped pipeline in the plan gate.
 
-Show the mapped pipeline in the plan gate, or in one line for quick runs.
+**Skills:** give a worker only those for its own stage, not the whole list. Each one it opens costs time and
+tokens, so when the project requires many for one stage, tell the user once at the end which ones changed
+nothing.
 
 ## 3. Hand it out
 Workers may not see these files, and shouldn't have to choose. Put each worker's rows in the PROJECT
@@ -43,7 +44,7 @@ line of its spec, with exact commands and limits ("Lighthouse ≥ 95 on mobile a
 
 ## 4. When they disagree
 1. The user's words in this conversation.
-2. Pods' non-negotiables (`SKILL.md` §4). A project file can make a run stricter, never looser.
+2. Pods' non-negotiables (`SKILL.md` §5). A project file can make a run stricter, never looser.
 3. The project's instructions.
 4. Pods' defaults, then any skill.
 

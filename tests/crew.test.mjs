@@ -144,3 +144,15 @@ test('part.mjs prints only the sections asked for', () => {
   const r = part('modes.md', 'quick'); assert.equal(r.status, 0); assert.match(r.stdout, /^## quick/); assert.doesNotMatch(r.stdout, /## critical/);
   assert.equal(part('modes.md', 'nope').status, 1); assert.equal(part('../x.md', 'a').status, 1);
 });
+
+test('check: the lead built it, one command picks an independent checker and writes its task', () => {
+  const c = crew(); const base = c.git('rev-parse', 'HEAD'); const args = (...more) => ['check', '--item', 'cart', '--gravity', 'normal', '--base', base, '--agent', 'claude', '--model', 'claude-fable-5', '--tests', 'npm test -- cart', '--criteria', 'The total includes tax', ...more];
+  let r = c.run(...args()); assert.equal(r.code, 1); assert.match(r.err, /Nothing was committed/);
+  fs.writeFileSync(path.join(c.dir, 'a.txt'), 'b'); assert.match(c.run(...args()).err, /Commit your work first/); c.git('commit', '-qam', 'feat: tax');
+  r = c.run(...args()); assert.equal(r.code, 0, r.err); assert.match(r.out, /worker-start --worktree current --spec-file \.pods\/specs\/cart-verifier\.md .*--agent codex --model gpt-6-sol --effort medium/); // a top lead doesn't make the check expensive
+  const spec = fs.readFileSync(path.join(c.dir, '.pods/specs/cart-verifier.md'), 'utf8'); for (const want of [/^\[ORCA-PODS\] ROLE: verifier {2}ITEM: cart/, /The total includes tax/, /npm test -- cart/, /git diff [0-9a-f]{40}\.\.[0-9a-f]{40}/]) assert.match(spec, want);
+  const checked = c.git('rev-parse', 'HEAD'); assert.match(c.run('revise', '--item', 'cart').out, /Fix the findings.*--since/);
+  fs.writeFileSync(path.join(c.dir, 'a.txt'), 'c'); c.git('commit', '-qam', 'fix: round'); r = c.run(...args('--since', checked)); assert.match(r.out, /cart-verifier-r2\.md/);
+  assert.match(fs.readFileSync(path.join(c.dir, '.pods/specs/cart-verifier-r2.md'), 'utf8'), /re-check[\s\S]*cart-verifier\.md/);
+  assert.equal(c.data().items.cart.work.length, 1); assert.equal(c.run(...args('--since', '--help')).code, 1);
+});

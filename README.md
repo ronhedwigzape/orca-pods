@@ -6,7 +6,7 @@
 
 [![skills.sh](https://skills.sh/b/ronhedwigzape/orca-pods)](https://skills.sh/ronhedwigzape/orca-pods)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
-![Version](https://img.shields.io/badge/version-1.13.0-green.svg)
+![Version](https://img.shields.io/badge/version-1.14.0-green.svg)
 ![Node](https://img.shields.io/badge/node-%E2%89%A518-339933.svg)
 ![Platforms](https://img.shields.io/badge/platform-macOS%20%7C%20Windows%20%7C%20Linux-lightgrey.svg)
 
@@ -55,8 +55,8 @@ Opus, GPT Astra or Gemini Neon, and type what you want. See [Usage](#usage).
 ## Features
 
 - **Maker–checker pairs.** No agent approves its own work. A verifier from another model
-  family issues ACCEPT / REVISE / REJECT. For serious and critical work, plans are critiqued and
-  another agent writes the tests before the code.
+  family issues ACCEPT / REVISE / REJECT. For critical work, plans are critiqued and another agent
+  writes the tests before the code.
 - **Cross-model-family checking.** Checkers run a different family (Anthropic, OpenAI,
   Google, …) from makers, because different models catch different mistakes.
 - **Just type what you want.** Pods reads the objective and the mode from your prompt, in any
@@ -79,8 +79,9 @@ Opus, GPT Astra or Gemini Neon, and type what you want. See [Usage](#usage).
 - **Keeps going when a model fails.** Pods sees an empty quota before it starts a worker. When an agent
   fails or runs out, the best model left continues its unfinished work, even if that is the only one.
   See [Resilience](#resilience-when-an-agent-is-missing).
-- **Careful with tokens.** Small tasks get fewer workers, each agent reads only the part of the
-  instructions it needs, and scripts do the counting and choosing.
+- **Fast and careful with tokens.** Most work takes two agents: the one you chat with builds it, and one
+  from another model family checks it. A bigger team joins only for work that can be split up, or for
+  critical changes. See [Two lanes](#two-lanes).
 - **Layered on Orca, not reinventing it.** All orchestration mechanics come from Orca's
   own version-matched orchestration skill.
 - **Safe by default.** Work lands on a `pods/<slug>` branch that you merge, irreversible
@@ -270,21 +271,36 @@ explicit: "use pods, critical", "no pods", "skip the plan" or "Resume from .pods
 
 | Mode | Pipeline | Use for |
 |---|---|---|
-| `quick` | implement → verify (the lead agent checks light changes itself, when it's from another family) | small fixes, ≤ ~3 files |
-| `standard` | explore → plan ⇄ critique → **your approval** → per item: tests → implement → verify → final verify. Small items skip the critique and the separate test writer | normal features |
-| `critical` | standard + best-of-two implementations judged on high-risk items + double final verification | auth, payments, data, architecture |
+| `quick` | the lead agent builds → one checker | small fixes, ≤ ~3 files |
+| `standard` | the lead agent builds → one checker. For work that splits into three or more independent items: plan → **your approval** → per item, in parallel: implement with tests → verify → full test run | normal features |
+| `critical` | plan ⇄ critique → **your approval** → per item: tests → implement → verify → final verify | auth, payments, data, architecture |
 | `setup` | builds `.pods/VERIFY.md` + `scripts/verify/*`, a feature map, and the first lint/boundary guardrails | once per repo, before the first real run |
 | `garden` | a scanner logs anti-patterns to `.pods/GARDEN.md`; repeated patterns become guardrails, then get cleaned up | weekly, or after a big push |
 | `retro` | turns repeated slips and your corrections into guardrails, or into project rules that must pass a before/after test | every few runs |
 
 Say "skip the plan" to skip the plan-approval step. Irreversible changes still come to you.
 
+### Two lanes
+
+Every extra agent has to learn your project from zero, so more agents usually means slower and more
+expensive. Pods picks the smallest group that still gives an independent check:
+
+| Lane | Used for | Who works |
+|---|---|---|
+| **Fast** (default) | anything one agent can finish in a session, below critical | the agent you chat with builds; one agent from another model family checks |
+| **Team** | three or more independent items that can be built at the same time, or critical work | the lead agent plans and merges; builders and checkers work in parallel |
+
+The fast lane has no plan approval, no extra worktrees and no report page: you get a short message with
+the branch, who checked it and the evidence. Say "use a team" or "show me the plan first" if you want more.
+
 ### What happens during a run
+
+This describes a team run. In the fast lane, only steps 4 and 6 apply, without the report page.
 
 1. The coordinator runs preflight, creates `pods/<slug>`, and writes `.pods/RUN.md`
    showing which agent and model family got which role.
 2. Workers appear in Orca as separate terminals and worktrees.
-3. In `standard` and `critical` you get a **decision gate** to approve `.pods/PLAN.md`. Answer it in Orca.
+3. When a team is used, you get a **decision gate** to approve `.pods/PLAN.md`. Answer it in Orca.
 4. The coordinator sleeps between steps; Orca wakes it when a worker finishes, asks or stops.
 5. You get another gate if an item fails verification twice, and for every irreversible change.
 6. Review `pods/<slug>` in Orca's source control (open `.pods/report.html` first), then merge it yourself.
@@ -419,6 +435,8 @@ pods coordinator loads Orca's guide first, then runs the pods pipeline through i
 
 ### The team
 
+This is the largest form, for critical work. Most changes need only the lead agent and a verifier.
+
 ```text
                          YOU
                           │  "Add offline sync to the app"
@@ -439,10 +457,10 @@ pods coordinator loads Orca's guide first, then runs the pods pipeline through i
 
 | Stage | Maker | Checker |
 |---|---|---|
-| Planning | planner | plan-critic (different model family) |
-| Building | implementer | verifier checks the result and the tests; for serious and critical items a test-writer writes the tests first |
-| Risky items (`critical`) | two implementers from different families | judge picks the better one, then a verifier checks it |
-| Whole run | all implementers | final verifier reviews the complete diff |
+| Planning a team run | the lead agent | you, and a plan-critic from another family when the plan has serious or critical items |
+| Building | the lead agent (fast lane) or an implementer | verifier checks the result and the tests; for critical items a test-writer writes the tests first |
+| Critical items with two possible solutions | two implementers from different families | judge picks the better one, then a verifier checks it |
+| Whole run | all builders | one full test run, plus a final verifier where items meet |
 
 Workers can use their own helper subagents for reading and checking (Claude Code subagents, or the Codex helpers
 `explorer_fast` and `reviewer_deep`). Independent work items run in parallel worktrees,
@@ -456,7 +474,7 @@ up to `maxParallelWorkers`.
   the coordinator checks it and repeats a check that fell back to the maker's family.
 - **Workers don't run interactive skills.** Brainstorming and grilling skills are for the
   coordinator's brief, while you're present. A worker's spec is the approved design.
-- **Tests come before code, from a different agent.** Implementers may not delete, skip or weaken tests.
+- **Tests come before code**, and for critical items from a different agent. Nobody may delete, skip or weaken tests.
 - **The verifier trusts evidence, not reports.** It runs the suite itself and reads the diff
   against the original acceptance criteria.
 - **Revision loops are capped.** After 2 REVISE rounds the coordinator asks you.
