@@ -76,6 +76,8 @@ Goal: give agents hands and eyes, and make the right thing the easy thing.
    and copy what is there, so make the shortest path the right one: one obvious folder for each feature,
    one way to add one, and no file everything gets added to. Do this first in a new project: it has
    nothing good to copy yet.
+   Also see whether agents here could reach production data or keys. If so, tell the user, and propose test
+   credentials and a test database. Never open or copy the keys yourself.
 4. A verifier runs `.pods/VERIFY.md` end to end on the current code. It must pass,
    or fail only for reasons listed under **Known failures** in that file: test name, cause, and
    whether it only happens in a worktree. Fix the ones that are easy to fix instead.

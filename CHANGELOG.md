@@ -4,6 +4,24 @@ All notable changes to this project are documented here. The format is based on
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project follows
 [Semantic Versioning](https://semver.org/).
 
+## [1.16.0] - 2026-12-17
+
+### Changed
+- Pods starts with the smallest model and effort that fit, and raises them only when a check fails. Normal
+  checks use a fast model, checks after a fix use less effort, and having one model family no longer raises
+  the effort, except for critical work.
+- Light changes need no second agent. A script reads the diff and adds a checker when it is larger than it
+  sounded or touches things like login, payments, migrations or release workflows.
+- Checkers get a rough limit on steps and leave only passing tests in your commits.
+- Pods' local notes no longer show up in `git status`.
+
+### Added
+- Agents look for their own answers before they ask, use a script for the same edit in many places, and
+  `setup` warns when agents could reach production data or keys.
+
+### Fixed
+- `crew.mjs check` works in projects without tests.
+
 ## [1.15.0] - 2026-12-17
 
 ### Added

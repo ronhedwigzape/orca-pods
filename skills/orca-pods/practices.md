@@ -41,7 +41,8 @@ These shape how you brief workers, judge their work and improve the setup.
 - Reports hold the result, the failing or deciding output lines and file:line, not whole logs. Full
   logs go to `.pods/artifacts/<item>/`, with the path in the report.
 - Read a file once, and after that only the part that changed (`git diff`, not the whole file).
-- Never save on the check of serious or critical work.
+- Never save on the first check of serious or critical work. Everything else starts small: more effort or a
+  stronger model is the answer to a failed check, not a precaution.
 
 ## 4. Doors: what can run on autopilot
 - **Two-way door:** reversible, and its correctness can be checked by a program

@@ -44,14 +44,26 @@ const ORDER = {
   build: ['codex', 'claude', 'antigravity', 'cursor', 'opencode', 'gemini'],
 };
 const same = (v) => [v, v, v, v];
-// order, then tier/effort for light, normal, serious and critical work
+// Order, then tier/effort for light, normal, serious and critical work. Start with the least that can do the
+// job well; a rejected result raises the effort, then the tier. Only evidence buys more.
 const ROLES = {
-  explorer: ['explore', ['cheap/low', 'cheap/low', 'fast/medium', 'fast/medium']], scanner: ['explore', ['cheap/low', 'cheap/low', 'fast/medium', 'fast/medium']],
-  planner: ['plan', ['strong/medium', 'strong/medium', 'strong/high', 'strong/high']], 'plan-critic': ['critic', ['fast/medium', 'fast/medium', 'strong/medium', 'strong/high']],
-  'test-writer': ['tests', ['fast/medium', 'fast/medium', 'fast/high', 'strong/high']], implementer: ['build', ['cheap/low', 'fast/medium', 'strong/high', 'strong/high']],
-  verifier: ['plan', ['fast/medium', 'strong/medium', 'strong/high', 'strong/xhigh']], judge: ['plan', ['fast/medium', 'strong/medium', 'strong/high', 'strong/xhigh']],
+  explorer: ['explore', ['cheap/low', 'cheap/low', 'fast/low', 'fast/medium']], scanner: ['explore', ['cheap/low', 'cheap/low', 'fast/low', 'fast/medium']],
+  planner: ['plan', ['fast/medium', 'strong/medium', 'strong/medium', 'strong/high']], 'plan-critic': ['critic', ['fast/low', 'fast/medium', 'strong/medium', 'strong/high']],
+  'test-writer': ['tests', ['fast/low', 'fast/medium', 'fast/medium', 'strong/high']], implementer: ['build', ['cheap/low', 'fast/medium', 'strong/medium', 'strong/high']],
+  verifier: ['plan', ['fast/low', 'fast/medium', 'strong/high', 'strong/high']], judge: ['plan', ['fast/low', 'fast/medium', 'strong/medium', 'strong/high']],
   'verification-smith': ['plan', same('strong/medium')], 'guardrail-smith': ['build', same('strong/medium')],
 };
+// Paths where a small diff can still do real harm.
+const SENSITIVE = /(^|[/_.-])(auth|authn|authz|oauth|authentication|authorization|login|signin|session|password|passwd|secret|credential|token|permission|role|payment|billing|checkout|invoice|migration|crypto)s?([/_.-]|$)|^\.github\/workflows\/|(^|\/)(dockerfile|\.env)/i;
+// What the diff itself says about the rating: the reason it isn't light, or null.
+function notLight(range) {
+  const files = git(REPO, '-c', 'core.quotePath=false', 'diff', '--numstat', '--no-renames', ...range).split('\n').filter(Boolean).map((l) => l.split('\t'))
+    .map(([a, b, ...f]) => ({ path: f.join('\t'), lines: (Number(a) || 0) + (Number(b) || 0) })).filter((f) => !f.path.startsWith('.pods/'));
+  const risky = files.filter((f) => !/\.(md|mdx|txt|rst)$/i.test(f.path)).find((f) => SENSITIVE.test(f.path.replace(/([a-z])([A-Z])/g, '$1_$2')));
+  if (risky) return { gravity: 'serious', why: `it changes ${risky.path}` };
+  const code = files.filter((f) => !/\.(md|mdx|txt|rst)$|(^|\/)(package-lock\.json|pnpm-lock\.yaml|yarn\.lock|[^/]+\.lock)$/i.test(f.path)); const lines = code.reduce((n, f) => n + f.lines, 0);
+  return code.length > 5 || lines > 120 ? { gravity: 'normal', why: `it changes ${lines} lines in ${code.length} files` } : null;
+}
 const MAKERS = ['implementer', 'verification-smith', 'guardrail-smith', 'outside'];
 // Whose work a role must be independent of
 const CHECKS = { verifier: MAKERS, judge: MAKERS, 'plan-critic': ['planner'] };
@@ -59,7 +71,11 @@ const CHECKS = { verifier: MAKERS, judge: MAKERS, 'plan-critic': ['planner'] };
 const version = () => /orca-pods-version:\s*([\d.]+)/.exec(fs.readFileSync(path.join(HERE, '..', 'SKILL.md'), 'utf8'))?.[1] || 'unknown';
 const clock = (t) => new Date(t).toLocaleString('en-US', { weekday: 'short', hour: 'numeric', minute: '2-digit' });
 const git = (cwd, ...a) => { const r = spawnSync('git', a, { cwd, encoding: 'utf8', maxBuffer: 1e8 }); return r.status === 0 ? r.stdout.trim() : ''; };
-function save(d) { fs.mkdirSync(PODS, { recursive: true }); const tmp = `${FILE}.tmp`; fs.writeFileSync(tmp, `${JSON.stringify(d, null, 1)}\n`); fs.renameSync(tmp, FILE); }
+function save(d) {
+  fs.mkdirSync(PODS, { recursive: true });
+  // Local notes, so they never show up in the user's commits. Files that git already tracks stay tracked.
+  const ignore = path.join(PODS, '.gitignore'); if (!fs.existsSync(ignore)) fs.writeFileSync(ignore, '.gitignore\ncrew.json\ncrew.json.tmp\n');
+  const tmp = `${FILE}.tmp`; fs.writeFileSync(tmp, `${JSON.stringify(d, null, 1)}\n`); fs.renameSync(tmp, FILE); }
 
 // Percent used per agent, from Orca. Never keeps or prints account details.
 function readQuota() {
@@ -132,11 +148,12 @@ function outReason(d, id, agent, o) {
 }
 // Too little space for another copy of the project?
 const lowDisk = (d) => { const free = freeSpace(REPO); return d.disk && free !== null && free - RESERVE < d.disk.need ? `LOW-DISK: ${gb(free)} free, and a new worktree needs about ${gb(d.disk.need)}. Remove finished ones (space.mjs), or run one worker at a time in an existing worktree` : null; };
-function pick(d, id, role, gravity) {
+function pick(d, id, role, gravity, recheck = false) {
   const [order, levels] = ROLES[role]; const it = item(d, id); let [tier, effort] = levels[GRAVITY.indexOf(gravity)].split('/');
   let min = TIERS.indexOf(tier); let eff = EFFORTS.indexOf(effort); const flags = [];
   const against = CHECKS[role] ? it.work.filter((w) => CHECKS[role].includes(w.role)) : [];
   if (MAKERS.includes(role)) { if (it.revisions >= 1) eff++; if (it.revisions >= 2) min = Math.min(3, min + 1); }
+  if (recheck) eff = Math.max(0, eff - 1); // only the fixes are left to look at
   for (const w of against) if (w.tier && !w.lead) min = Math.max(min, TIERS.indexOf(w.tier)); // never weaker than the maker
   const makers = new Set(against.map((w) => w.family)); const unsure = against.some((w) => w.family === 'unknown');
   const last = against.at(-1);
@@ -158,10 +175,10 @@ function pick(d, id, role, gravity) {
   if (!c) {
     if (!all.length || gravity === 'critical') return { nobody: true, weaker: all.length > 0 };
     const top = Math.max(...all.map((x) => x.level)); c = best(all.filter((x) => x.level === top));
-    eff = EFFORTS.length - 1; flags.push(`BELOW-TIER: ${TIERS[min]} isn't available; work in smaller steps and check harder`);
+    eff++; flags.push(`BELOW-TIER: ${TIERS[min]} isn't available; work in smaller steps and check harder`);
   }
   if (c.o.tier === 'top' && TIERS[min] !== 'top') eff = Math.min(eff, 1); else if (c.o.tier === 'top' && !CHECKS[role]) eff = Math.min(eff, 1 + Math.max(0, it.revisions - 2));
-  if (!c.independent) { flags.push(unsure ? 'UNKNOWN-MAKER: independence can\'t be shown; fresh session, attach executed output' : 'SINGLE-FAMILY: fresh session, attach executed output'); eff++; }
+  if (!c.independent) { flags.push(unsure ? 'UNKNOWN-MAKER: independence can\'t be shown; fresh session, attach executed output' : 'SINGLE-FAMILY: fresh session, attach executed output'); if (gravity === 'critical') eff++; }
   if (c.o.minEffort) eff = Math.max(eff, EFFORTS.indexOf(c.o.minEffort));
   eff = Math.min(eff, EFFORTS.length - 1); while (eff > 0 && c.o.efforts.length && !c.o.efforts.includes(EFFORTS[eff])) eff--;
   if (d.quota[c.agent]?.used >= 90) flags.push(`LOW-QUOTA: ${d.quota[c.agent].used}% used; give it small steps that commit often`);
@@ -227,24 +244,32 @@ const commands = {
   done() { const d = load(); const it = item(d, need('--item')); const w = maker(d); it.work.push({ role: role(), ...w, at: NOW }); delete it.unfinished; say(`Recorded: ${w.agent}, ${w.family}.`); end(d); },
   check() {
     const d = load(); const id = need('--item'); if (!/^[\w.-]+$/.test(id)) fail('--item is a short name: letters, digits, dots and dashes.');
-    const it = item(d, id); const g = gravity(it); const base = need('--base'); const since = opt('--since'); const criteria = need('--criteria'); const tests = need('--tests');
+    const it = item(d, id); let g = gravity(it); const base = need('--base'); const since = opt('--since'); const criteria = need('--criteria'); const tests = opt('--tests') || 'none in this project; run the changed part yourself instead';
     for (const c of [base, since].filter(Boolean)) if (c.startsWith('-') || !git(REPO, 'rev-parse', '--verify', `${c}^{commit}`)) fail(`${c} isn't a commit here.`);
     if (git(REPO, 'status', '--porcelain').split('\n').some((l) => l && !l.slice(2).trim().startsWith('.pods/'))) fail('Commit your work first: the checker looks at commits.');
     const head = git(REPO, 'rev-parse', 'HEAD'); if (head === git(REPO, 'rev-parse', `${since || base}^{commit}`)) fail(`Nothing was committed after ${since || base}.`);
+    if (g === 'light') {
+      const more = notLight([`${base}..${head}`]);
+      if (!more) { it.selfChecked = true; say(`${id}: light, so no second agent. Finish if the project's checks pass and you used the change yourself; otherwise fix that first. Tell the user: "checked by tests, not by a second agent".`); end(d); }
+      g = it.gravity = more.gravity; say(`Rated ${g}, not light: ${more.why}.`);
+    }
     const w = maker(d); if (!it.work.some((x) => x.role === 'implementer' && x.agent === w.agent && x.model === w.model)) it.work.push({ role: 'implementer', ...w, lead: true, at: NOW });
-    it.lead = true; const p = pick(d, id, 'verifier', g); if (p.nobody) { say(nobody(d, p)); end(d, 3); }
-    it.checks = (it.checks || 0) + 1; const round = it.checks > 1 ? `-r${it.checks}` : ''; const spec = `.pods/specs/${id}-verifier${round}.md`; const report = `.pods/reports/${id}-verifier${round}.md`;
-    const depth = { light: 'Read the diff and run the tests. Add tests only where something looks wrong.', normal: 'Read the diff, run the tests, then try the two or three ways it is most likely to break, beyond the criteria.',
+    it.lead = true; const p = pick(d, id, 'verifier', g, Boolean(since)); if (p.nobody) { say(nobody(d, p)); end(d, 3); }
+    it.checks = (it.checks || 0) + 1; const round = it.checks > 1 ? `-r${it.checks}` : ''; const spec = `.pods/fast/${id}-check${round}.md`; const report = `.pods/fast/${id}-report${round}.md`;
+    const steps = since ? 12 : g === 'normal' ? 15 : 35;
+    const depth = { normal: 'Read the diff, run the tests, then try the two or three ways it is most likely to break, beyond the criteria.',
       serious: 'Spend most of your effort trying to break it: odd input, wrong order, repeats, two at once, failures halfway, who may see or do what, and the code that calls it.' }; depth.critical = depth.serious;
     const text = [`[ORCA-PODS] ROLE: verifier  ITEM: ${id}  GRAVITY: ${g}  EFFORT: ${p.depth}  DOOR: ${g === 'critical' ? 'one-way' : 'two-way'}`,
       'Use the orca-pods-worker skill. One task, in scope, this session only. Change no product code: you may add tests and your report.', `REPORT: ${report}`, `TESTS: ${tests}`, '',
       'Criteria, which are the source of truth:', criteria, '',
-      since ? `This is a re-check. Look at: git diff ${since}..${head}. Are the findings in the previous report (.pods/reports/${id}-verifier${it.checks > 2 ? `-r${it.checks - 1}` : ''}.md) really fixed, and did the fixes break anything that worked? Only those two can block now. Anything else you notice goes under MINOR.` : `Look at: git diff ${base}..${head}`,
-      depth[g], 'If behavior changed and it can run here, also use it the way a user would (.pods/VERIFY.md, scripts/verify and .pods/FEATURES.md if they exist). Say what you could not run.', 'Start with the diff. Open other files only to settle a question, and do several reads or commands in one step. Stop when the criteria and these attempts are settled.',
+      since ? `This is a re-check. Look at: git diff ${since}..${head}. Are the findings in the previous report (.pods/fast/${id}-report${it.checks > 2 ? `-r${it.checks - 1}` : ''}.md) really fixed, and did the fixes break anything that worked? Only those two can block now. Anything else you notice goes under MINOR.` : `Look at: git diff ${base}..${head}`,
+      since ? '' : depth[g], 'If behavior changed and it can run here, also use it the way a user would (.pods/VERIFY.md, scripts/verify and .pods/FEATURES.md if they exist). Say what you could not run.', 'Start with the diff. Open other files only to settle a question, and do several reads or commands in one step. Stop when the criteria and these attempts are settled.',
+      `Plan for about ${steps} steps. Go past that only to finish a finding you are already onto. Open a skill only if the project requires it for a review.`,
+      'Commit only tests that pass. Leave the report, and any test that shows a problem, in .pods/fast/, uncommitted.',
       ...p.flags.filter((f) => /FAMILY|MAKER|BELOW/.test(f)).map((f) => `Note: ${f}`), '',
       'VERDICT: ACCEPT | REVISE | REJECT, then each finding with file:line, how to reproduce it and the output you got. What you only suspect goes under UNPROVEN.',
       'REVISE only for what breaks a criterion or harms a user in a situation that can really happen. Faults that need a library or the system itself to misbehave in a rare way go under MINOR, and do not block.', ''].join('\n');
-    for (const f of [spec, report]) fs.mkdirSync(path.dirname(path.join(REPO, f)), { recursive: true }); fs.writeFileSync(path.join(REPO, spec), text);
+    const fast = path.join(PODS, 'fast'); fs.mkdirSync(fast, { recursive: true }); fs.writeFileSync(path.join(fast, '.gitignore'), '*\n'); fs.writeFileSync(path.join(REPO, spec), text);
     say([`Checker: ${p.agent} (${p.family}, ${p.tier})`, `${ORCA} orchestration worker-start --worktree current --spec-file ${spec} --task-title "Check ${id}" --agent ${p.agent}${p.model ? ` --model ${p.model}` : ''}${p.effort ? ` --effort ${p.effort}` : ''}`, ...p.flags.filter((f) => !f.startsWith('LOW-DISK')).map((f) => `  ${f}`), `Its report: ${report}`].join('\n'));
     end(d);
   },

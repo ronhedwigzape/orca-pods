@@ -25,7 +25,7 @@ import { spawnSync } from 'node:child_process';
 import { AGENTS, SKILLS, orcaAgents, runTool, MARK_START, MARK_END } from './bin/agents.mjs';
 
 const KIT = path.dirname(fileURLToPath(import.meta.url));
-const VERSION = '1.15.0';
+const VERSION = '1.16.0';
 const ADD_CMD = 'npx skills add ronhedwigzape/orca-pods -g -y';
 const REMOVE_CMD = 'npx skills remove orca-pods orca-pods-worker -g';
 const args = process.argv.slice(2);

@@ -2,7 +2,7 @@
 name: orca-pods
 description: Build software in Orca with a checked team of agents. Use inside Orca when the user's prompt asks to change a project in a way that deserves planning or an independent check - build or add a feature, fix a bug that isn't a tiny edit, refactor, migrate, anything touching auth, payments, data or releases - or asks to clean up the codebase, set up checks, or learn from past runs. The user does not need to say "pods", a mode or an objective; read them from the prompt. Also use for "orca-pods", "pods", "/orca-pods". Not for questions, explanations, tiny edits, a plain hand-off or "split this across agents" (Orca's orchestration skill), prompts naming another skill, "no pods", or a task spec headed [ORCA-PODS] (that is orca-pods-worker).
 ---
-<!-- orca-pods-version: 1.15.0 -->
+<!-- orca-pods-version: 1.16.0 -->
 
 # Orca Pods — Coordinator
 
@@ -65,16 +65,20 @@ Rate **each work item**, not just the run. A critical run can hold light items.
 
 | Gravity | Signs |
 |---|---|
-| light | docs, rename, config, copy, one obvious fix |
+| light | docs, rename, config, copy, one obvious fix: undone in a minute, and tests or a look prove it |
 | normal | clear change, 1–5 files, testable |
 | serious | cross-module, unclear bug, concurrency, performance, public API |
 | critical | one-way door: auth, payments, data loss or migration, secrets, release |
+
+**Spend by evidence.** Start at the lowest rating that honestly fits. `crew.mjs` turns it into the smallest
+model and effort that do the job, and raises them when a check fails, not before. "Important" isn't a
+reason; a one-way door, an unclear cause or a failed check is. Never raise them yourself to feel safe.
 
 ## 3. Pick the lane
 
 | Lane | When | Agents besides you |
 |---|---|---|
-| **fast** (the default) | the work fits in one session: one change, or a few that share files, at any gravity below critical | 1 checker |
+| **fast** (the default) | the work fits in one session: one change, or a few that share files, at any gravity below critical | none for light work, else 1 checker |
 | **team** | three or more independent items that can be built at the same time; or a critical item; or setup, garden, retro; or the user asks for a team | as few as the plan needs → `team.md` |
 
 A long list of small changes in the same area is still one session. Start in the fast lane when torn, and
@@ -88,13 +92,14 @@ You build it yourself, because you already know what the user wants.
    now), `node scripts/crew.mjs start --dir <repo>`, `git status`, and the files you need. Uncommitted changes
    that aren't yours? Ask the user what to do with them. Then `git switch -c pods/<slug>` and note the commit
    you start from (`BASE`). The setup notes in §6 apply.
-2. **Decide.** If something would change the result and the prompt doesn't settle it, ask everything in one
+2. **Decide.** Find your own answers first: the code, `git log`, the issue or report it came from, logs.
+   Ask only what the user alone can know. If something would change the result and the prompt doesn't settle it, ask everything in one
    batch. Who may see or do what, money, and personal data are always worth that question. Otherwise say your
    plan in up to five lines and go on.
 3. **Build.** A bug? First see it happen on the current code, and read the code that really runs there; a
    cause is a guess until you can turn the failure on and off. It may already be fixed: then say so and stop.
    Several reports? Look for one shared cause before you fix any. Slow? Measure, change one thing, measure
-   again the same way. Follow the project's own instructions, as you would without pods: its steps, skills
+   again the same way. The same edit in many places? Write a script that makes it, not each edit by hand. Follow the project's own instructions, as you would without pods: its steps, skills
    and commit format. Open at most two other skills, and only if they clearly fit. For a behavior change, write
    the failing test first. Run the tests for what you touch while you work, then once the project's checks
    (`.pods/VERIFY.md` if it exists, else what its instructions, CI and package scripts name). **Then use the
@@ -103,9 +108,11 @@ You build it yourself, because you already know what the user wants.
    a time, so that each can be undone alone.
 4. **Check.** One command records you as the maker, picks the checker and writes its task:
    `node scripts/crew.mjs check --dir <repo> --item <id> --gravity <gravity> --base <BASE> --agent <you>
-   --model <yours> --tests "<command>" --criteria "<what must be true, and what must not change>"`
-   Load Orca's guide (`orca skills get orchestration`), run the `worker-start` line it printed, and end your
-   turn: Orca wakes you. Change no files meanwhile, because the checker works in the same folder.
+   --model <yours> --tests "<command, if there is one>" --criteria "<what must be true, and what must not change>"`
+   It reads the diff. Light work needs no second agent, so it says you can finish; if the diff is bigger or
+   touches something sensitive, it rates it higher and picks a checker. The user asked for a check? Rate it
+   normal. Then load Orca's guide (`orca skills get orchestration`), run the `worker-start` line it printed,
+   and end your turn: Orca wakes you. Change no files meanwhile, because the checker works in the same folder.
 5. **Act on the verdict** in its report. ACCEPT → finish. REVISE → `crew.mjs revise --item <id>`; fix it
    yourself, commit, then run `check` again with `--since <the commit that was checked>`, so that it looks
    only at the fixes. MINOR findings don't need a round: list them at the end. A checker that fails or stops → `team.md` "When a worker fails".
@@ -118,8 +125,9 @@ A one-way door found on the way → stop and ask, then treat that part as critic
 
 ## 5. Non-negotiables
 
-1. **No agent approves its own work.** In the fast lane you build, so you never judge it.
-2. **Done means checked:** the project's checks pass, and an independent checker accepted.
+1. **No agent approves its own work.** In the fast lane you build, so you never judge it. Light work is
+   proven by tests and by using it; tell the user that no second agent checked it.
+2. **Done means checked:** the project's checks pass, and above light an independent checker accepted.
 3. **One-way doors go to the user**, with evidence, in every lane.
 4. **Never work on `main`/`master`.** Everything goes on `pods/<slug>`; the user merges.
 5. **In the team lane you don't write feature code**, or nobody would be left to judge it.
@@ -129,6 +137,7 @@ A one-way door found on the way → stop and ask, then treat that part as critic
 
 ## 6. Setup and resuming
 
+- **Not a git repository?** Offer `git init` once. On no, do the work normally, without pods.
 - **Orca's guide doesn't load?** "Turn on Orca → Settings → AI Capabilities → Orchestration"
   (Experimental on older builds). On Linux the command may be `orca-ide`.
 - **No `~/.orca-pods` folder?** Setup hasn't run. Pods still works with defaults. At the end, offer to run

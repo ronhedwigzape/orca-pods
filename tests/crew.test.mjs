@@ -32,7 +32,7 @@ function crew({ agents = ['claude', 'codex', 'antigravity'], more, limits = {}, 
 }
 
 test('picks the right tier, and a checker from another family', () => {
-  const c = crew(); const p = c.pick('A', 'implementer', 'serious'); assert.deepEqual([p.agent, p.model, p.effort], ['codex', 'gpt-6-sol', 'high']);
+  const c = crew(); const p = c.pick('A', 'implementer', 'serious'); assert.deepEqual([p.agent, p.model, p.effort], ['codex', 'gpt-6-sol', 'medium']);
   c.work('done', 'A', 'implementer', 'codex', 'gpt-6-sol'); const v = c.pick('A', 'verifier'); assert.deepEqual([v.agent, v.family, v.flags], ['claude', 'anthropic', []]);
   assert.equal(c.pick('B', 'implementer', 'light').effort, 'high'); // Luna needs at least high
 });
@@ -55,7 +55,7 @@ test('when every other agent is out, Gemini finishes and checks, and the run say
   const r = c.work('failed', 'A', 'implementer', 'claude', 'claude-opus-5', '--reason', 'auth', '--unfinished');
   assert.equal(r.code, 0); assert.match(r.out, /antigravity \(google, strong\).*gemini-4-neon/); assert.match(r.out, /handoff --item A/);
   c.work('done', 'A', 'implementer', 'antigravity', 'gemini-4-neon');
-  const v = c.pick('A', 'verifier'); assert.equal(v.agent, 'antigravity'); assert.equal(v.effort, 'xhigh'); assert.match(v.flags.join(), /SINGLE-FAMILY/);
+  const v = c.pick('A', 'verifier'); assert.equal(v.agent, 'antigravity'); assert.equal(v.effort, 'high'); assert.match(v.flags.join(), /SINGLE-FAMILY/);
 });
 
 test('a checker differs from everyone who built the item, also from those who stopped halfway', () => {
@@ -149,10 +149,28 @@ test('check: the lead built it, one command picks an independent checker and wri
   const c = crew(); const base = c.git('rev-parse', 'HEAD'); const args = (...more) => ['check', '--item', 'cart', '--gravity', 'normal', '--base', base, '--agent', 'claude', '--model', 'claude-fable-5', '--tests', 'npm test -- cart', '--criteria', 'The total includes tax', ...more];
   let r = c.run(...args()); assert.equal(r.code, 1); assert.match(r.err, /Nothing was committed/);
   fs.writeFileSync(path.join(c.dir, 'a.txt'), 'b'); assert.match(c.run(...args()).err, /Commit your work first/); c.git('commit', '-qam', 'feat: tax');
-  r = c.run(...args()); assert.equal(r.code, 0, r.err); assert.match(r.out, /worker-start --worktree current --spec-file \.pods\/specs\/cart-verifier\.md .*--agent codex --model gpt-6-sol --effort medium/); // a top lead doesn't make the check expensive
-  const spec = fs.readFileSync(path.join(c.dir, '.pods/specs/cart-verifier.md'), 'utf8'); for (const want of [/^\[ORCA-PODS\] ROLE: verifier {2}ITEM: cart/, /The total includes tax/, /npm test -- cart/, /use it the way a user would/, /git diff [0-9a-f]{40}\.\.[0-9a-f]{40}/]) assert.match(spec, want);
+  r = c.run(...args()); assert.equal(r.code, 0, r.err); assert.match(r.out, /worker-start --worktree current --spec-file \.pods\/fast\/cart-check\.md .*--agent codex --model gpt-6-terra --effort medium/); // a top lead doesn't make the check expensive
+  const spec = fs.readFileSync(path.join(c.dir, '.pods/fast/cart-check.md'), 'utf8'); for (const want of [/^\[ORCA-PODS\] ROLE: verifier {2}ITEM: cart/, /The total includes tax/, /npm test -- cart/, /use it the way a user would/, /git diff [0-9a-f]{40}\.\.[0-9a-f]{40}/]) assert.match(spec, want);
   const checked = c.git('rev-parse', 'HEAD'); assert.match(c.run('revise', '--item', 'cart').out, /Fix the findings.*--since/);
-  fs.writeFileSync(path.join(c.dir, 'a.txt'), 'c'); c.git('commit', '-qam', 'fix: round'); r = c.run(...args('--since', checked)); assert.match(r.out, /cart-verifier-r2\.md/);
-  assert.match(fs.readFileSync(path.join(c.dir, '.pods/specs/cart-verifier-r2.md'), 'utf8'), /re-check[\s\S]*cart-verifier\.md[\s\S]*Only those two can block[\s\S]*MINOR/);
+  fs.writeFileSync(path.join(c.dir, 'a.txt'), 'c'); c.git('commit', '-qam', 'fix: round'); r = c.run(...args('--since', checked)); assert.match(r.out, /cart-check-r2\.md/);
+  assert.match(fs.readFileSync(path.join(c.dir, '.pods/fast/cart-check-r2.md'), 'utf8'), /re-check[\s\S]*cart-report\.md[\s\S]*Only those two can block[\s\S]*MINOR/);
   assert.equal(c.data().items.cart.work.length, 1); assert.equal(c.run(...args('--since', '--help')).code, 1);
+});
+
+test('check: light work needs no second agent, unless the diff says it is more than light', () => {
+  const c = crew(); const base = c.git('rev-parse', 'HEAD'); const check = (id, from) => c.run('check', '--item', id, '--gravity', 'light', '--base', from, '--agent', 'claude', '--model', 'claude-opus-5', '--criteria', 'x');
+  fs.writeFileSync(path.join(c.dir, 'a.txt'), 'b'); fs.writeFileSync(path.join(c.dir, 'auth.md'), 'docs about auth'); c.git('add', 'a.txt', 'auth.md'); c.git('commit', '-qm', 'docs: x');
+  let r = c.run(...['check', '--item', 'a', '--gravity', 'light', '--base', base, '--agent', 'claude', '--criteria', 'x']); assert.equal(r.code, 0, r.err); assert.match(r.out, /no second agent/); assert.doesNotMatch(r.out, /worker-start/);
+  for (const [i, [file, text, want]] of [['src/refreshToken.ts', 'x', /Rated serious.*refreshToken[\s\S]*worker-start/], ['src/author.ts', 'x', /no second agent/], ['src/list.ts', 'x\n'.repeat(200), /Rated normal.*200 lines[\s\S]*worker-start/]].entries()) {
+    const from = c.git('rev-parse', 'HEAD'); fs.mkdirSync(path.join(c.dir, 'src'), { recursive: true }); fs.writeFileSync(path.join(c.dir, file), text); c.git('add', file); c.git('commit', '-qm', 'x'); r = check(`i${i}`, from); assert.match(r.out, want, file);
+  }
+  assert.equal(c.git('status', '--porcelain'), ''); // pods leaves nothing in the user's git status
+});
+
+test('starts small: a re-check costs less than the first check, and one family costs more only for critical work', () => {
+  const c = crew(); const base = c.git('rev-parse', 'HEAD'); const check = (...more) => c.run('check', '--item', 'A', '--gravity', 'serious', '--base', base, '--agent', 'claude', '--model', 'claude-opus-5', '--criteria', 'x', ...more).out;
+  fs.writeFileSync(path.join(c.dir, 'a.txt'), 'b'); c.git('commit', '-qam', 'x'); assert.match(check(), /gpt-6-sol --effort high/); const at = c.git('rev-parse', 'HEAD');
+  c.run('revise', '--item', 'A'); fs.writeFileSync(path.join(c.dir, 'a.txt'), 'c'); c.git('commit', '-qam', 'y'); assert.match(check('--since', at), /gpt-6-sol --effort medium/);
+  const one = crew({ agents: ['claude'] }); one.work('done', 'N', 'implementer', 'claude', 'claude-sonnet-5'); one.work('done', 'S', 'implementer', 'claude', 'claude-opus-5');
+  assert.deepEqual([one.pick('N', 'verifier', 'normal').model, one.pick('N', 'verifier', 'normal').effort], ['claude-sonnet-5', 'medium']); assert.equal(one.pick('S', 'verifier', 'serious').effort, 'high'); assert.equal(one.pick('S', 'verifier', 'critical').effort, 'xhigh');
 });

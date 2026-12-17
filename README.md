@@ -6,7 +6,7 @@
 
 [![skills.sh](https://skills.sh/b/ronhedwigzape/orca-pods)](https://skills.sh/ronhedwigzape/orca-pods)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
-![Version](https://img.shields.io/badge/version-1.15.0-green.svg)
+![Version](https://img.shields.io/badge/version-1.16.0-green.svg)
 ![Node](https://img.shields.io/badge/node-%E2%89%A518-339933.svg)
 ![Platforms](https://img.shields.io/badge/platform-macOS%20%7C%20Windows%20%7C%20Linux-lightgrey.svg)
 
@@ -19,13 +19,14 @@ npx skills add ronhedwigzape/orca-pods -g -y
 You can only hand work to agents when you can trust the result. Orca Pods adds that trust to Orca's
 built-in orchestration in two ways:
 
-1. **Every change is checked.** One agent builds it and tries it out. Another, ideally from a
-   different **model family**, then tries to break it, using your project's own checks.
+1. **Every change is checked, as much as it needs.** One agent builds it and tries it out. Unless the change
+   is light, another, ideally from a different **model family**, then tries to break it, using your project's
+   own checks.
 2. **Learns from its mistakes.** Repeated slips and your corrections become lint rules, types,
    tests or scripts. When only a written rule will do, it stays only if a before/after test shows
    it helps.
 
-Most work takes just those two agents. A bigger team joins for work that can be split up, or for critical
+Most work takes two agents at most. A bigger team joins for work that can be split up, or for critical
 changes. The model and effort are chosen per task, and the work goes on when an agent is missing, logged
 out or out of quota.
 
@@ -56,7 +57,7 @@ Opus, GPT Astra or Gemini Neon, and type what you want. See [Usage](#usage).
 
 ## Features
 
-- **Maker–checker pairs.** No agent approves its own work. A verifier from another model
+- **Maker–checker pairs.** No agent approves its own work; light changes are proven by tests instead. A verifier from another model
   family issues ACCEPT / REVISE / REJECT. For critical work, plans are critiqued and another agent
   writes the tests before the code.
 - **Cross-model-family checking.** Checkers run a different family (Anthropic, OpenAI,
@@ -64,7 +65,7 @@ Opus, GPT Astra or Gemini Neon, and type what you want. See [Usage](#usage).
 - **Just type what you want.** Pods reads the objective and the mode from your prompt, in any
   wording. You don't have to say "pods".
 - **Model and effort by gravity.** Each work item is rated light / normal / serious / critical,
-  which sets the minimum model tier and the effort. Failures retry with more effort, then a stronger model.
+  which sets the smallest model and effort that do the job. Only a failed check buys more of either.
 - **Verification-first.** A `setup` mode builds a deterministic pass/fail recipe and a
   feature map for your repo. Every implementer and verifier runs it and saves evidence.
 - **Guardrails over prose.** Repeated mistakes become lint rules, types, tests or verify
@@ -283,7 +284,7 @@ explicit: "use pods, critical", "no pods", "skip the plan" or "Resume from .pods
 
 | Mode | Pipeline | Use for |
 |---|---|---|
-| `quick` | the lead agent builds → one checker | small fixes, ≤ ~3 files |
+| `quick` | the lead agent builds and tries it out → one checker, unless it's light | small fixes, ≤ ~3 files |
 | `standard` | the lead agent builds → one checker. For work that splits into three or more independent items: plan → **your approval** → per item, in parallel: implement with tests → verify → full test run | normal features |
 | `critical` | plan ⇄ critique → **your approval** → per item: tests → implement → verify → final verify | auth, payments, data, architecture |
 | `setup` | builds `.pods/VERIFY.md` + `scripts/verify/*`, a feature map, and the first lint/boundary guardrails | once per repo, before the first real run |
@@ -299,7 +300,7 @@ expensive. Pods picks the smallest group that still gives an independent check:
 
 | Lane | Used for | Who works |
 |---|---|---|
-| **Fast** (default) | anything one agent can finish in a session, below critical | the agent you chat with builds; one agent from another model family checks |
+| **Fast** (default) | anything one agent can finish in a session, below critical | the agent you chat with builds; one agent from another model family checks, except for light work |
 | **Team** | three or more independent items that can be built at the same time, or critical work | the lead agent plans and merges; builders and checkers work in parallel |
 
 The fast lane has no plan approval, no extra worktrees and no report page: you get a short message with
@@ -335,7 +336,7 @@ To stop a run, tell the coordinator "stop the run".
 | `skills.json` | which skills workers used, and whether they helped |
 | `report.json`, `report.html` | the run's data, and the page made from it |
 | `GARDEN.md` | the gardening buffer |
-| `crew.json` | who is available, who failed and why, and who built what |
+| `crew.json`, `fast/` | local notes, never in your commits: who is available, who failed and why, and who built what |
 | `MAP.md` | a short map of the repo, reused by later runs |
 
 Commit `.pods/` with your code. It's the team's memory, and it travels between machines through git.
@@ -480,7 +481,8 @@ up to `maxParallelWorkers`.
 
 ### Rules it enforces
 
-- **No agent approves its own work.** Only the verifier's ACCEPT closes an item.
+- **No agent approves its own work.** Only the verifier's ACCEPT closes an item. Light changes need no
+  verdict: tests prove them, and you're told that no second agent looked.
 - **Checkers run a different model family than makers** whenever one is available.
   Two CLIs running the same model don't count. Where Orca records the model that actually ran,
   the coordinator checks it and repeats a check that fell back to the maker's family.
@@ -496,9 +498,22 @@ up to `maxParallelWorkers`.
 
 | Role | light | normal | serious | critical |
 |---|---|---|---|---|
-| implementer | cheap / low | fast / medium | strong / high | strong / high |
-| verifier | fast / medium | strong / medium | strong / high | strong / xhigh |
-| planner | – | strong / medium | strong / high | strong / high |
+| the checker | none | fast / medium | strong / high | strong / high |
+| the same checker, after a fix | – | fast / low | strong / medium | strong / medium |
+| implementer (team runs) | cheap / low | fast / medium | strong / medium | strong / high |
+| planner (team runs) | – | strong / medium | strong / medium | strong / high |
+
+**Start small, and spend more only on evidence.** When a check fails, the next try gets more effort, then a
+stronger model. Nothing gets the highest effort as a precaution, except critical work when only one model
+family is available. A checker also gets a rough limit on its steps, so it stops when the question is settled.
+
+**Light work has no second agent.** A renamed label or a docs fix is proven by your tests and by the agent
+using it, and pods tells you that nobody else checked it. A script reads the diff first: if it's larger than
+it sounded, or touches things like login, payments, migrations or release workflows, it gets a checker anyway.
+Want one regardless? Say "have it checked".
+
+**Your own chat** runs on the model and effort you pick, and it does most of the work in everyday runs. A
+strong model at **medium** effort is a good default. Raise it for a hard problem, not for every task.
 
 The full table is at the top of `skills/orca-pods/scripts/crew.mjs`. The doctor reads the models Orca lists on
 your machine and sorts them into tiers, taking the newest of each line:
@@ -532,8 +547,8 @@ family each runs, and which ones Orca has enabled. It then fills each role from 
 - **3+ families:** full diversity, and extra agents add parallel capacity.
 - **2 families:** makers and checkers alternate between them.
 - **Unknown family:** an agent whose model can't be identified never counts as a different family.
-- **1 family:** the checker is still a separate session, uses a stronger tier (for example,
-  Opus checks Sonnet) and higher effort, and must show executed test output. The report is flagged SINGLE-FAMILY MODE.
+- **1 family:** the checker is still a separate session, never uses a weaker
+  model than the maker's in team runs, and must show executed test output. The report is flagged SINGLE-FAMILY MODE.
 - **Cursor as a family switch:** with only one family installed, Cursor running a model
   from another family still gives you a cross-family checker.
 
@@ -573,6 +588,9 @@ Lauren Tan (pstack, and the GrokBot team's 11,000 PRs a month):
 | A map of the app | `setup` writes a feature map: each feature's names, how to reach it and its folder, so a vague report is enough |
 | Make the shortest path the right one | `setup` gives each feature one obvious place and one way to add it, most of all in new projects |
 | Fix the kitchen, not only the dish | one mistake gets fixed; the same one twice changes the project, so it can't happen again |
+| Agents find their own answers | they look in the code, its history, the issue and the logs, and ask only what you alone can know |
+| Scripts for mechanical work | the same edit in many places is made by a script, which is quicker, cheaper and the same everywhere |
+| Build for the least careful agent | `setup` checks whether agents could reach production data or keys, and proposes test ones |
 | Measure performance | measure, change one thing, measure again the same way |
 | Small, separate commits | one logical change each, so you can undo one without the rest |
 | Ban error-prone patterns | comments that justify workarounds trigger an automatic REVISE; lint messages point to the root-cause fix |
@@ -587,6 +605,7 @@ Lauren Tan (pstack, and the GrokBot team's 11,000 PRs a month):
 | Settle access first | a table of who may do what, approved by you before its tests are written; a reported risk must be fixed, checked or brought to you |
 | Keep noise away from workers | unfinished tests stay on their own branch, and the full test suite runs once, at the end |
 | Test with the real thing | code that depends on an outside library is checked with that library, not only a fake |
+| Tokens are an investment | as much checking as the change needs: none extra for light work, one checker for most, more only for critical work |
 | Review by sampling | the report tells you which hunks and artifacts to check first |
 
 **Left out on purpose:** agents that merge their own work, run around the clock, or start from chat

@@ -2,7 +2,7 @@
 name: orca-pods-worker
 description: Protocol for an agent started by an Orca Pods coordinator — any task spec beginning with [ORCA-PODS] ROLE (explorer, planner, plan-critic, test-writer, implementer, verifier, judge, verification-smith, guardrail-smith, scanner). Use together with Orca's own orchestration worker instructions whenever your task mentions orca-pods.
 ---
-<!-- orca-pods-version: 1.15.0 -->
+<!-- orca-pods-version: 1.16.0 -->
 
 # Orca Pods — Worker
 
@@ -16,7 +16,9 @@ This skill adds the pods *craft rules* and the *report format*.
 
 ## Protocol
 1. Read the header: ROLE, ITEM, GRAVITY, EFFORT (low = direct; medium = normal care;
-   high/xhigh = explore alternatives, test edge cases, double-check), and DOOR. If the
+   high/xhigh = explore alternatives, test edge cases, double-check), and DOOR.
+   EFFORT is a limit too: stop when the task is settled, and don't add checks, reading or polish nobody
+   asked for. If the
    work is graver than its GRAVITY says, report that instead of pressing on.
    **Never start pods yourself**, whatever the task wording suggests.
 2. **One task.** Stay in scope: only the files the spec allows. No drive-by
