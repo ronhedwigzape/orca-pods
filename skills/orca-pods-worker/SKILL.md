@@ -2,7 +2,7 @@
 name: orca-pods-worker
 description: Protocol for an agent started by an Orca Pods coordinator — any task spec beginning with [ORCA-PODS] ROLE (explorer, planner, plan-critic, test-writer, implementer, verifier, judge, verification-smith, guardrail-smith, scanner). Use together with Orca's own orchestration worker instructions whenever your task mentions orca-pods.
 ---
-<!-- orca-pods-version: 1.19.0 -->
+<!-- orca-pods-version: 1.20.0 -->
 
 # Orca Pods — Worker
 
@@ -95,7 +95,8 @@ This skill adds the pods *craft rules* and the *report format*.
 
 ## Role notes
 - **verifier:** The criteria are the truth, not the implementer's summary. Run
-  VERIFY.md yourself and read every diff line. Save artifacts to
+  VERIFY.md yourself and read every diff line. Look first for original tests that were changed or removed:
+  what they proved must still work, unless the criteria clearly ask for the opposite. Save artifacts to
   `.pods/artifacts/<item>/`. ACCEPT only with passing evidence you produced. REVISE =
   fixable, so list the issues in priority order with file:line and the output that proves each.
   What you only suspect goes under UNPROVEN and doesn't decide the verdict. REJECT = wrong

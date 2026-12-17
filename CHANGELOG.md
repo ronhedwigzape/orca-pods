@@ -4,6 +4,19 @@ All notable changes to this project are documented here. The format is based on
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project follows
 [Semantic Versioning](https://semver.org/).
 
+## [1.20.0] - 2026-12-18
+
+Both changes come from the 1.19.0 benchmark, where pods did worse than one agent.
+
+### Added
+- Original tests are protected. `crew.mjs check` stops when the work changed, removed or switched off a test that was
+  there before it. Going on needs `--tests-changed` with a reason from the request, and the checker judges that first.
+  Re-checks look at this too.
+
+### Changed
+- A checker stops at a fixed step and reports what it has. Waiting on a slow command counts as a step.
+- A checker starts no simulators, emulators or app builds unless `.pods/VERIFY.md` gives the command.
+
 ## [1.19.0] - 2026-12-18
 
 ### Added
@@ -319,6 +332,7 @@ Lessons from the reports of a real five-item run.
 - First release: coordinator and worker skills, maker–checker pipeline, per-task effort,
   vendor fallback, cross-platform installer with backup and uninstall, and the doctor.
 
+[1.20.0]: https://github.com/ronhedwigzape/orca-pods/releases/tag/v1.20.0
 [1.19.0]: https://github.com/ronhedwigzape/orca-pods/releases/tag/v1.19.0
 [1.18.0]: https://github.com/ronhedwigzape/orca-pods/releases/tag/v1.18.0
 [1.17.0]: https://github.com/ronhedwigzape/orca-pods/releases/tag/v1.17.0

@@ -174,3 +174,29 @@ test('starts small: a re-check costs less than the first check, and one family c
   const one = crew({ agents: ['claude'] }); one.work('done', 'N', 'implementer', 'claude', 'claude-sonnet-5'); one.work('done', 'S', 'implementer', 'claude', 'claude-opus-5');
   assert.deepEqual([one.pick('N', 'verifier', 'normal').model, one.pick('N', 'verifier', 'normal').effort], ['claude-sonnet-5', 'medium']); assert.equal(one.pick('S', 'verifier', 'serious').effort, 'high'); assert.equal(one.pick('S', 'verifier', 'critical').effort, 'xhigh');
 });
+
+test('check: an original test that was changed, removed or switched off stops the work until there is a reason', () => {
+  const c = crew(); const put = (f, text) => { fs.mkdirSync(path.dirname(path.join(c.dir, f)), { recursive: true }); fs.writeFileSync(path.join(c.dir, f), text); };
+  const old = { '__tests__/retry.test.ts': "it('retries', () => {\n  expect(watch).toBe(4);\n});\n", 'pkg/cart_test.go': 'func TestCart() {}\n', 'tests/README.md': 'how to run\n', 'src/latest.ts': 'a\n' };
+  for (const [f, t] of Object.entries(old)) put(f, t); c.git('add', '-A'); c.git('commit', '-qm', 'tests'); const base = c.git('rev-parse', 'HEAD');
+  const check = (...more) => c.run('check', '--item', 'gps', '--gravity', 'serious', '--base', base, '--agent', 'claude', '--model', 'claude-opus-5', '--criteria', 'Retry always works', ...more);
+  const commit = () => { c.git('add', '-A', '--', ':!.pods'); c.git('commit', '-qm', 'x'); return c.git('rev-parse', 'HEAD'); };
+
+  // More tests, new files, docs and code are fine.
+  put('__tests__/retry.test.ts', `${old['__tests__/retry.test.ts']}it('more', () => {});\n`); put('tests/new.test.ts', 'it()\n'); put('tests/README.md', 'new\n'); put('src/latest.ts', 'b\n'); const first = commit();
+  let r = check(); assert.equal(r.code, 0, r.err); const spec = (n) => fs.readFileSync(path.join(c.dir, `.pods/fast/gps-check${n}.md`), 'utf8');
+  assert.doesNotMatch(spec(''), /ORIGINAL TESTS/); assert.match(spec(''), /At step 35 at the latest/); assert.match(spec(''), /Do not start simulators/);
+
+  // A later fix rewrites one: the re-check sees it, although only the fix is new.
+  c.run('revise', '--item', 'gps'); put('__tests__/retry.test.ts', old['__tests__/retry.test.ts'].replace('4', '2')); const second = commit();
+  for (const args of [[], ['--tests-changed'], ['--tests-changed', '--json']]) { r = check('--since', first, ...args); assert.equal(r.code, 1); assert.match(r.err, /retry\.test\.ts[\s\S]*Put them back/); assert.doesNotMatch(r.err, /README|latest|new\.test/); }
+  assert.equal(c.data().items.gps.checks, 1);
+  r = check('--since', first, '--tests-changed', 'retry: the request wants one watcher'); assert.equal(r.code, 0, r.err);
+  assert.match(spec('-r2'), /original tests below,[\s\S]*ORIGINAL TESTS CHANGED: __tests__\/retry\.test\.ts\nThe maker says: retry: the request wants one watcher/); assert.doesNotMatch(spec('-r2'), /the way a user would/);
+
+  put('__tests__/retry.test.ts', old['__tests__/retry.test.ts']); fs.rmSync(path.join(c.dir, 'pkg/cart_test.go')); commit(); r = check('--since', second); assert.match(r.err, /cart_test\.go/); assert.doesNotMatch(r.err, /retry\.test/);
+  put('pkg/cart_test.go', old['pkg/cart_test.go']); put('__tests__/retry.test.ts', `${old['__tests__/retry.test.ts']}describe.skip('x', () => {});\n`); commit(); assert.match(check('--since', second).err, /retry\.test/);
+
+  put('__tests__/retry.test.ts', old['__tests__/retry.test.ts'].replace('4', '5')); commit(); const light = (...more) => c.run('check', '--item', 'small', '--gravity', 'light', '--base', base, '--agent', 'claude', '--criteria', 'x', ...more);
+  assert.equal(light().code, 1); assert.match(light('--tests-changed', 'new number in the request').out, /no second agent[\s\S]*which original tests you changed and why: __tests__\/retry/);
+});

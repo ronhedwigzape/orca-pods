@@ -2,7 +2,7 @@
 name: orca-pods
 description: Build software in Orca with a checked team of agents. Use inside Orca when the user's prompt asks to change a project in a way that deserves planning or an independent check - build or add a feature, fix a bug that isn't a tiny edit, refactor, migrate, anything touching auth, payments, data or releases - or asks to clean up the codebase, set up checks, or learn from past runs. The user does not need to say "pods", a mode or an objective; read them from the prompt. Also use for "orca-pods", "pods", "/orca-pods". Not for questions, explanations, tiny edits, a plain hand-off or "split this across agents" (Orca's orchestration skill), prompts naming another skill, "no pods", or a task spec headed [ORCA-PODS] (that is orca-pods-worker).
 ---
-<!-- orca-pods-version: 1.19.0 -->
+<!-- orca-pods-version: 1.20.0 -->
 
 # Orca Pods — Coordinator
 
@@ -102,7 +102,8 @@ You build it yourself, because you already know what the user wants.
    Several reports? Look for one shared cause before you fix any. Slow? Measure, change one thing, measure
    again the same way. The same edit in many places? Write a script that makes it, not each edit by hand. Follow the project's own instructions, as you would without pods: its steps, skills
    and commit format. Open at most two other skills, and only if they clearly fit. For a behavior change, write
-   the failing test first. Run the tests for what you touch while you work, then once the project's checks
+   the failing test first. **Tests that were there before you are promises:** never change or remove one to get
+   your work through, also when it blocks a fix for the checker. Then the fix is wrong, so find one that keeps both. Run the tests for what you touch while you work, then once the project's checks
    (`.pods/VERIFY.md` if it exists, else what its instructions, CI and package scripts name). **Then use the
    change yourself** the way a user would: the app, page, command or request, not only its tests
    (`.pods/FEATURES.md` says how to get there). Can't run it here? Say so at the end. Commit one logical change at
@@ -113,12 +114,13 @@ You build it yourself, because you already know what the user wants.
    It reads the diff. Light work needs no second agent, so it says you can finish; if the diff is bigger or
    touches something sensitive, it rates it higher and picks a checker. The user asked for a check? Rate it
    normal. Then load Orca's guide (`orca skills get orchestration`), run the `worker-start` line it printed,
-   and end your turn: Orca wakes you. Change no files meanwhile, because the checker works in the same folder.
+   and end your turn: Orca wakes you. It stops if you changed an original test: put it back, or use
+   `--tests-changed` if the user's own request makes that test wrong. Change no files meanwhile, because the checker works in the same folder.
 5. **Act on the verdict** in its report. ACCEPT → finish. REVISE → `crew.mjs revise --item <id>`; fix it
    yourself, commit, then run `check` again with `--since <the commit that was checked>`, so that it looks
    only at the fixes. MINOR findings don't need a round: list them at the end. A checker that fails or stops → `team.md` "When a worker fails".
 6. **Finish** with a short message: what the user can now do, the branch to merge, who checked it and the
-   deciding evidence, what nobody could run, open risks, and older bugs found. No RUN.md and no report page.
+   deciding evidence, original tests you changed and why, what nobody could run, open risks, and older bugs found. No RUN.md and no report page.
    Log a cause the checker found, or a correction from the user, when it could happen again (`learning.md`).
    Nothing in the project runs the app for agents? Offer `setup` once: it pays back in every later run.
 

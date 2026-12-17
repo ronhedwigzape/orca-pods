@@ -6,7 +6,7 @@
 
 [![skills.sh](https://skills.sh/b/ronhedwigzape/orca-pods)](https://skills.sh/ronhedwigzape/orca-pods)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
-[![Version](https://img.shields.io/badge/version-1.19.0-green.svg)](https://github.com/ronhedwigzape/orca-pods/releases)
+[![Version](https://img.shields.io/badge/version-1.20.0-green.svg)](https://github.com/ronhedwigzape/orca-pods/releases)
 ![Node](https://img.shields.io/badge/node-%E2%89%A518-339933.svg)
 ![Platforms](https://img.shields.io/badge/platform-macOS%20%7C%20Windows%20%7C%20Linux-lightgrey.svg)
 
@@ -538,8 +538,12 @@ up to `maxParallelWorkers`.
 - **Workers don't run interactive skills.** Brainstorming and grilling skills are for the
   coordinator's brief, while you're present. A worker's spec is the approved design.
 - **Tests come before code**, and for critical items from a different agent. Nobody may delete, skip or weaken tests.
+  In the fast lane a script checks this: if a test from before the work was changed or removed, the check doesn't
+  start without a reason from your request, and the checker judges that reason first.
 - **The verifier trusts evidence, not reports.** It runs the suite itself and reads the diff
   against the original acceptance criteria.
+- **Checks have a limit.** A checker gets a number of steps, then reports what it has. It starts no phone simulators
+  or app builds unless your `.pods/VERIFY.md` gives the command, and says what it didn't run.
 - **Revision loops are capped.** After 2 REVISE rounds the coordinator asks you.
 - **`main` is never touched.** Everything lands on `pods/<slug>`, and you merge it.
 

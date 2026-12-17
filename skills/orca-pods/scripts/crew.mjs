@@ -4,7 +4,7 @@
 //
 //   node crew.mjs start                                    once per run, on its branch: who is available
 //   node crew.mjs check  --item A1 --gravity normal --base <sha> --agent claude --model <id>
-//                        --tests "npm test -- cart" --criteria "…" [--since <sha>]
+//                        --tests "npm test -- cart" --criteria "…" [--since <sha>] [--tests-changed "<why>"]
 //                        you built it yourself: picks the checker and writes its task, ready to start
 //   node crew.mjs pick   --item A1 --role implementer --gravity serious
 //   node crew.mjs done   --item A1 --role implementer --agent codex --model <id>
@@ -217,6 +217,15 @@ function summary(d) {
   return [...out, ...d.warnings.map((w) => `! ${w}`)].join('\n');
 }
 
+// Tests that existed before this work and were changed or removed since `base`. New tests and added lines are
+// fine, unless the added line switches a test off.
+const TEST_FILE = /(^|\/)(__tests__|__snapshots__|tests?|specs?|e2e|cypress)\/|[._-](test|spec)s?\.\w+$|(^|\/)test_[^/]+\.py$|(Test|Tests|Spec)\.(java|kt|cs|swift|php|scala)$/;
+const SWITCHED_OFF = /^\+.*(\.(skip|only|todo)\b|^\+\s*(xit|xdescribe|xtest|fit|fdescribe)\(|@(Disabled|Ignore)\b|mark\.(skip|xfail)|\bt\.Skip)/m;
+function changedTests(base, head) {
+  const list = git(REPO, 'diff', '--numstat', '-z', '--no-renames', '--diff-filter=MD', base, head).split('\0').map((l) => l.split('\t')).filter((x) => x.length === 3 && TEST_FILE.test(x[2]) && !/\.mdx?$/i.test(x[2]));
+  return list.filter(([, removed, file]) => removed !== '0' || SWITCHED_OFF.test(git(REPO, 'diff', '-U0', base, head, '--', file))).map(([, , file]) => file);
+}
+
 // What to do about each reason. `out` says what stops being offered, and for how long.
 const LATER = (m) => () => NOW + m * MIN;
 const REASONS = {
@@ -248,23 +257,28 @@ const commands = {
     for (const c of [base, since].filter(Boolean)) if (c.startsWith('-') || !git(REPO, 'rev-parse', '--verify', `${c}^{commit}`)) fail(`${c} isn't a commit here.`);
     if (git(REPO, 'status', '--porcelain').split('\n').some((l) => l && !l.slice(2).trim().startsWith('.pods/'))) fail('Commit your work first: the checker looks at commits.');
     const head = git(REPO, 'rev-parse', 'HEAD'); if (head === git(REPO, 'rev-parse', `${since || base}^{commit}`)) fail(`Nothing was committed after ${since || base}.`);
+    // Measured from the start of the work, also in a re-check: a fix can break a promise that held before it.
+    const rewritten = changedTests(base, head); const why = (opt('--tests-changed') || '').trim();
+    if (rewritten.length && (!why || why.startsWith('--'))) fail(`This work changes or removes tests that were there before it:\n${rewritten.map((f) => `- ${f}`).join('\n')}\nThey say what already worked. See what you changed: git diff ${base} -- <file>\nPut them back, and fix the code so that they pass. Only if the user's request makes one wrong, run this again with --tests-changed "<test: which part of the request makes it wrong>", and tell the user at the end.`);
     if (g === 'light') {
       const more = notLight([`${base}..${head}`]);
-      if (!more) { it.selfChecked = true; say(`${id}: light, so no second agent. Finish if the project's checks pass and you used the change yourself; otherwise fix that first. Tell the user: "checked by tests, not by a second agent".`); end(d); }
+      if (!more) { it.selfChecked = true; say(`${id}: light, so no second agent. Finish if the project's checks pass and you used the change yourself; otherwise fix that first. Tell the user: "checked by tests, not by a second agent"${rewritten.length ? `, and which original tests you changed and why: ${rewritten.join(', ')}` : ''}.`); end(d); }
       g = it.gravity = more.gravity; say(`Rated ${g}, not light: ${more.why}.`);
     }
     const w = maker(d); if (!it.work.some((x) => x.role === 'implementer' && x.agent === w.agent && x.model === w.model)) it.work.push({ role: 'implementer', ...w, lead: true, at: NOW });
     it.lead = true; const p = pick(d, id, 'verifier', g, Boolean(since)); if (p.nobody) { say(nobody(d, p)); end(d, 3); }
     it.checks = (it.checks || 0) + 1; const round = it.checks > 1 ? `-r${it.checks}` : ''; const spec = `.pods/fast/${id}-check${round}.md`; const report = `.pods/fast/${id}-report${round}.md`;
-    const steps = since ? 12 : g === 'normal' ? 15 : 25;
+    const steps = since ? 12 : g === 'normal' ? 15 : 25; const last = Math.round(steps * 1.4);
     const depth = { normal: 'Read the diff, run the tests, then try the two or three ways it is most likely to break, beyond the criteria.',
       serious: 'Spend most of your effort trying to break it: odd input, wrong order, repeats, two at once, failures halfway, who may see or do what, and the code that calls it.' }; depth.critical = depth.serious;
     const text = [`[ORCA-PODS] ROLE: verifier  ITEM: ${id}  GRAVITY: ${g}  EFFORT: ${p.depth}  DOOR: ${g === 'critical' ? 'one-way' : 'two-way'}`,
       'Use the orca-pods-worker skill. One task, in scope, this session only. Change no product code: you may add tests and your report.', `REPORT: ${report}`, `TESTS: ${tests}`, '',
       'Criteria, which are the source of truth:', criteria, '',
-      since ? `This is a re-check. Look at: git diff ${since}..${head}. Are the findings in the previous report (.pods/fast/${id}-report${it.checks > 2 ? `-r${it.checks - 1}` : ''}.md) really fixed, and did the fixes break anything that worked? Only those two can block now. Anything else you notice goes under MINOR.` : `Look at: git diff ${base}..${head}`,
-      since ? '' : depth[g], 'If behavior changed and it can run here, also use it the way a user would (.pods/VERIFY.md, scripts/verify and .pods/FEATURES.md if they exist). Say what you could not run.', 'Start with the diff. Open other files only to settle a question, and do several reads or commands in one step. Stop when the criteria and these attempts are settled.',
-      `Plan for about ${steps} steps. Go past that only to finish a finding you are already onto. Open a skill only if the project requires it for a review.`,
+      since ? `This is a re-check. Look at: git diff ${since}..${head}. Are the findings in the previous report (.pods/fast/${id}-report${it.checks > 2 ? `-r${it.checks - 1}` : ''}.md) really fixed, and did the fixes break anything that worked? Only those two${rewritten.length ? ', and the original tests below,' : ''} can block now. Anything else you notice goes under MINOR.` : `Look at: git diff ${base}..${head}`,
+      ...(rewritten.length ? ['', `ORIGINAL TESTS CHANGED: ${rewritten.join(', ')}`, `The maker says: ${why}`, `Judge this first, and don't take the maker's word for it. Compare: git diff ${base}..${head} -- <file>. What the old test proved must still work for the user, unless the criteria clearly ask for the opposite. A test that was only moved, or that checks the same thing in a new way, is fine. Anything else is REVISE, also when the new behavior fixes another finding.`, ''] : []),
+      since ? '' : depth[g], since ? '' : 'If behavior changed and one command gets you there (a page, request or CLI, or what .pods/VERIFY.md says), also use it the way a user would.',
+      'Do not start simulators, emulators, devices or app builds, unless .pods/VERIFY.md gives the command. Trying the app there is not your job, whatever the project says about releases: write it down as not run.', 'Start with the diff. Open other files only to settle a question, and do several reads or commands in one step. Stop when the criteria and these attempts are settled.',
+      `Plan for about ${steps} steps. At step ${last} at the latest, stop and write the report: what isn't settled goes under UNPROVEN. Waiting counts as a step, so give a slow command a long timeout and wait once, instead of looking again every second. Open a skill only if the project requires it for a review.`,
       'Commit only tests that pass. Everything else you write (report, logs, evidence, tests that show a problem) goes in .pods/fast/ and nowhere else, uncommitted.',
       ...p.flags.filter((f) => /FAMILY|MAKER|BELOW/.test(f)).map((f) => `Note: ${f}`), '',
       'VERDICT: ACCEPT | REVISE | REJECT, then each finding with file:line, how to reproduce it and the output you got. What you only suspect goes under UNPROVEN.',
