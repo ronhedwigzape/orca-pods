@@ -1,0 +1,139 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { spawnSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
+
+const SCRIPTS = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'skills', 'orca-pods', 'scripts');
+const E = ['low', 'medium', 'high', 'xhigh', 'max'];
+const tiers = (family, ids) => Object.fromEntries(Object.entries(ids).map(([t, id]) => [t, { id, family, efforts: E }]));
+const ALL = {
+  claude: ['anthropic', { cheap: 'claude-haiku-5', fast: 'claude-sonnet-5', strong: 'claude-opus-5', top: 'claude-fable-5' }],
+  codex: ['openai', { cheap: 'gpt-6-luna', fast: 'gpt-6-terra', strong: 'gpt-6-sol', top: 'gpt-6-astra' }],
+  antigravity: ['google', { fast: 'gemini-4-hydrogen', strong: 'gemini-4-neon', top: 'gemini-4-carbon' }],
+};
+const doctor = (names, more = {}) => ({ available: Object.fromEntries(names.map((n) => [n, true])), families: Object.fromEntries(names.map((n) => [n, ALL[n]?.[0] || 'unknown'])),
+  tiers: Object.fromEntries(names.filter((n) => ALL[n]).map((n) => [n, tiers(...ALL[n])])), modelChoices: {}, models: {}, warnings: [], orca: { orchestration: true }, ...more });
+const HOUR = 36e5; const win = (usedPercent, h = 1) => ({ usedPercent, resetsAt: Date.now() + h * HOUR });
+function crew({ agents = ['claude', 'codex', 'antigravity'], more, limits = {} } = {}) {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'pods-crew-')); const conf = fs.mkdtempSync(path.join(os.tmpdir(), 'pods-crew-conf-'));
+  const git = (...a) => { const r = spawnSync('git', ['-c', 'user.name=Rider', '-c', 'user.email=r@example.invalid', ...a], { cwd: dir, encoding: 'utf8' }); assert.equal(r.status, 0, r.stderr); return r.stdout.trim(); };
+  git('init', '-q', '-b', 'pods/x'); fs.writeFileSync(path.join(dir, 'a.txt'), 'a'); git('add', '-A'); git('commit', '-q', '-m', 'start');
+  const set = (l) => fs.writeFileSync(path.join(conf, 'acc.json'), JSON.stringify({ result: { rateLimits: l } })); set(limits);
+  fs.writeFileSync(path.join(conf, 'doc.json'), JSON.stringify(doctor(agents, more)));
+  const run = (...a) => { const r = spawnSync(process.execPath, [path.join(SCRIPTS, 'crew.mjs'), ...a, '--dir', dir], { encoding: 'utf8', env: { ...process.env, ORCA_PODS_DOCTOR: path.join(conf, 'doc.json'), ORCA_PODS_ACCOUNTS: path.join(conf, 'acc.json') } }); return { code: r.status, out: r.stdout, err: r.stderr }; };
+  const pick = (item, role, gravity) => { const r = run('pick', '--item', item, '--role', role, ...(gravity ? ['--gravity', gravity] : []), '--json'); return { ...JSON.parse(r.out), code: r.code }; };
+  const work = (verb, item, role, agent, model, ...rest) => run(verb, '--item', item, '--role', role, '--agent', agent, '--model', model, ...rest);
+  const file = path.join(dir, '.pods/crew.json');
+  return { dir, git, run, pick, work, set, data: () => JSON.parse(fs.readFileSync(file, 'utf8')), write: (d) => fs.writeFileSync(file, JSON.stringify(d)) };
+}
+
+test('picks the right tier, and a checker from another family', () => {
+  const c = crew(); const p = c.pick('A', 'implementer', 'serious'); assert.deepEqual([p.agent, p.model, p.effort], ['codex', 'gpt-6-sol', 'high']);
+  c.work('done', 'A', 'implementer', 'codex', 'gpt-6-sol'); const v = c.pick('A', 'verifier'); assert.deepEqual([v.agent, v.family, v.flags], ['claude', 'anthropic', []]);
+  assert.equal(c.pick('B', 'implementer', 'light').effort, 'high'); // Luna needs at least high
+});
+
+test('sees an empty quota before it fails, and forgets it after the reset', () => {
+  const c = crew({ limits: { codex: { session: win(100), weekly: win(16, 90) } } });
+  assert.equal(c.pick('A', 'implementer', 'normal').agent, 'claude'); assert.match(c.run('status').out, /codex.*OUT \(quota, until/);
+  c.set({ codex: { session: win(100, -1), weekly: win(16, 90) } }); const d = c.data(); d.quotaAt = 0; d.quota.codex.until = Date.now() - 1; c.write(d);
+  assert.equal(c.pick('A', 'implementer').agent, 'codex');
+});
+
+test('an almost empty agent comes last, and says so when it is the only one', () => {
+  assert.equal(crew({ limits: { codex: { session: win(95) } } }).pick('A', 'implementer', 'normal').agent, 'claude');
+  assert.match(crew({ agents: ['codex'], limits: { codex: { session: win(95) } } }).pick('A', 'implementer', 'normal').flags.join(), /LOW-QUOTA/);
+});
+
+test('when every other agent is out, Gemini finishes and checks, and the run says that it is one family', () => {
+  const c = crew(); c.pick('A', 'implementer', 'serious');
+  c.work('failed', 'A', 'implementer', 'codex', 'gpt-6-sol', '--reason', 'quota', '--unfinished');
+  const r = c.work('failed', 'A', 'implementer', 'claude', 'claude-opus-5', '--reason', 'auth', '--unfinished');
+  assert.equal(r.code, 0); assert.match(r.out, /antigravity \(google, strong\).*gemini-4-neon/); assert.match(r.out, /handoff --item A/);
+  c.work('done', 'A', 'implementer', 'antigravity', 'gemini-4-neon');
+  const v = c.pick('A', 'verifier'); assert.equal(v.agent, 'antigravity'); assert.equal(v.effort, 'xhigh'); assert.match(v.flags.join(), /SINGLE-FAMILY/);
+});
+
+test('a checker differs from everyone who built the item, also from those who stopped halfway', () => {
+  const c = crew(); c.pick('A', 'implementer', 'normal'); c.work('failed', 'A', 'implementer', 'codex', 'gpt-6-terra', '--reason', 'crash', '--unfinished');
+  c.work('done', 'A', 'implementer', 'claude', 'claude-sonnet-5'); assert.equal(c.pick('A', 'verifier').family, 'google');
+});
+
+test('each reason gets its own answer', () => {
+  const c = crew(); const f = (item, reason, ...rest) => c.work('failed', item, 'implementer', 'codex', 'gpt-6-sol', '--reason', reason, ...rest);
+  let r = f('E', 'environment'); assert.match(r.out, /Any model would fail/); assert.match(r.out, /codex/); // same agent may go again
+  r = f('R', 'refused'); assert.equal(r.code, 3); assert.match(r.out, /Do not pass it to another model/); assert.doesNotMatch(r.out, /--agent/);
+  r = f('S', 'spec'); assert.match(r.out, /Fix the spec/);
+  r = f('C', 'crash'); assert.match(r.out, /claude/); assert.equal(c.pick('D', 'implementer', 'normal').agent, 'codex'); // out for C only
+  r = f('D', 'start'); assert.match(r.out, /out for this run/); assert.equal(c.pick('Z', 'implementer', 'normal').agent, 'claude');
+  assert.equal(f('X', 'because').code, 1);
+});
+
+test('a missing model moves to the next one on the same agent', () => {
+  const c = crew({ more: { modelChoices: { codex: [{ id: 'gpt-5-sol', efforts: E }] } } });
+  assert.match(c.work('failed', 'A', 'implementer', 'codex', 'gpt-6-sol', '--reason', 'model').out, /gpt-6-sol|gpt-6-terra/); // normal work uses terra anyway
+  assert.equal(c.pick('A', 'implementer', 'serious').model, 'gpt-5-sol');
+});
+
+test('a short limit ends by itself, and signing in again brings an agent back', () => {
+  const c = crew(); c.work('failed', 'A', 'implementer', 'codex', 'gpt-6-sol', '--reason', 'rate-limit', '--until', '5');
+  assert.equal(c.pick('B', 'implementer', 'normal').agent, 'claude'); const d = c.data(); d.out[0].until = Date.now() - 1; c.write(d); assert.equal(c.pick('B', 'implementer').agent, 'codex');
+  c.work('failed', 'C', 'implementer', 'codex', 'gpt-6-sol', '--reason', 'auth'); assert.equal(c.pick('B', 'implementer').agent, 'claude'); c.run('back', '--agent', 'codex'); assert.equal(c.pick('B', 'implementer').agent, 'codex');
+});
+
+test('rejected work gets more effort, then a stronger model from another family, then the user', () => {
+  const c = crew(); c.pick('A', 'implementer', 'normal'); c.work('done', 'A', 'implementer', 'codex', 'gpt-6-terra');
+  assert.match(c.run('revise', '--item', 'A').out, /gpt-6-terra --effort high/);
+  assert.match(c.run('revise', '--item', 'A').out, /claude-opus-5/);
+  const r = c.run('revise', '--item', 'A'); assert.equal(r.code, 3); assert.match(r.out, /ask the user/);
+});
+
+test('only weaker models left: normal work goes on with a warning, critical work waits for the user', () => {
+  const c = crew({ agents: ['opencode'] }); const p = c.pick('A', 'implementer', 'serious'); assert.equal(p.agent, 'opencode'); assert.match(p.flags.join(), /BELOW-TIER/);
+  const r = c.pick('B', 'implementer', 'critical'); assert.equal(r.code, 3); assert.match(r.message, /too weak for critical/);
+});
+
+test('nobody left: says who is back first, and how to resume', () => {
+  const c = crew({ limits: { codex: { session: win(100, 2) }, claude: { session: win(100, 1) }, antigravity: { weekly: win(100, 50) } } });
+  const r = c.pick('A', 'implementer', 'normal'); assert.equal(r.code, 3); assert.match(r.message, /First back: claude/); assert.match(r.message, /Resume from \.pods\/RUN\.md/);
+});
+
+test('three failures on one item stop and ask the user', () => {
+  const c = crew(); c.pick('A', 'implementer', 'normal');
+  for (const [a, m] of [['codex', 'gpt-6-sol'], ['claude', 'claude-opus-5']]) assert.equal(c.work('failed', 'A', 'implementer', a, m, '--reason', 'start').code, 0);
+  assert.equal(c.work('failed', 'A', 'implementer', 'antigravity', 'gemini-4-neon', '--reason', 'start').code, 3);
+});
+
+test('work done by other models is recognized from its commits and still checked by someone else', () => {
+  const c = crew(); const base = c.git('rev-parse', 'HEAD'); fs.writeFileSync(path.join(c.dir, 'a.txt'), 'b');
+  c.git('commit', '-qam', 'feat: x\n\nCo-authored-by: Claude Opus <noreply@anthropic.com>');
+  assert.match(c.run('adopt', '--item', 'A', '--gravity', 'normal', '--range', `${base}..HEAD`).out, /work by anthropic[\s\S]*codex \(openai/);
+  fs.writeFileSync(path.join(c.dir, 'a.txt'), 'c'); c.git('commit', '-qam', 'fix: y');
+  assert.match(c.run('adopt', '--item', 'B', '--range', 'HEAD~1..HEAD').out, /not stated|unknown[\s\S]*UNKNOWN-MAKER/);
+});
+
+test('the takeover note shows the unfinished work', () => {
+  const c = crew(); const base = c.git('rev-parse', 'HEAD'); fs.writeFileSync(path.join(c.dir, 'a.txt'), 'b'); c.git('commit', '-qam', 'half of it'); fs.writeFileSync(path.join(c.dir, 'new.txt'), 'x');
+  c.work('failed', 'A', 'implementer', 'codex', 'gpt-6-sol', '--reason', 'quota', '--unfinished', '--note', 'tests 3 of 5 pass');
+  const r = c.run('handoff', '--item', 'A', '--base', base).out; for (const want of [/half of it/, /new\.txt/, /tests 3 of 5 pass/, /pods\/x/, /don't start over/]) assert.match(r, want);
+});
+
+test('adapts when pods is updated during a run, or when the run is older than crew.json', () => {
+  const c = crew(); c.work('done', 'A', 'implementer', 'codex', 'gpt-6-sol'); const d = c.data(); d.version = '1.0.0'; c.write(d);
+  const r = c.run('status'); assert.match(r.err, /changed from 1\.0\.0[\s\S]*Re-read SKILL\.md/); assert.match(r.out, /A .*implementer codex/); assert.equal(c.run('status').err, '');
+  const old = crew(); fs.mkdirSync(path.join(old.dir, '.pods')); fs.writeFileSync(path.join(old.dir, '.pods/RUN.md'), '# Run'); assert.match(old.run('status').err, /older version/);
+});
+
+test('a new run on another branch starts clean; the same branch keeps its records', () => {
+  const c = crew(); c.run('start'); c.work('done', 'A', 'implementer', 'codex', 'gpt-6-sol'); c.run('start'); assert.ok(c.data().items.A);
+  c.git('switch', '-q', '-c', 'pods/y'); c.run('start'); assert.deepEqual(c.data().items, {});
+});
+
+test('part.mjs prints only the sections asked for', () => {
+  const part = (...a) => spawnSync(process.execPath, [path.join(SCRIPTS, 'part.mjs'), ...a], { encoding: 'utf8' });
+  const r = part('modes.md', 'quick'); assert.equal(r.status, 0); assert.match(r.stdout, /^## quick/); assert.doesNotMatch(r.stdout, /## critical/);
+  assert.equal(part('modes.md', 'nope').status, 1); assert.equal(part('../x.md', 'a').status, 1);
+});

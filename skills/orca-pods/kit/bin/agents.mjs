@@ -62,3 +62,30 @@ export function orcaAgents() {
 export const SKILLS = ['orca-pods', 'orca-pods-worker'];
 export const MARK_START = '<!-- orca-pods:start -->';
 export const MARK_END = '<!-- orca-pods:end -->';
+
+// Model family from a model id or "provider/model" string.
+export function familyOf(id = '') {
+  const s = id.toLowerCase();
+  if (/anthropic|claude|opus|sonnet|haiku|fable/.test(s)) return 'anthropic';
+  if (/openai|gpt|codex|\bo\d/.test(s)) return 'openai';
+  if (/google|gemini/.test(s)) return 'google';
+  if (/xai|grok/.test(s)) return 'xai';
+  if (/composer|cursor/.test(s)) return 'cursor';
+  const other = s.match(/deepseek|qwen|glm|kimi|mistral|llama|minimax/);
+  return other ? other[0] : 'unknown';
+}
+
+// Which tier a listed model suits. Known model lines first, then the provider's own description.
+export function tierOf(id, desc = '') {
+  const s = id.toLowerCase();
+  if (/orchestrator/.test(s)) return null; // runs its own team
+  // From each vendor's own model guidance, December 2026 (README, Model and effort).
+  if (/fable|carbon|astra/.test(s)) return 'top';
+  if (/opus|neon|\bsol\b/.test(s)) return 'strong';
+  if (/sonnet|hydrogen|terra/.test(s)) return 'fast';
+  if (/haiku|luna/.test(s)) return 'cheap';
+  if (/affordable|easier|simpler|quick/i.test(desc)) return 'cheap';
+  if (/balanced|everyday/i.test(desc)) return 'fast';
+  if (/most capable|frontier|complex|toughest/i.test(desc)) return 'strong';
+  return null;
+}

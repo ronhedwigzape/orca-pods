@@ -1,0 +1,270 @@
+#!/usr/bin/env node
+// Orca Pods crew. Knows which agents and models are available, who is out and until when, and who
+// built what. Picks the best one for a role, also after a failure. Only the coordinator runs it.
+//
+//   node crew.mjs start                                    once per run, on its branch: who is available
+//   node crew.mjs pick   --item A1 --role implementer --gravity serious
+//   node crew.mjs done   --item A1 --role implementer --agent codex --model <id>
+//   node crew.mjs revise --item A1                         the checker said REVISE or REJECT
+//   node crew.mjs failed --item A1 --role implementer --agent codex --model <id> --reason quota
+//                        [--until <ISO time or minutes>] [--note "<what happened>"] [--unfinished]
+//   node crew.mjs adopt  --item A1 [--range A..B | --by <agent or model>]   work that pods didn't do
+//   node crew.mjs handoff --item A1 [--worktree <path>] [--base <sha>]      the next worker's TAKEOVER
+//   node crew.mjs status                                   where the run stands; also to resume it
+//   node crew.mjs back   --agent codex                     it works again (signed in, quota added)
+//
+// Reasons: quota, rate-limit, auth, model, start, crash, stuck, context, environment, spec, refused.
+// Options: --dir <repo> (default: current folder), --json. Data: .pods/crew.json.
+// Exit codes: 0 fine, 1 wrong use, 3 nobody can do it now: follow the printed line.
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { spawnSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
+import { ORCA, familyOf, tierOf } from '../kit/bin/agents.mjs';
+
+const HERE = path.dirname(fileURLToPath(import.meta.url));
+const [command, ...args] = process.argv.slice(2);
+const has = (n) => args.includes(n);
+const opt = (n) => { const i = args.indexOf(n); return i >= 0 ? args[i + 1] : undefined; };
+const fail = (m, code = 1) => { console.error(m); process.exit(code); };
+const need = (n) => { const v = opt(n); if (!v || v.startsWith('--')) fail(`Missing ${n}.`); return v; };
+const REPO = path.resolve(opt('--dir') || '.'); const PODS = path.join(REPO, '.pods'); const FILE = path.join(PODS, 'crew.json');
+const JSON_OUT = has('--json'); const MIN = 6e4; const NOW = Date.now();
+
+const TIERS = ['cheap', 'fast', 'strong', 'top']; const EFFORTS = ['low', 'medium', 'high', 'xhigh'];
+const GRAVITY = ['light', 'normal', 'serious', 'critical'];
+const ORDER = {
+  explore: ['antigravity', 'codex', 'claude', 'opencode', 'cursor', 'gemini'], plan: ['claude', 'codex', 'antigravity', 'cursor', 'opencode', 'gemini'],
+  critic: ['codex', 'antigravity', 'cursor', 'opencode', 'claude', 'gemini'], tests: ['claude', 'antigravity', 'cursor', 'opencode', 'codex', 'gemini'],
+  build: ['codex', 'claude', 'antigravity', 'cursor', 'opencode', 'gemini'],
+};
+const same = (v) => [v, v, v, v];
+// order, then tier/effort for light, normal, serious and critical work
+const ROLES = {
+  explorer: ['explore', ['cheap/low', 'cheap/low', 'fast/medium', 'fast/medium']], scanner: ['explore', ['cheap/low', 'cheap/low', 'fast/medium', 'fast/medium']],
+  planner: ['plan', ['strong/medium', 'strong/medium', 'strong/high', 'strong/high']], 'plan-critic': ['critic', ['fast/medium', 'fast/medium', 'strong/medium', 'strong/high']],
+  'test-writer': ['tests', ['fast/medium', 'fast/medium', 'fast/high', 'strong/high']], implementer: ['build', ['cheap/low', 'fast/medium', 'strong/high', 'strong/high']],
+  verifier: ['plan', ['fast/medium', 'strong/medium', 'strong/high', 'strong/xhigh']], judge: ['plan', ['fast/medium', 'strong/medium', 'strong/high', 'strong/xhigh']],
+  'verification-smith': ['plan', same('strong/medium')], 'guardrail-smith': ['build', same('strong/medium')],
+};
+const MAKERS = ['implementer', 'verification-smith', 'guardrail-smith', 'outside'];
+// Whose work a role must be independent of
+const CHECKS = { verifier: MAKERS, judge: MAKERS, 'plan-critic': ['planner'] };
+
+const version = () => /orca-pods-version:\s*([\d.]+)/.exec(fs.readFileSync(path.join(HERE, '..', 'SKILL.md'), 'utf8'))?.[1] || 'unknown';
+const clock = (t) => new Date(t).toLocaleString('en-US', { weekday: 'short', hour: 'numeric', minute: '2-digit' });
+const git = (cwd, ...a) => { const r = spawnSync('git', a, { cwd, encoding: 'utf8', maxBuffer: 1e8 }); return r.status === 0 ? r.stdout.trim() : ''; };
+function save(d) { fs.mkdirSync(PODS, { recursive: true }); const tmp = `${FILE}.tmp`; fs.writeFileSync(tmp, `${JSON.stringify(d, null, 1)}\n`); fs.renameSync(tmp, FILE); }
+
+// Percent used per agent, from Orca. Never keeps or prints account details.
+function readQuota() {
+  let j; try {
+    j = process.env.ORCA_PODS_ACCOUNTS ? JSON.parse(fs.readFileSync(process.env.ORCA_PODS_ACCOUNTS, 'utf8'))
+      : JSON.parse(spawnSync(ORCA, ['account', 'list', '--json'], { encoding: 'utf8', timeout: 20000, shell: process.platform === 'win32' }).stdout);
+  } catch { return {}; }
+  const limits = (j.result || j).rateLimits || {}; const out = {};
+  for (const [agent, key] of Object.entries({ claude: 'claude', codex: 'codex', antigravity: 'antigravity', cursor: 'cursor', opencode: 'opencodeGo', gemini: 'gemini' })) {
+    const open = ['session', 'weekly', 'monthly'].map((w) => limits[key]?.[w]).filter((w) => w && Number.isFinite(w.usedPercent) && !(w.resetsAt <= NOW));
+    if (!open.length) continue;
+    const full = open.filter((w) => w.usedPercent >= 100);
+    out[agent] = { used: Math.round(Math.max(...open.map((w) => w.usedPercent))), until: full.length ? Math.max(...full.map((w) => w.resetsAt || NOW + 60 * MIN)) : null };
+  }
+  return out;
+}
+function look(d) {
+  let r; try {
+    r = process.env.ORCA_PODS_DOCTOR ? JSON.parse(fs.readFileSync(process.env.ORCA_PODS_DOCTOR, 'utf8'))
+      : JSON.parse(spawnSync(process.execPath, [path.join(HERE, '../kit/bin/pods-doctor.mjs'), '--json'], { encoding: 'utf8', timeout: 180000, maxBuffer: 1e8 }).stdout);
+  } catch { fail('The doctor gave no answer. Run kit/bin/pods-doctor.mjs to see why.'); }
+  d.agents = {};
+  for (const [name, ok] of Object.entries(r.available)) {
+    if (!ok) continue;
+    const options = []; const add = (id, tier, m = {}) => { if (id && tier && !options.some((o) => o.id === id)) options.push({ id, tier, family: m.family || familyOf(id), efforts: m.efforts || [], ...(m.minEffort || /luna/i.test(id) ? { minEffort: 'high' } : {}) }); };
+    for (const tier of TIERS) { const m = r.tiers?.[name]?.[tier]; if (m) add(m.id, tier, m); }
+    const primary = options.length; const perLine = {};
+    // Older models and other families on the same agent stand in when the first choice is out.
+    for (const m of r.modelChoices?.[name] || []) {
+      const tier = tierOf(m.id, m.description); const line = `${tier}/${familyOf(m.id)}`;
+      if (!tier || !/\d/.test(m.id) || familyOf(m.id) === 'unknown' || (perLine[line] = (perLine[line] || 0) + 1) > 2) continue;
+      add(m.id, tier, { efforts: m.efforts });
+    }
+    const alt = r.models?.[name]?.altFamily; if (alt) add(alt, tierOf(alt) || 'strong', {});
+    const family = /^chosen/.test(r.families[name] || '') ? 'unknown' : r.families[name];
+    d.agents[name] = { family, primary, options };
+  }
+  d.limits = { parallel: r.models?.maxParallelWorkers || 4, revise: r.models?.reviseLimit ?? 2 };
+  d.orca = r.orca?.orchestration !== false; d.warnings = (r.warnings || []).map((w) => w.replaceAll(os.homedir(), '~')); d.lookedAt = NOW; d.quota = readQuota();
+}
+let news = '';
+function load({ fresh = false } = {}) {
+  let d = { agents: {}, quota: {}, out: [], items: {} }; const existed = fs.existsSync(FILE);
+  if (existed) { try { d = { ...d, ...JSON.parse(fs.readFileSync(FILE, 'utf8')) }; } catch { fail(`${FILE} isn't valid JSON. Restore it from git, or delete it and run start.`); } }
+  const v = version();
+  if (existed && d.version && d.version !== v) news = `Orca Pods changed from ${d.version} to ${v} during this run. Re-read SKILL.md now, then continue from RUN.md; finished work stays valid.`;
+  if (!existed && fs.existsSync(path.join(PODS, 'RUN.md')) && command !== 'start') news = 'This run began without crew.json, on an older version. Enter earlier work from RUN.md with "done", then continue.';
+  if (fresh || !existed || (d.version && d.version !== v) || NOW - (d.lookedAt || 0) > 12 * 60 * MIN) look(d);
+  else if (NOW - (d.quotaAt || 0) > 5 * MIN) d.quota = readQuota();
+  d.quotaAt = NOW; d.version = v; d.out = d.out.filter((o) => !o.until || o.until > NOW);
+  return d;
+}
+const item = (d, id) => (d.items[id] ||= { work: [], revisions: 0, failures: [] });
+
+// Why an agent's model can't be used now, or null
+function outReason(d, id, agent, o) {
+  const family = o?.family || d.agents[agent].family;
+  const hit = d.out.find((x) => x.agent === agent && (!x.model || x.model === o?.id) && (!x.family || x.family === family) && (!x.item || x.item === id));
+  if (hit) return hit;
+  const q = d.quota[agent]; const shared = agent !== 'antigravity' || family === 'google'; // Antigravity counts other families apart
+  return q?.until > NOW && shared ? { reason: 'quota', until: q.until } : null;
+}
+function pick(d, id, role, gravity) {
+  const [order, levels] = ROLES[role]; const it = item(d, id); let [tier, effort] = levels[GRAVITY.indexOf(gravity)].split('/');
+  let min = TIERS.indexOf(tier); let eff = EFFORTS.indexOf(effort); const flags = [];
+  const against = CHECKS[role] ? it.work.filter((w) => CHECKS[role].includes(w.role)) : [];
+  if (MAKERS.includes(role)) { if (it.revisions >= 1) eff++; if (it.revisions >= 2) min = Math.min(3, min + 1); }
+  for (const w of against) if (w.tier) min = Math.max(min, TIERS.indexOf(w.tier)); // never weaker than the maker
+  const makers = new Set(against.map((w) => w.family)); const unsure = against.some((w) => w.family === 'unknown');
+  const last = against.at(-1);
+  const testers = new Set(role === 'implementer' ? it.work.filter((w) => w.role === 'test-writer').map((w) => w.family) : []);
+  const stuckWith = new Set(role === 'implementer' && it.revisions >= 2 ? it.work.filter((w) => w.role === 'implementer').map((w) => w.family) : []);
+  const all = [];
+  ORDER[order].forEach((agent, rank) => {
+    const a = d.agents[agent]; if (!a) return;
+    const options = a.options.length ? a.options : [{ id: null, tier: 'fast', family: a.family, efforts: [], assumed: true }];
+    options.forEach((o, n) => {
+      if (outReason(d, id, agent, o)) return;
+      const level = TIERS.indexOf(o.tier); const independent = !against.length || (o.family !== 'unknown' && !makers.has(o.family) && !unsure);
+      all.push({ agent, o, level, independent, key: [independent ? 0 : 1, !independent && last && last.family === o.family && last.agent === agent ? 1 : 0, stuckWith.has(o.family) ? 1 : 0,
+        d.quota[agent]?.used >= 90 ? 1 : 0, testers.has(o.family) ? 1 : 0, level - min >= 2 ? 1 : 0, rank, o.family === options[0].family ? 0 : 1, level, n] });
+    });
+  });
+  const best = (list) => list.sort((x, y) => { const i = x.key.findIndex((v, k) => v !== y.key[k]); return i < 0 ? 0 : x.key[i] - y.key[i]; })[0];
+  let c = best(all.filter((x) => x.level >= min && !(x.o.assumed && GRAVITY.indexOf(gravity) > 1)));
+  if (!c) {
+    if (!all.length || gravity === 'critical') return { nobody: true, weaker: all.length > 0 };
+    const top = Math.max(...all.map((x) => x.level)); c = best(all.filter((x) => x.level === top));
+    eff = EFFORTS.length - 1; flags.push(`BELOW-TIER: ${TIERS[min]} isn't available; work in smaller steps and check harder`);
+  }
+  if (c.o.tier === 'top' && TIERS[min] !== 'top') eff = Math.min(eff, 1); else if (c.o.tier === 'top' && !CHECKS[role]) eff = Math.min(eff, 1 + Math.max(0, it.revisions - 2));
+  if (!c.independent) { flags.push(unsure ? 'UNKNOWN-MAKER: independence can\'t be shown; fresh session, attach executed output' : 'SINGLE-FAMILY: fresh session, attach executed output'); eff++; }
+  if (c.o.minEffort) eff = Math.max(eff, EFFORTS.indexOf(c.o.minEffort));
+  eff = Math.min(eff, EFFORTS.length - 1); while (eff > 0 && c.o.efforts.length && !c.o.efforts.includes(EFFORTS[eff])) eff--;
+  if (d.quota[c.agent]?.used >= 90) flags.push(`LOW-QUOTA: ${d.quota[c.agent].used}% used; give it small steps that commit often`);
+  return { agent: c.agent, model: c.o.id, family: c.o.family, tier: c.o.tier, effort: c.o.efforts.length && c.agent !== 'opencode' ? EFFORTS[eff] : null, depth: EFFORTS[eff], flags };
+}
+const launch = (p) => `${p.agent} (${p.family}, ${p.tier}): --agent ${p.agent}${p.model ? ` --model ${p.model}` : ''}${p.effort ? ` --effort ${p.effort}` : ''}${p.model && p.effort ? '' : `  [state EFFORT: ${p.depth} in the spec]`}`;
+function nobody(d, p) {
+  const times = [...Object.entries(d.quota).filter(([a, q]) => d.agents[a] && q.until > NOW).map(([a, q]) => [a, q.until]), ...d.out.filter((o) => o.until && !o.item).map((o) => [o.agent, o.until])].sort((a, b) => a[1] - b[1]);
+  return `NOBODY can do this now${p.weaker ? ', except models too weak for critical work' : ''}. Commit what is done, update RUN.md, and tell the user.${times.length ? ` First back: ${times[0][0]}, ${clock(times[0][1])}.` : ''} They can sign in, add quota, or wait, then type "Use orca-pods. Resume from .pods/RUN.md".`;
+}
+function printPick(d, id, role, gravity) {
+  const p = pick(d, id, role, gravity);
+  if (p.nobody) { if (JSON_OUT) say({ nobody: true, message: nobody(d, p) }); else say(nobody(d, p)); return 3; }
+  if (JSON_OUT) say(p); else say([launch(p), ...p.flags.map((f) => `  ${f}`)].join('\n')); return 0;
+}
+const lines = []; const say = (x) => lines.push(typeof x === 'string' ? x : JSON.stringify(x));
+const end = (d, code = 0) => { save(d); if (news) console.error(`NOTE: ${news}`); console.log(lines.join('\n')); process.exit(code); };
+const role = () => { const r = need('--role'); if (!ROLES[r]) fail(`--role is one of: ${Object.keys(ROLES).join(', ')}.`); return r; };
+const gravity = (it) => { const g = opt('--gravity') || it.gravity || 'normal'; if (!GRAVITY.includes(g)) fail(`--gravity is one of: ${GRAVITY.join(', ')}.`); it.gravity = g; return g; };
+const maker = (d) => {
+  const agent = need('--agent'); const model = opt('--model') || null; const known = d.agents[agent]?.options.find((o) => o.id === model);
+  const family = known?.family || (model && familyOf(model) !== 'unknown' ? familyOf(model) : d.agents[agent]?.family || familyOf(agent));
+  return { agent, model, family, tier: known?.tier || (model ? tierOf(model) : null) };
+};
+function summary(d) {
+  const out = [`Agents (max ${d.limits.parallel} at once, ${d.limits.revise} revise rounds):`];
+  for (const [name, a] of Object.entries(d.agents)) {
+    const o = outReason(d, null, name, a.options[0]); const q = d.quota[name];
+    out.push(`- ${name}: ${a.options.slice(0, a.primary).map((m) => `${m.tier} ${m.id}`).join(', ') || `${a.family}, its own model, light and normal work`}${o ? `  OUT (${o.reason}${o.until ? `, until ${clock(o.until)}` : ''})` : q ? `  ${q.used}% used` : ''}`);
+  }
+  const fams = new Set(Object.entries(d.agents).flatMap(([n, a]) => (a.options.length ? a.options : [{ family: a.family }]).filter((o) => !outReason(d, null, n, o)).map((o) => o.family)).filter((f) => f !== 'unknown'));
+  out.push(`Families that can check each other now: ${[...fams].join(', ') || 'none'}${fams.size < 2 ? ' (SINGLE-FAMILY)' : ''}`);
+  if (!d.orca) out.push('Orca orchestration is off: Settings → AI Capabilities → Orchestration.');
+  return [...out, ...d.warnings.map((w) => `! ${w}`)].join('\n');
+}
+
+// What to do about each reason. `out` says what stops being offered, and for how long.
+const LATER = (m) => () => NOW + m * MIN;
+const REASONS = {
+  quota: { out: (w) => ({ family: w.family }), until: LATER(60), do: 'Out of quota. Another agent continues.' },
+  'rate-limit': { out: (w) => ({ family: w.family }), until: LATER(10), do: 'Busy for now. Another agent continues.' },
+  auth: { out: () => ({}), do: 'Not signed in. Tell the user once; another agent continues. When it is fixed: back --agent.' },
+  model: { out: (w) => (w.model ? { model: w.model } : {}), do: 'That model is not available. Use the next one.' },
+  start: { out: (w, id) => ({ item: id }), do: 'It did not start. Another agent takes the item.' },
+  crash: { out: (w, id) => ({ item: id }), do: 'It stopped. Once Orca shows that it has exited, another agent continues.' },
+  stuck: { out: (w, id) => ({ item: id }), do: 'No progress. Look with worker-show and worker-read, then stop it. Start the next one only when Orca confirms the stop.' },
+  context: { do: 'It ran out of room. Split what is left into smaller items, then give a fresh worker the first part.', again: true },
+  environment: { do: 'Any model would fail here. Fix the cause first (package, permission, network, service), then retry.', again: true },
+  spec: { do: 'The task was unclear or impossible. Fix the spec or ask the user, then retry.', again: true },
+  refused: { do: 'It declined the task. Do not pass it to another model to get around that. Read the reason, then correct a misleading spec or ask the user.', stop: true },
+};
+
+const commands = {
+  start() {
+    const d = load({ fresh: true }); const branch = git(REPO, 'branch', '--show-current');
+    // Another branch is another run: earlier items and failures don't count for it.
+    if (d.branch !== undefined && d.branch !== branch) { d.items = {}; d.out = []; news = ''; } d.branch = branch;
+    if (JSON_OUT) say(d); else say(summary(d)); end(d);
+  },
+  pick() { const d = load(); const id = need('--item'); const r = role(); end(d, printPick(d, id, r, gravity(item(d, id)))); },
+  done() { const d = load(); const it = item(d, need('--item')); const w = maker(d); it.work.push({ role: role(), ...w, at: NOW }); delete it.unfinished; say(`Recorded: ${w.agent}, ${w.family}.`); end(d); },
+  revise() {
+    const d = load(); const id = need('--item'); const it = item(d, id); it.revisions++;
+    if (it.revisions > d.limits.revise) { say(`${id}: ${it.revisions} rounds, over the limit of ${d.limits.revise}. Stop and ask the user, with the findings.`); end(d, 3); }
+    say(`${id}: round ${it.revisions}. Next implementer:`); end(d, printPick(d, id, 'implementer', gravity(it)));
+  },
+  failed() {
+    const d = load(); const id = need('--item'); const it = item(d, id); const r = role(); const w = maker(d); const why = need('--reason'); const rule = REASONS[why];
+    if (!rule) fail(`--reason is one of: ${Object.keys(REASONS).join(', ')}. Work that a checker rejected is "revise".`);
+    it.failures.push({ role: r, ...w, reason: why, note: opt('--note') || '', at: NOW });
+    if (has('--unfinished')) { it.work.push({ role: r, ...w, at: NOW, unfinished: true }); it.unfinished = true; }
+    if (rule.out) {
+      const u = opt('--until'); const given = u && (/^\d+$/.test(u) ? NOW + u * MIN : Date.parse(u)); if (u && !given) fail('--until is an ISO time or a number of minutes.');
+      const known = ['quota'].includes(why) ? d.quota[w.agent]?.until : null;
+      d.out.push({ agent: w.agent, ...rule.out(w, id), reason: why, until: given || known || rule.until?.() || null });
+      // Two broken starts or crashes on different items: the agent is the problem, not the item.
+      const broke = new Set(Object.entries(d.items).filter(([, x]) => x.failures.some((f) => f.agent === w.agent && ['start', 'crash', 'stuck'].includes(f.reason))).map(([k]) => k));
+      if (rule.out(w, id).item && broke.size >= 2) { d.out.push({ agent: w.agent, reason: `${why} on ${broke.size} items`, until: null }); say(`${w.agent} failed on ${broke.size} items, so it is out for this run.`); }
+    }
+    say(rule.do);
+    const starts = it.failures.filter((f) => ['start', 'crash', 'stuck', 'model', 'auth', 'quota', 'rate-limit'].includes(f.reason)).length;
+    if (starts >= 3) { say(`${id} has failed ${starts} times. Orca stops retries after three failed starts: ask the user before you go on.`); end(d, 3); }
+    if (rule.stop) end(d, 3);
+    const g = gravity(it); if (rule.again) say('Then:'); else say('Next:');
+    const code = printPick(d, id, r, g); if (it.unfinished && !code) say(`Unfinished work exists: put the output of "handoff --item ${id}" in its spec.`); end(d, code);
+  },
+  adopt() {
+    const d = load(); const id = need('--item'); const it = item(d, id); const found = new Map();
+    const by = opt('--by'); const range = opt('--range');
+    if (by) found.set(d.agents[by]?.family || familyOf(by), by);
+    else if (range) {
+      const log = git(REPO, 'log', '--format=%an <%ae>%x1f%(trailers:key=Co-authored-by,valueonly)%x1f%s%x1e', range); if (!log) fail(`No commits in ${range}.`);
+      for (const c of log.split('\x1e').map((x) => x.trim()).filter(Boolean)) {
+        const text = c.split('\x1f').slice(0, 2).join(' '); const f = /copilot/i.test(text) ? 'unknown' : /jules|antigravity/i.test(text) ? 'google' : familyOf(text); found.set(f, f === 'unknown' ? 'not stated' : f);
+      }
+    } else found.set('unknown', 'not stated');
+    for (const [family, agent] of found) it.work.push({ role: 'outside', agent, model: null, family, tier: null, at: NOW });
+    say(`${id}: existing work by ${[...found.keys()].join(', ')}. Treat it as a claim, not as done: check it like any other item.`); say('Next:'); end(d, printPick(d, id, 'verifier', gravity(it)));
+  },
+  handoff() {
+    const d = load(); const id = need('--item'); const it = item(d, id); const wt = path.resolve(opt('--worktree') || REPO); const base = opt('--base');
+    say(`TAKEOVER: ${id} was started by someone else. Continue it; don't start over.`);
+    for (const w of it.work) say(`- ${w.role}: ${w.agent}${w.model ? ` ${w.model}` : ''}${w.unfinished ? ', unfinished' : ''}`);
+    for (const f of it.failures.slice(-3)) say(`- stopped: ${f.agent}, ${f.reason}${f.note ? `: ${f.note}` : ''}`);
+    const commits = base ? git(wt, 'log', '--oneline', '-10', `${base}..HEAD`) : ''; const dirty = git(wt, 'status', '--short').split('\n').filter((l) => l && !l.includes('.pods/crew.json'));
+    say(`- where: ${wt}, branch ${git(wt, 'branch', '--show-current') || 'unknown'}`);
+    if (commits) say(`- commits so far:\n${commits.split('\n').map((l) => `  ${l}`).join('\n')}`);
+    if (dirty.length) say(`- not committed yet:\n${dirty.slice(0, 20).map((l) => `  ${l}`).join('\n')}${dirty.length > 20 ? `\n  and ${dirty.length - 20} more` : ''}`);
+    if (!commits && !dirty.length) say('- nothing was saved; start from the spec.');
+    say('First read that diff and run the checks. Keep what is right, fix what is wrong, then finish the rest.'); end(d);
+  },
+  status() {
+    const d = load(); if (JSON_OUT) { say(d); end(d); } say(summary(d)); say('Items:');
+    for (const [id, it] of Object.entries(d.items)) say(`- ${id} (${it.gravity || 'not rated'}): ${it.work.map((w) => `${w.role} ${w.agent}${w.unfinished ? ' (unfinished)' : ''}`).join(', ') || 'nothing done yet'}${it.revisions ? `; ${it.revisions} revise rounds` : ''}${it.failures.length ? `; failed: ${it.failures.map((f) => `${f.agent} ${f.reason}`).join(', ')}` : ''}`);
+    if (!Object.keys(d.items).length) say('- none yet'); end(d);
+  },
+  back() { const d = load({ fresh: true }); const a = need('--agent'); d.out = d.out.filter((o) => o.agent !== a); delete d.quota[a]?.until; say(`${a} is back.`); end(d); },
+};
+if (!Object.hasOwn(commands, command || '')) fail(`Use one of: ${Object.keys(commands).join(', ')}. See the top of this file.`);
+commands[command]();

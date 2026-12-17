@@ -16,6 +16,7 @@
 //   "sample": ["what to look at first"], "skills": [{ "name": "", "helped": true, "note": "" }],
 //   "missingSkills": [], "learning": ["slips ready for a guardrail or rule"], "risks": []
 // }
+// "maker" is a list when several agents built the item, or when the work came from outside pods.
 // "approved" is true only after the user said yes to a one-way door. An empty pipeline means the
 // project has no instructions.
 import fs from 'node:fs';
@@ -43,10 +44,11 @@ for (const p of pipeline) {
 for (const t of items) {
   need(['ACCEPT', 'REVISE', 'REJECT'].includes(t.verdict), `${t.id}: verdict must be ACCEPT, REVISE or REJECT`);
   need(['one-way', 'two-way'].includes(t.door), `${t.id}: door must be one-way or two-way`);
-  need(t.maker?.agent && t.checker?.agent, `${t.id}: needs a maker and a checker`);
+  const makers = [].concat(t.maker || []);
+  need(makers.length && makers.every((m) => m.agent) && t.checker?.agent, `${t.id}: needs a maker and a checker`);
   need(t.evidence, `${t.id}: the verdict needs evidence`);
-  const [m, c] = [t.maker?.family, t.checker?.family];
-  if (!d.singleFamily && t.checker) need(m && c && m !== c && c !== 'unknown', `${t.id}: maker and checker are the same family or unknown; check again or set singleFamily`);
+  const c = t.checker?.family;
+  if (!d.singleFamily && t.checker) need(c && c !== 'unknown' && makers.every((m) => m.family && m.family !== 'unknown' && m.family !== c), `${t.id}: maker and checker are the same family or unknown; check again or set singleFamily`);
   for (const a of t.artifacts || []) {
     const f = path.resolve(REPO, a);
     if (f !== REPO && !f.startsWith(REPO + path.sep)) need(false, `${t.id}: ${a} is outside the project`);
@@ -62,7 +64,8 @@ const open = [
   ...pipeline.filter((p) => p.status === 'not-done').map((p) => `Project step not done: ${p.step} (${p.reason})`),
 ];
 const headline = open.length ? 'Not ready' : 'Ready for you to merge';
-const who = (a) => `${a.agent} (${[a.family, `${a.model || 'default model'}${a.confirmed ? '' : ', requested, not confirmed'}`, a.effort].filter(Boolean).join(', ')})`;
+const who = (v) => [].concat(v).map(one).join(', then ');
+const one = (a) => `${a.agent} (${[a.family, `${a.model || 'default model'}${a.confirmed ? '' : ', requested, not confirmed'}`, a.effort].filter(Boolean).join(', ')})`;
 const sections = [
   ['Look at these first', list('sample')], ['Open risks', list('risks')],
   ['Skills', [...list('skills').map((s) => `${s.name}: ${s.helped ? 'helped' : "didn't help"}${s.note ? ` (${s.note})` : ''}`), ...list('missingSkills').map((s) => `Missing: ${s}`)]],

@@ -1,37 +1,34 @@
 # Orca Pods — task spec templates
 
-Workers can't see your conversation, so each spec must stand on its own. Launch
-workers with Orca's dispatch path that injects its lifecycle preamble (see Orca's
-guide), then put this pods header first in the task text:
+Print only what you need: `node scripts/part.mjs templates.md header implementer verifier`.
+
+## header
+Workers can't see your conversation, so each spec must stand on its own. Launch them with Orca's
+dispatch path, which injects its lifecycle preamble, and put this first in the task text:
 
 ```
 [ORCA-PODS] ROLE: <role>  ITEM: <item-id>  GRAVITY: <light|normal|serious|critical>  EFFORT: <low|medium|high|xhigh>  DOOR: <one-way|two-way>
-Follow Orca's orchestration lifecycle (from your launch preamble, or
-`orca skills get orchestration`) and the orca-pods-worker skill. One task, this
-session only. Stay in scope. This spec is the approved design: don't run
-brainstorming, grilling, interview or other interactive planning skills. No local
-interactive prompts. This task asks you to use your own subagents for bulk reading or
-checking where that helps; don't start Orca helper workers.
-Write the full result to REPORT (first line RESULT: or VERDICT:, ending with SLIPS:).
-Report completion exactly once, even on failure: a body of at most three sentences
-starting with that first line, plus --report-path. A REVISE or REJECT verdict is
---outcome succeeded.
+Use the orca-pods-worker skill. This spec is the approved design: no brainstorming, interviews or
+local prompts. One task, in scope, this session only. You may use your own subagents for bulk reading.
+Write REPORT (first line RESULT: or VERDICT:, last section SLIPS:), then worker_done exactly once, even
+on failure: three sentences at most, plus --report-path. REVISE and REJECT are --outcome succeeded.
 REPORT: .pods/reports/<item-id>-<role>[-<a|b>][-r<round>].md
-Verification recipe: .pods/VERIFY.md   Feature names: .pods/FEATURES.md
-Copy patterns from: <2–3 exemplar files>
-RULES: <lines for this role from .pods/RULES.md, or none>
-PROJECT: <this worker's rows from the project pipeline: steps, commands, limits, commit format; or none>
-SKILLS: <name and path to its SKILL.md, each on its own line; or none>
+Read: .pods/VERIFY.md <and only the files this worker needs: its PLAN.md section, 2–3 exemplars>
+RULES: <lines for this role from .pods/RULES.md>
+PROJECT: <this worker's rows from the project pipeline: steps, commands, limits, commit format>
+SKILLS: <name and path to its SKILL.md, each on its own line>
+TAKEOVER: <output of crew.mjs handoff, only if someone else started this item>
 ```
 
-Keep the rest short. Read-only roles may write their REPORT file and nothing else (the
-scanner also writes GARDEN.md, the verifier its tests and artifacts).
+Leave out a line that would be empty. Point to files and sections instead of pasting them; paste only
+the criteria. Read-only roles may write their REPORT file and nothing else (the scanner also writes
+GARDEN.md, the explorer MAP.md, the verifier its tests and artifacts).
 
 ## explorer
 ```
 <header>
 Map what's relevant to: <objective>. Read-only.
-RESULT: MAP — stack; working build/test/lint commands (run them); relevant files
+Write .pods/MAP.md, at most 80 lines, starting with the commit it describes. RESULT: MAP — stack; working build/test/lint commands (run them); relevant files
 (one line each); 2–3 exemplar files that show the patterns to copy; anti-patterns
 you saw; risks.
 ```
@@ -39,7 +36,7 @@ you saw; risks.
 ## planner
 ```
 <header>
-Objective + brief: <paste BRIEF>   Map: <paste MAP>
+Objective: <one line>. Read .pods/BRIEF.md and .pods/MAP.md.
 Plan small work items: id, title, files, testable acceptance criteria, risk,
 gravity, depends-on, parallel-safe, door type, exemplars. Group issues by root
 cause. No code. RESULT: PLAN
@@ -49,7 +46,7 @@ cause. No code. RESULT: PLAN
 ```
 <header>
 Attack this plan: missing cases, items too large, untestable criteria, wrong door
-type, duplicated root causes, simpler options. <paste PLAN>
+type, duplicated root causes, simpler options. Read .pods/PLAN.md.
 RESULT: CRITIQUE — numbered concrete changes.
 ```
 
@@ -65,7 +62,7 @@ RESULT: TESTS — files, failing test names, command used.
 ## implementer
 ```
 <header>
-Item <id>: <title>. Criteria: <paste>. Tests: <files>.
+Item <id>: <title>. Criteria: <paste>. Tests: <files, or "write them first, see them fail">.
 Make the tests pass at the root cause. No workarounds, no comments justifying
 hacks, never weaken/skip/delete tests. Touch only: <files>.
 Before finishing, run the VERIFY.md checks relevant to <files>.

@@ -26,9 +26,16 @@ These shape how you brief workers, judge their work and improve the setup.
   contexts degrade.
 - Your own state lives in files (`RUN.md`, `PLAN.md`, `learning.json`), not in your
   memory. Re-read them when Orca wakes you.
-- If your own context gets long or you start missing rules, write
-  `.pods/HANDOFF.md` (state, next steps, open dispatches) and tell the user to start
-  a new coordinator with "Use orca-pods. Resume from .pods/HANDOFF.md".
+- If your own context gets long or you start missing rules, update `.pods/RUN.md` (`SKILL.md` §3)
+  and tell the user to start a new coordinator with "Use orca-pods. Resume from .pods/RUN.md".
+
+### Spend tokens where they change the result
+- Fewer sessions beat shorter specs: each worker loads its rules and the code again. Join small items
+  that touch the same files; never join items only to skip a check.
+- Reports hold the result, the failing or deciding output lines and file:line, not whole logs. Full
+  logs go to `.pods/artifacts/<item>/`, with the path in the report.
+- Read a file once, and after that only the part that changed (`git diff`, not the whole file).
+- Never save on the check of serious or critical work.
 
 ## 4. Doors: what can run on autopilot
 - **Two-way door:** reversible, and its correctness can be checked by a program

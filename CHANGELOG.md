@@ -4,11 +4,26 @@ All notable changes to this project are documented here. The format is based on
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project follows
 [Semantic Versioning](https://semver.org/).
 
-## Unreleased
+## [1.12.0] - 2026-12-17
 
-- When an agent fails or runs out of quota, the next one continues its unfinished work on the best
-  model left. Another agent can also take over from the lead agent through `.pods/RUN.md`.
+### Added
+- `scripts/crew.mjs` picks the agent and model for each role, and decides what happens after a failure:
+  quota, rate limit, sign-in, missing model, failed start, crash, stuck worker, full context, broken
+  environment, unclear task or declined task. It reads the quota that Orca reports, so an empty agent
+  is skipped before it fails.
+- The next agent continues unfinished work from a takeover note, on the best model left. The checker
+  must differ from everyone who worked on the item.
+- Work done outside pods, by any model, can be adopted and checked instead of redone.
+- Another agent can take over from the lead agent with "Use orca-pods. Resume from .pods/RUN.md".
+- Runs that are already going adapt when pods is updated, also runs that began before this version.
+- `scripts/part.mjs` prints single sections of the instructions.
 - The scoreboard can use your own tasks (`--tasks`), and deleted tests no longer count as added.
+
+### Changed
+- Fewer tokens: light and normal items no longer get a separate test writer, a plan with one or two small
+  items gets no critic, the lead agent may check a light change itself when it is from another family,
+  and a single-item run gets no second final check. Serious and critical work keeps every step.
+- Specs point to files instead of pasting them, and the repo map is kept for later runs.
 
 ## [1.11.0] - 2026-12-17
 

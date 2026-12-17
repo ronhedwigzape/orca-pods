@@ -8,6 +8,8 @@ each item's gravity (`SKILL.md` §2).
 
 ## quick — small change, ≤ ~3 files, low risk
 `implement → verify`. No brief, no plan gate. The verifier writes any missing tests.
+**Light item, two-way door, and you are from another family than its maker?** Be the checker yourself:
+run VERIFY.md and read every diff line. That saves a session. Otherwise start a verifier.
 If it turns out to touch a one-way door, stop and gate it. If it outgrows ~3 files,
 say so and continue as `standard`.
 
@@ -19,24 +21,30 @@ say so and continue as `standard`.
    Write the answers to `.pods/BRIEF.md`. This is the one place where interactive
    skills (brainstorming, grilling) are welcome, if you have them, because the
    user is present.
-2. **Explore** (explorer, cheap) → repo map, plus 2–3 **exemplar files** that show
-   the patterns new code should copy.
+2. **Explore** (explorer, cheap) → `.pods/MAP.md`: repo map, plus 2–3 **exemplar files** that show
+   the patterns new code should copy, and the commit it describes. If MAP.md exists, only have the
+   changes since that commit looked at. Skip this step when you already know the files.
 3. **Root-cause pass.** If the objective bundles several issues or bug reports,
    group them by shared root cause first, so two workers never fix the same cause.
 4. **Plan** (planner) ⇄ **critique** (plan-critic, other family). Merge both into
    `.pods/PLAN.md`: work items with files, testable acceptance criteria, risk,
    gravity, dependencies, parallel-safe, **door type** (one-way/two-way), and the
-   exemplars to follow.
+   exemplars to follow. With one or two light or normal items, write PLAN.md yourself and skip the
+   critique.
 5. **Plan gate** (unless `no-gate`) → the user approves PLAN.md.
-6. **Per item** (parallel-safe items run in parallel, up to `maxParallelWorkers`):
-   test-writer → integrate → implementer (`new-child`) → integrate → verifier
-   (`new-child`). One-way-door items also need a user gate after ACCEPT.
-7. **Final verify** of `git diff BASE..HEAD` by a strong verifier from a family
-   different from the main implementer.
+6. **Per item** (parallel-safe items run in parallel, up to the limit `crew.mjs start` printed):
+   - serious or critical: test-writer → integrate → implementer (`new-child`) → integrate → verifier
+     (`new-child`)
+   - light or normal: implementer, who writes failing tests first → integrate → verifier, who also
+     judges the tests against the criteria. One verifier may take several small items that are ready
+     at the same time, with one verdict for each.
+   One-way-door items also need a user gate after ACCEPT.
+7. **Final verify** of `git diff BASE..HEAD` by a strong verifier from a family that built none of it.
+   Skip it when the run has a single item and nothing was merged after its ACCEPT.
 8. **Learn** (`practices.md` §5) → **Report**.
 
 ## critical — auth, payments, data, architecture, irreversible work
-`standard`, plus for high-risk items:
+`standard` with every step, nothing skipped, plus for high-risk items:
 - **Best of two:** two implementers from different families (`--name <item>-a/-b`).
   A judge compares them read-only and runs both; integrate the winner, then verify it.
 - Two final verifiers from different families when 3+ families are available.

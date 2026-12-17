@@ -50,6 +50,12 @@ test('refuses claims without proof', () => {
   }
 });
 
+test('an item can have several builders, and the checker must differ from all of them', () => {
+  const two = (family) => (d) => { d.items[0].maker = [d.items[0].maker, { agent: 'antigravity', family, model: 'm3' }]; };
+  const ok = broken(two('google')); assert.equal(ok.code, 0, ok.err); assert.match(ok.md, /codex \(openai.*then antigravity \(google/);
+  assert.equal(broken(two('anthropic')).code, 1); assert.equal(broken(two('unknown')).code, 1);
+});
+
 test('the same family is fine when the run says so', () => {
   const r = broken((d) => { d.items[0].checker.family = 'openai'; d.singleFamily = true; });
   assert.equal(r.code, 0, r.err); assert.match(r.md, /one model family/i);

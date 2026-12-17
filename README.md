@@ -6,7 +6,7 @@
 
 [![skills.sh](https://skills.sh/b/ronhedwigzape/orca-pods)](https://skills.sh/ronhedwigzape/orca-pods)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
-![Version](https://img.shields.io/badge/version-1.11.0-green.svg)
+![Version](https://img.shields.io/badge/version-1.12.0-green.svg)
 ![Node](https://img.shields.io/badge/node-%E2%89%A518-339933.svg)
 ![Platforms](https://img.shields.io/badge/platform-macOS%20%7C%20Windows%20%7C%20Linux-lightgrey.svg)
 
@@ -54,9 +54,9 @@ Opus, GPT Astra or Gemini Neon, and type what you want. See [Usage](#usage).
 
 ## Features
 
-- **Maker–checker pairs.** No agent approves its own work. Plans are critiqued, tests are
-  written before code by a different agent, and a verifier from another model family
-  issues ACCEPT / REVISE / REJECT.
+- **Maker–checker pairs.** No agent approves its own work. A verifier from another model
+  family issues ACCEPT / REVISE / REJECT. For serious and critical work, plans are critiqued and
+  another agent writes the tests before the code.
 - **Cross-model-family checking.** Checkers run a different family (Anthropic, OpenAI,
   Google, …) from makers, because different models catch different mistakes.
 - **Just type what you want.** Pods reads the objective and the mode from your prompt, in any
@@ -76,8 +76,11 @@ Opus, GPT Astra or Gemini Neon, and type what you want. See [Usage](#usage).
 - **Uses the skills you already have.** Like an orca pod that hunts with what it knows, each worker
   gets the best matching skills found on your machine or in the project. See
   [Finding your skills](#finding-your-skills).
-- **Resilient.** Roles fall back to whatever agents are available, down to a single-family
-  mode, and failing agents are re-assigned mid-run.
+- **Keeps going when a model fails.** Pods sees an empty quota before it starts a worker. When an agent
+  fails or runs out, the best model left continues its unfinished work, even if that is the only one.
+  See [Resilience](#resilience-when-an-agent-is-missing).
+- **Careful with tokens.** Small tasks get fewer workers, each agent reads only the part of the
+  instructions it needs, and scripts do the counting and choosing.
 - **Layered on Orca, not reinventing it.** All orchestration mechanics come from Orca's
   own version-matched orchestration skill.
 - **Safe by default.** Work lands on a `pods/<slug>` branch that you merge, irreversible
@@ -250,7 +253,7 @@ The whole prompt is the objective, and the mode is the closest match in meaning:
 - It's the model's judgment, so it can be wrong. It only triggers inside Orca.
 
 The first bigger run in a repo builds its verification recipe first (`setup`). You can still be
-explicit: "use pods, critical", "no pods", "skip the plan" or "Resume from .pods/HANDOFF.md".
+explicit: "use pods, critical", "no pods", "skip the plan" or "Resume from .pods/RUN.md".
 `/orca-pods` works in Claude Code and Antigravity, `$orca-pods` in Codex.
 
 > **Tip:** for a cold start, dictate a couple of minutes of context (goal, what to
@@ -261,8 +264,8 @@ explicit: "use pods, critical", "no pods", "skip the plan" or "Resume from .pods
 
 | Mode | Pipeline | Use for |
 |---|---|---|
-| `quick` | implement → verify | small fixes, ≤ ~3 files |
-| `standard` | explore → plan ⇄ critique → **your approval** → per item: tests → implement → verify → final verify | normal features |
+| `quick` | implement → verify (the lead agent checks light changes itself, when it's from another family) | small fixes, ≤ ~3 files |
+| `standard` | explore → plan ⇄ critique → **your approval** → per item: tests → implement → verify → final verify. Small items skip the critique and the separate test writer | normal features |
 | `critical` | standard + best-of-two implementations judged on high-risk items + double final verification | auth, payments, data, architecture |
 | `setup` | builds `.pods/VERIFY.md` + `scripts/verify/*`, a feature map, and the first lint/boundary guardrails | once per repo, before the first real run |
 | `garden` | a scanner logs anti-patterns to `.pods/GARDEN.md`; repeated patterns become guardrails, then get cleaned up | weekly, or after a big push |
@@ -298,7 +301,8 @@ To stop a run, tell the coordinator "stop the run".
 | `skills.json` | which skills workers used, and whether they helped |
 | `report.json`, `report.html` | the run's data, and the page made from it |
 | `GARDEN.md` | the gardening buffer |
-| `HANDOFF.md` | written only when the coordinator hands over to a fresh session |
+| `crew.json` | who is available, who failed and why, and who built what |
+| `MAP.md` | a short map of the repo, reused by later runs |
 
 Commit `.pods/` with your code. It's the team's memory, and it travels between machines through git.
 
@@ -412,7 +416,7 @@ pods coordinator loads Orca's guide first, then runs the pods pipeline through i
 | Stage | Maker | Checker |
 |---|---|---|
 | Planning | planner | plan-critic (different model family) |
-| Building | implementer | test-writer writes the tests first; verifier checks the result |
+| Building | implementer | verifier checks the result and the tests; for serious and critical items a test-writer writes the tests first |
 | Risky items (`critical`) | two implementers from different families | judge picks the better one, then a verifier checks it |
 | Whole run | all implementers | final verifier reviews the complete diff |
 
@@ -442,7 +446,7 @@ up to `maxParallelWorkers`.
 | verifier | fast / medium | strong / medium | strong / high | strong / xhigh |
 | planner | – | strong / medium | strong / high | strong / high |
 
-The full table is in `skills/orca-pods/SKILL.md` §2. The doctor reads the models Orca lists on
+The full table is at the top of `skills/orca-pods/scripts/crew.mjs`. The doctor reads the models Orca lists on
 your machine and sorts them into tiers, taking the newest of each line:
 
 | Tier | Claude | Codex | Gemini (Antigravity) |
@@ -478,11 +482,28 @@ family each runs, and which ones Orca has enabled. It then fills each role from 
   Opus checks Sonnet) and higher effort, and must show executed test output. The report is flagged SINGLE-FAMILY MODE.
 - **Cursor as a family switch:** with only one family installed, Cursor running a model
   from another family still gives you a cross-family checker.
-- **Mid-run failure:** a worker that can't start, or hits a login, quota, rate-limit or
-  model error, is re-assigned to the next agent in its list. That agent continues the unfinished work
-  on the best model left, even if only Gemini remains.
-- **The lead agent runs out:** start a chat with another agent in the same worktree and type
+
+**When something goes wrong during a run,** a script (`scripts/crew.mjs`) decides what happens next:
+
+| What happened | What pods does |
+|---|---|
+| out of quota, or a rate limit | leaves that agent out until it resets; the best model left continues |
+| signed out | tells you once; another agent continues |
+| a model isn't available | uses the next one of the same strength |
+| a worker won't start, crashes or gets stuck | makes sure it has stopped, then another agent continues. An agent that fails on two items is out for the run |
+| a checker rejects the work | more effort first, then a stronger model, from another family if there is one, then you |
+| a missing package, permission or network | fixes the cause first, because every model would fail |
+| an unclear task, or a worker that declines it | fixes the task or asks you; it never shops around for a model that says yes |
+| only weaker models are left | goes on in smaller steps and says so; critical work waits for you |
+| nobody is left | saves the work and tells you who is back first |
+
+- **Nothing starts over.** The next agent gets the unfinished work, what was done, why it stopped and what
+  is left. The checker must differ from everyone who worked on it.
+- **Work from other models or tools** is welcome: pods checks an existing branch before it builds on it.
+- **The lead agent can run out too.** Start a chat with any other agent in the same worktree and type
   "Use orca-pods. Resume from .pods/RUN.md".
+- **After an update,** a run that is already going keeps its finished work and uses the new rules from
+  its next step.
 
 ### Working practices built in
 
