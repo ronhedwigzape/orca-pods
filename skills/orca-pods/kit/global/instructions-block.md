@@ -14,5 +14,6 @@
   another skill or says "no pods", or outside Orca.
 - Pods worker without skills, the minimum: stay in scope; never approve your own work;
   never weaken, skip or delete tests; fix root causes; finish with exactly one
-  `worker_done` as your Orca preamble says; start the result with `RESULT:` or
-  `VERDICT:` and end with `SLIPS:`.
+  `worker_done` as your Orca preamble says; start its short body with
+  `RESULT:` or `VERDICT:`, and put the evidence and `SLIPS:` in the report file your
+  spec names.

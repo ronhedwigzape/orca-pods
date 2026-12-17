@@ -39,7 +39,7 @@ These shape how you brief workers, judge their work and improve the setup.
 - When unsure, treat it as a one-way door.
 
 ## 5. Learn from every slip (the trust ladder)
-- Workers end their result with a `SLIPS:` section: where the spec was unclear,
+- Workers end their report file with a `SLIPS:` section: where the spec was unclear,
   which shortcut was tempting, what a check caught. You append these to `.pods/LEARNINGS.md`
   with date and item.
 - At the end of each run, for every slip seen twice or more (this run or recorded
@@ -52,7 +52,7 @@ These shape how you brief workers, judge their work and improve the setup.
 
 ## 6. Report format (`.pods/REPORT.md`)
 1. Objective, mode, SINGLE-FAMILY MODE yes/no, agents and families used, fallbacks and why.
-2. Per item: maker → checker (agent/family), effort, rounds, verdict, door type, and the
+2. Per item: maker → checker (agent/family, model confirmed or only requested), effort, rounds, verdict, door type, and the
    artifact paths a human should sample first.
 3. VERIFY.md result on the final HEAD (full command output summary).
 4. A Mermaid diagram of the changed flow or state, when behavior changed.

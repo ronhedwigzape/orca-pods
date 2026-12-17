@@ -10,13 +10,19 @@ Follow Orca's orchestration lifecycle (from your launch preamble, or
 `orca skills get orchestration`) and the orca-pods-worker skill. One task, this
 session only. Stay in scope. This spec is the approved design: don't run
 brainstorming, grilling, interview or other interactive planning skills. No local
-interactive prompts. Report completion exactly once, even on failure. Completion
-body: first line RESULT: or VERDICT:, ending with SLIPS:.
+interactive prompts. This task asks you to use your own subagents for bulk reading or
+checking where that helps; don't start Orca helper workers.
+Write the full result to REPORT (first line RESULT: or VERDICT:, ending with SLIPS:).
+Report completion exactly once, even on failure: a body of at most three sentences
+starting with that first line, plus --report-path. A REVISE or REJECT verdict is
+--outcome succeeded.
+REPORT: .pods/reports/<item-id>-<role>[-<a|b>][-r<round>].md
 Verification recipe: .pods/VERIFY.md   Feature names: .pods/FEATURES.md
 Copy patterns from: <2–3 exemplar files>
 ```
 
-Keep the rest short.
+Keep the rest short. Read-only roles may write their REPORT file and nothing else (the
+scanner also writes GARDEN.md, the verifier its tests and artifacts).
 
 ## explorer
 ```

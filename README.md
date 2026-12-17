@@ -6,7 +6,7 @@
 
 [![skills.sh](https://skills.sh/b/ronhedwigzape/orca-pods)](https://skills.sh/ronhedwigzape/orca-pods)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
-![Version](https://img.shields.io/badge/version-1.9.0-green.svg)
+![Version](https://img.shields.io/badge/version-1.9.1-green.svg)
 ![Node](https://img.shields.io/badge/node-%E2%89%A518-339933.svg)
 ![Platforms](https://img.shields.io/badge/platform-macOS%20%7C%20Windows%20%7C%20Linux-lightgrey.svg)
 
@@ -263,6 +263,7 @@ To stop a run, tell the coordinator "stop the run".
 | `FEATURES.md` | feature map with user-facing names |
 | `BRIEF.md`, `PLAN.md`, `RUN.md` | your answers, the approved plan, assignments and fallbacks |
 | `REPORT.md` | who built and checked what, verdicts, the VERIFY result, a diagram, what to sample, proposed guardrails |
+| `reports/<item>-<role>.md` | each worker's full result, evidence and slips |
 | `artifacts/<item>/` | outputs, screenshots and diagrams from verification |
 | `LEARNINGS.md` | slips reported by workers, used by `retro` |
 | `GARDEN.md` | the gardening buffer |
@@ -318,7 +319,7 @@ pods coordinator loads Orca's guide first, then runs the pods pipeline through i
 | Risky items (`critical`) | two implementers from different families | judge picks the better one, then a verifier checks it |
 | Whole run | all implementers | final verifier reviews the complete diff |
 
-Leads can use their own helper subagents (Claude Code subagents, or the Codex helpers
+Workers can use their own helper subagents for reading and checking (Claude Code subagents, or the Codex helpers
 `explorer_fast` and `reviewer_deep`). Independent work items run in parallel worktrees,
 up to `maxParallelWorkers`.
 
@@ -326,7 +327,8 @@ up to `maxParallelWorkers`.
 
 - **No agent approves its own work.** Only the verifier's ACCEPT closes an item.
 - **Checkers run a different model family than makers** whenever one is available.
-  Two CLIs running the same model don't count.
+  Two CLIs running the same model don't count. Where Orca records the model that actually ran,
+  the coordinator checks it and repeats a check that fell back to the maker's family.
 - **Workers don't run interactive skills.** Brainstorming and grilling skills are for the
   coordinator's brief, while you're present. A worker's spec is the approved design.
 - **Tests come before code, from a different agent.** Implementers may not delete, skip or weaken tests.

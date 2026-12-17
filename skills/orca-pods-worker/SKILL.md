@@ -2,7 +2,7 @@
 name: orca-pods-worker
 description: Protocol for an agent started by an Orca Pods coordinator — any task spec beginning with [ORCA-PODS] ROLE (explorer, planner, plan-critic, test-writer, implementer, verifier, judge, verification-smith, guardrail-smith, scanner). Use together with Orca's own orchestration worker instructions whenever your task mentions orca-pods.
 ---
-<!-- orca-pods-version: 1.9.0 -->
+<!-- orca-pods-version: 1.9.1 -->
 
 # Orca Pods — Worker
 
@@ -12,8 +12,7 @@ Your spec is your entire brief. You can't see the coordinator's conversation.
 completion (`worker_done`), heartbeats, asking questions and escalating. Follow the
 lifecycle instructions Orca put in your launch prompt (its dispatch preamble). If
 there are none, run `orca skills get orchestration` and follow its worker section.
-This skill adds the pods *craft rules* and the *result format* that goes in your
-completion message.
+This skill adds the pods *craft rules* and the *report format*.
 
 ## Protocol
 1. Read the header: ROLE, ITEM, GRAVITY, EFFORT (low = direct; medium = normal care;
@@ -31,16 +30,23 @@ completion message.
    code review) are fine.
    Need a decision? Use Orca's ask (or escalation) flow from your preamble or guide.
    Never use a local interactive prompt; nobody is watching your terminal.
-5. Use your own helper subagents for reading and checking if that keeps you
-   focused. You still own the result.
-6. Commit as `pods(<item>): <role> — <summary>`. If the sandbox blocks `.git`,
-   leave the changes and write UNCOMMITTED.
-7. Finish exactly once, the way Orca's lifecycle instructions say (`worker_done`
-   with your task and dispatch IDs, succeeded or failed). Send it on failure too.
-   Put your pods result (item 8) in the completion message body.
-8. Result format: first line `RESULT: …` or `VERDICT: …`. Then evidence. Last, a
-   `SLIPS:` section: unclear spec, shortcuts you were tempted by, what a check
-   caught, and a missing guardrail you'd suggest. Write `SLIPS: none` if there were none.
+5. If your spec header allows subagents, use your own for bulk reading and checking when
+   it keeps you focused. That is the task asking for them, as Orca's preamble requires.
+   Write the code and the verdict yourself, and don't start Orca helper workers.
+6. **Write the report file** named in your spec (REPORT): first line `RESULT: …` or
+   `VERDICT: …`, then the evidence, then a `SLIPS:` section (unclear spec, shortcuts you
+   were tempted by, what a check caught, a missing guardrail you'd suggest; `SLIPS: none` if
+   there were none). Read-only roles may write this one file.
+7. Commit as `pods(<item>): <role> — <summary>`, report included. If the sandbox blocks `.git`,
+   leave the changes and write UNCOMMITTED in the report and the body.
+8. **Finish exactly once** with Orca's `worker_done`, as your preamble says, on failure too:
+   - `--body`: three sentences at most, starting with the same `RESULT:` or `VERDICT:`
+     line, then the main finding and what is left.
+   - `--report-path`: the report's absolute path. If you couldn't write the file, leave
+     this out and put the whole report in the body.
+   - `--outcome succeeded` whenever you finished the job, **including REVISE, REJECT and
+     tests that fail as expected**. `failed` means only that you couldn't finish, such as
+     `RESULT: BLOCKED`.
 
 ## Craft rules (all roles)
 - **Root cause, not workaround.** No timer/retry/flag hacks to hide a problem. No

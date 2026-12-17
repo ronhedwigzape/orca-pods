@@ -4,6 +4,17 @@ All notable changes to this project are documented here. The format is based on
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project follows
 [Semantic Versioning](https://semver.org/).
 
+## [1.9.1] - 2026-12-17
+
+### Fixed
+- Workers may use their own subagents again. Orca forbids them unless the task asks, so the task
+  spec now asks.
+- Workers write full results to `.pods/reports/` and send Orca the short completion message it
+  expects, with a link to the report.
+- The coordinator checks the model Orca recorded as running, not only the one it requested, before
+  counting a check as cross-family.
+- REVISE and REJECT verdicts are reported to Orca as finished work, not as failed tasks.
+
 ## [1.9.0] - 2026-12-17
 
 ### Changed

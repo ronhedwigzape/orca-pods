@@ -2,7 +2,7 @@
 name: orca-pods
 description: Build software in Orca with a checked team of agents. Use inside Orca when the user's prompt asks to change a project in a way that deserves planning or an independent check - build or add a feature, fix a bug that isn't a tiny edit, refactor, migrate, anything touching auth, payments, data or releases - or asks to clean up the codebase, set up checks, or learn from past runs. The user does not need to say "pods", a mode or an objective; read them from the prompt. Also use for "orca-pods", "pods", "/orca-pods". Not for questions, explanations, tiny edits, a plain hand-off or "split this across agents" (Orca's orchestration skill), prompts naming another skill, "no pods", or a task spec headed [ORCA-PODS] (that is orca-pods-worker).
 ---
-<!-- orca-pods-version: 1.9.0 -->
+<!-- orca-pods-version: 1.9.1 -->
 
 # Orca Pods — Coordinator ("executive chef")
 
@@ -182,6 +182,20 @@ user present. Workers must not run them; the spec header says so.
 4. Fix trivial conflicts. Otherwise `merge --abort` and create a conflict task.
 
 ## 7. Messages and verdicts
+
+**Read the report, not just the message.** `worker_done` carries a short summary; the
+evidence and SLIPS are in the file at its report path. Read it before you judge, merge or
+start the next step, and commit it with the item. If it's missing, use the message body or
+`worker-read`; a verdict with no evidence anywhere is not an ACCEPT.
+
+**Confirm which model ran.** For each maker and checker, run
+`worker-show --dispatch <id> --json` and read `settings`: `runtime` is what the provider
+accepted, `configured` is only what was requested. Record it in RUN.md.
+- `runtime` shows another model than you asked for: judge family and tier (§2, §3) by what ran.
+  If the checker turns out to be the maker's family or a weaker tier, its ACCEPT doesn't
+  count: verify again with a suitable agent, or flag SINGLE-FAMILY MODE if there is none.
+- No `runtime` (terminal workers, some agents, older Orca): keep the result, and mark the
+  model "requested, not confirmed" in RUN.md and the report. Never ask a worker to guess it.
 
 Orca unblocks a dependent task as soon as the earlier one *succeeds*, even if its report
 lists problems. So start each next step (tests → implementer → verifier) yourself, after
