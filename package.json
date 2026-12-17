@@ -1,6 +1,6 @@
 {
   "name": "orca-pods",
-  "version": "1.12.1",
+  "version": "1.12.2",
   "description": "Maker-checker agent teams for Orca: one agent builds, another checks, and repeated mistakes become guardrails or tested rules.",
   "type": "module",
   "bin": { "orca-pods": "cli.mjs" },

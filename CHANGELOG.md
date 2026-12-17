@@ -4,6 +4,12 @@ All notable changes to this project are documented here. The format is based on
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project follows
 [Semantic Versioning](https://semver.org/).
 
+## [1.12.2] - 2026-12-17
+
+### Fixed
+- The `npx` command failed with `EALLOWGIT` on npm 12, which blocks packages from GitHub by default. It is
+  now `npx --allow-git=root ronhedwigzape/orca-pods`, on every system.
+
 ## [1.12.1] - 2026-12-17
 
 Lessons from the reports of a real five-item run.
