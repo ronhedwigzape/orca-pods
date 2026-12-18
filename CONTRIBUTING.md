@@ -19,9 +19,9 @@ Open an issue with:
 4. Run `npm test`, then test setup against a throwaway home folder before opening a pull request:
 
    ```bash
-   node skills/orca-pods/kit/install.mjs --home /tmp/pods-test --all --dry-run
-   node skills/orca-pods/kit/install.mjs --home /tmp/pods-test --all
-   node skills/orca-pods/kit/install.mjs --home /tmp/pods-test --uninstall
+   node setup/install.mjs --home /tmp/pods-test --all --dry-run
+   node setup/install.mjs --home /tmp/pods-test --all
+   node setup/install.mjs --home /tmp/pods-test --uninstall
    ```
 
 5. If the change should make pods work better, say how you know. [`bench/`](bench/README.md) compares

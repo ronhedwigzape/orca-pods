@@ -52,9 +52,11 @@ test('commands print plain text in a pipe', () => {
 test('a wrong command changes nothing and names the right one', () => {
   const home = fs.mkdtempSync(path.join(os.tmpdir(), 'pods-cli-')); const bin = path.join(home, 'bin'); fs.mkdirSync(bin);
   // A stand-in for the installed setup, which would leave a trace if a mistake ever reached it.
-  const kit = path.join(home, '.agents', 'skills', 'orca-pods', 'kit'); fs.mkdirSync(kit, { recursive: true });
-  fs.writeFileSync(path.join(kit, 'install.mjs'), `import fs from 'node:fs'; fs.writeFileSync(${JSON.stringify(path.join(home, 'ran'))}, process.argv.slice(2).join(' '));`);
-  const env = { ...process.env, HOME: home, USERPROFILE: home }; delete env.Path; env.PATH = bin;
+  const kit = path.join(home, '.agents', 'skills', 'orca-pods', 'kit'); fs.mkdirSync(path.join(kit, 'bin'), { recursive: true });
+  for (const f of ['../SKILL.md', 'bin/pods-doctor.mjs']) fs.writeFileSync(path.join(kit, f), '');
+  const setup = path.join(home, 'setup.mjs');
+  fs.writeFileSync(setup, `import fs from 'node:fs'; fs.writeFileSync(${JSON.stringify(path.join(home, 'ran'))}, process.argv.slice(2).join(' '));`);
+  const env = { ...process.env, HOME: home, USERPROFILE: home, ORCA_PODS_SETUP: setup }; delete env.Path; env.PATH = bin;
   const run = (...a) => { const r = spawnSync(process.execPath, [CLI, ...a, '--home', home], { encoding: 'utf8', env }); return { status: r.status, text: r.stdout + r.stderr }; };
   const wrong = (args, want) => { const r = run(...args); assert.equal(r.status, 1, args.join(' ')); assert.match(r.text, want); assert.equal(fs.existsSync(path.join(home, 'ran')), false, args.join(' ')); };
 

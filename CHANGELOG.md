@@ -4,6 +4,21 @@ All notable changes to this project are documented here. The format is based on
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project follows
 [Semantic Versioning](https://semver.org/).
 
+## [1.23.0] - 2026-12-18
+
+### Changed
+- Setup moved out of the skills into the `orca-pods` command (`setup/`). The skills your agents load no longer
+  hold an installer or anything that schedules jobs, and the coordinator never runs setup or updates: it tells you
+  to run `orca-pods` yourself. This answers the skills.sh security audits.
+- `orca-pods` now updates the command too, when npm installed it, as well as the skills. **To update from 1.22.0
+  or earlier, run `npm install -g --allow-git=root ronhedwigzape/orca-pods` first, then `orca-pods`.**
+- Setup's "Next steps" ask you to turn on Orchestration only when it's off.
+- In the team lane, a lead started as one command, with no next turn, waits for every worker with
+  `orca orchestration check --wait`, not only for the checker. A Claude-led benchmark run stopped after
+  starting its first worker.
+- The README starts with a quick start: install, update and uninstall, the same on macOS, Windows and Linux.
+  Repeated install and update text is gone.
+
 ## [1.22.0] - 2026-12-18
 
 Both changes come from the benchmark that compared Opus 5.5, GPT-6.3 Astra and Gemini 4 Neon as leads.
@@ -351,6 +366,7 @@ Lessons from the reports of a real five-item run.
 - First release: coordinator and worker skills, maker–checker pipeline, per-task effort,
   vendor fallback, cross-platform installer with backup and uninstall, and the doctor.
 
+[1.23.0]: https://github.com/ronhedwigzape/orca-pods/releases/tag/v1.23.0
 [1.22.0]: https://github.com/ronhedwigzape/orca-pods/releases/tag/v1.22.0
 [1.21.0]: https://github.com/ronhedwigzape/orca-pods/releases/tag/v1.21.0
 [1.20.0]: https://github.com/ronhedwigzape/orca-pods/releases/tag/v1.20.0

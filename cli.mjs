@@ -136,29 +136,33 @@ const argv = process.argv.slice(2);
 const homeAt = argv.indexOf('--home');
 const HOME = path.resolve((homeAt >= 0 && argv[homeAt + 1]) || os.homedir());
 
-// The installed copy is preferred, so setup always matches the skills your agents load.
+// The doctor and space come from the installed skills, so they match what your agents load. Setup ships only with
+// this command: the skills hold no installer, so nothing your agents load can change your setup.
 const findKit = () => ['.agents', '.claude', '.gemini/config', '.codex', '.cursor', '.config/opencode']
-  .map((d) => path.join(HOME, ...d.split('/'), 'skills', 'orca-pods', 'kit'))
-  .find((kit) => fs.existsSync(path.join(kit, 'install.mjs')));
+  .map((d) => path.join(HOME, ...d.split('/'), 'skills', 'orca-pods'))
+  .filter((skill) => fs.existsSync(path.join(skill, 'SKILL.md')) && fs.existsSync(path.join(skill, 'kit', 'bin', 'pods-doctor.mjs')))
+  .map((skill) => path.join(skill, 'kit'))[0];
 let installed = findKit();
 let kit = installed || path.join(HERE, 'skills', 'orca-pods', 'kit');
-const run = (script, args, env = {}) => spawnSync(process.execPath, [path.join(kit, script), ...args], { stdio: 'inherit', env: { ...process.env, ORCA_PODS_CMD: ME, ...env } }).status ?? 1;
+const SETUP = process.env.ORCA_PODS_SETUP || path.join(HERE, 'setup', 'install.mjs'); // the variable is for the tests
+const start = (file, args, env = {}) => spawnSync(process.execPath, [file, ...args], { stdio: 'inherit', env: { ...process.env, ORCA_PODS_CMD: ME, ...env } }).status ?? 1;
+const run = (script, args, env) => start(path.join(kit, script), args, env);
 
 async function setup(args) {
   if (!installed) {
-    const text = "The Orca Pods skills aren't installed, or are older than v1.7.";
+    const text = "The Orca Pods skills aren't installed.";
     const yes = args.includes('--dry-run') ? null : await ask(`${text} Install them now with "${ADD_CMD}"?`, null);
     if (yes === false) return 1;
     if (yes) { runTool('npx', ['-y', ...ADD_CMD.split(' ').slice(1)], { stdio: 'inherit', env: { ...process.env, HOME, USERPROFILE: HOME } }); installed = findKit(); kit = installed || kit; }
     if (!installed) return problem(`${text} Run this first, in your normal terminal:`, ADD_CMD);
   }
-  return run('install.mjs', args);
+  return start(SETUP, args);
 }
 
 async function uninstall(args) {
   const keep = args.includes('--keep-skills'); const dry = args.includes('--dry-run');
   if (!dry && !args.includes('--yes') && !args.includes('-y') && !(await ask(`Undo the setup${keep ? '' : ' and remove the Orca Pods skills'} on this computer?`, true))) return 1;
-  const status = run('install.mjs', ['--uninstall', ...args.filter((a) => a !== '--keep-skills')], keep ? {} : { ORCA_PODS_SKILLS_NEXT: '1' });
+  const status = start(SETUP, ['--uninstall', ...args.filter((a) => a !== '--keep-skills')], keep ? {} : { ORCA_PODS_SKILLS_NEXT: '1' });
   if (status !== 0 || keep) return status;
   const cmd = ['-y', 'skills', 'remove', 'orca-pods', 'orca-pods-worker', '-g', '-y'];
   if (dry) { console.log(`[dry-run] would run: npx ${cmd.join(' ')}`); return 0; }

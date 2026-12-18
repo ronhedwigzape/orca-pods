@@ -6,6 +6,9 @@ feature code. `SKILL.md` §5 still applies.
 **Keep it moving.** Start each step the moment its input is ready; never wait for a whole round. Start
 independent workers together. While workers build, prepare the next specs. Don't give a worker what you can
 settle yourself in one step.
+Your run ends with the final report, not when workers start. Started as one command, with no next turn
+(`codex exec`, `agy -p`, `claude -p`)? Then never end your turn while workers run: wait with
+`orca orchestration check --wait --timeout-ms 1800000`, read what came in, and go on.
 
 ## 1. Preflight
 

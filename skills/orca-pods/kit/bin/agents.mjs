@@ -1,4 +1,4 @@
-// Shared agent definitions for install.mjs and pods-doctor.mjs.
+// Shared agent definitions for setup (setup/install.mjs, outside the skills) and pods-doctor.mjs.
 // Paths are relative to the user's home folder (same layout on macOS and Windows).
 //
 // skills:      the agent's own global skills folder

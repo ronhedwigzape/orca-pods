@@ -2,7 +2,7 @@
 name: orca-pods
 description: Build software in Orca with a checked team of agents. Use inside Orca when the user's prompt asks to change a project in a way that deserves planning or an independent check - build or add a feature, fix a bug that isn't a tiny edit, refactor, migrate, anything touching auth, payments, data or releases - or asks to clean up the codebase, set up checks, or learn from past runs. The user does not need to say "pods", a mode or an objective; read them from the prompt. Also use for "orca-pods", "pods", "/orca-pods". Not for questions, explanations, tiny edits, a plain hand-off or "split this across agents" (Orca's orchestration skill), prompts naming another skill, "no pods", or a task spec headed [ORCA-PODS] (that is orca-pods-worker).
 ---
-<!-- orca-pods-version: 1.22.0 -->
+<!-- orca-pods-version: 1.23.0 -->
 
 # Orca Pods — Coordinator
 
@@ -145,10 +145,10 @@ A one-way door found on the way → stop and ask, then treat that part as critic
 - **Not a git repository?** Offer `git init` once. On no, do the work normally, without pods.
 - **Orca's guide doesn't load?** "Turn on Orca → Settings → AI Capabilities → Orchestration"
   (Experimental on older builds). On Linux the command may be `orca-ide`.
-- **No `~/.orca-pods` folder?** Setup hasn't run. Pods still works with defaults. At the end, offer to run
-  `node kit/install.mjs --dry-run` and show what it would change. Never run setup unasked: it edits the
-  user's global agent config.
-- **An update is available?** Offer it at the end. On yes, run `node kit/install.mjs`. Never without a yes.
+- **No `~/.orca-pods` folder?** Setup hasn't run. Pods still works with defaults. At the end, tell the user
+  that they can run `orca-pods --dry-run` and then `orca-pods` in their own terminal. Setup is theirs to run:
+  it changes their global agent config, so you never run it.
+- **An update is available?** Say so at the end: they update by running `orca-pods` in their own terminal.
 - **"Resume from .pods/RUN.md"**, or a run that another agent left → `team.md` "Resuming a run". In the fast
   lane `crew.mjs status` and `git log` are enough.
 - **`crew.mjs` says pods was updated?** Re-read this file, keep finished work, and use the new rules from the

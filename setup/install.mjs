@@ -1,7 +1,7 @@
 #!/usr/bin/env node
-// orca-pods setup v1.9 — macOS, Windows, Linux. Requires Node 18+.
-// Ships inside the orca-pods skill; users run it as `npx --allow-git=root ronhedwigzape/orca-pods`.
-// The skills CLI installs, updates and removes the skills:
+// orca-pods setup — macOS, Windows, Linux. Requires Node 18+.
+// Ships with the orca-pods command, not inside the skills: the skills hold no installer, and only a person
+// starts this, by running `orca-pods`. The skills CLI installs, updates and removes the skills:
 //   npx skills add ronhedwigzape/orca-pods -g -y
 // This script adds the rest: global rules, Codex defaults and helpers, models.json, doctor.
 //
@@ -22,11 +22,13 @@ import path from 'node:path';
 import os from 'node:os';
 import { fileURLToPath } from 'node:url';
 import { spawnSync } from 'node:child_process';
-import { AGENTS, SKILLS, orcaAgents, runTool, MARK_START, MARK_END } from './bin/agents.mjs';
-import { capture, createUi } from './bin/ui.mjs';
+import { AGENTS, SKILLS, ORCA, orcaAgents, runTool, MARK_START, MARK_END } from '../skills/orca-pods/kit/bin/agents.mjs';
+import { capture, createUi } from '../skills/orca-pods/kit/bin/ui.mjs';
 
 const KIT = path.dirname(fileURLToPath(import.meta.url));
-const VERSION = '1.22.0';
+const SKILL = path.join(KIT, '..', 'skills', 'orca-pods'); // the copy of the skill that came with this command
+const BIN = path.join(SKILL, 'kit', 'bin');
+const VERSION = '1.23.0';
 const ADD_CMD = 'npx skills add ronhedwigzape/orca-pods -g -y';
 const REMOVE_CMD = 'npx skills remove orca-pods orca-pods-worker -g';
 const args = process.argv.slice(2);
@@ -218,8 +220,9 @@ const JOB = 'com.orca-pods.autoupdate';
 const WIN_TASK = 'OrcaPodsAutoUpdate';
 const CRON_TAG = '# orca-pods-autoupdate';
 const SHARED = '.agents/skills'; // where the skills CLI keeps global skills
-const SETUP = H(`${SHARED}/orca-pods/kit/install.mjs`);
-const CHECK = path.join(KIT, '..', 'scripts', 'check-update.mjs');
+// The skills your agents load decide which version you have; this command's own copy is the fallback.
+const INSTALLED = H(`${SHARED}/orca-pods`);
+const CHECK = path.join(fs.existsSync(path.join(INSTALLED, 'scripts', 'check-update.mjs')) ? INSTALLED : SKILL, 'scripts', 'check-update.mjs');
 const OFF_HINT = 'npx --allow-git=root ronhedwigzape/orca-pods reminders off';
 const SCHEDULE = 'weekly, Monday 10:17 local time';
 
@@ -307,29 +310,43 @@ async function updateSkills() {
   if (has('--no-update') || AUTO_OFF) return;
   const env = { ...process.env, HOME, USERPROFILE: HOME };
   let u = null; const read1 = (r) => { try { return JSON.parse(r.stdout); } catch { return null; } };
-  u = await ui.spin('Checking for updates', capture(process.execPath, [path.join(KIT, '..', 'scripts', 'check-update.mjs'), '--json', '--force'], { timeout: 10000, env }).then(read1),
+  u = await ui.spin('Checking for updates', capture(process.execPath, [CHECK, '--json', '--force'], { timeout: 10000, env }).then(read1),
     (x) => (x?.update ? `Found version ${x.latest}. You have ${x.installed}` : x?.latest ? `Version ${VERSION} is the latest` : `Couldn't check for updates, so this sets up ${VERSION}`));
-  if (!u) return;
-  if (!u.update) return;
+  if (!u?.latest) return;
+  const skillsOld = u.update; const commandOld = isNewer(u.latest, VERSION);
+  if (!skillsOld && !commandOld) return;
   if (!ui.fancy) log(`• update: v${u.installed} → v${u.latest}`); else part('update');
-  // Only a copy the skills CLI manages can be updated (not a link to someone's own checkout).
-  if (real(KIT) !== path.join(real(H(SHARED)), 'orca-pods', 'kit')) {
-    note('SKIP', `this copy isn't in ~/${SHARED}. To update, run in your normal terminal: ${ADD_CMD}`);
-    return;
+  if (skillsOld) {
+    // Only a copy the skills CLI manages can be updated (not a link to someone's own checkout).
+    if (fs.existsSync(path.join(INSTALLED, 'SKILL.md')) && !fs.lstatSync(INSTALLED).isSymbolicLink()) {
+      const cmd = ['-y', 'skills', 'update', '-g', ...SKILLS];
+      if (DRY) note('would', `run npx ${cmd.join(' ')}`);
+      else if (runTool('npx', cmd, { stdio: 'inherit', env }).status !== 0) note('FAILED', 'skills update; continuing with the installed version.');
+    } else note('SKIP', `the skills aren't in ~/${SHARED}. To update them, run in your normal terminal: ${ADD_CMD}`);
   }
-  const cmd = ['-y', 'skills', 'update', '-g', ...SKILLS];
-  if (DRY) { note('would', `run npx ${cmd.join(' ')}`); return; }
-  const done = runTool('npx', cmd, { stdio: 'inherit', env });
-  if (done.status !== 0 || !fs.existsSync(SETUP)) { note('FAILED', 'skills update; continuing with the installed version.'); return; }
-  const next = spawnSync(process.execPath, [SETUP, ...args, '--no-update'], { stdio: 'inherit', env: { ...process.env, ORCA_PODS_NESTED: ui.fancy ? '1' : '' } });
-  process.exit(next.status ?? 1);
+  // This command updates itself too, when npm installed it for good (npx fetches the newest each time).
+  if (commandOld && globalInstall()) {
+    if (DRY) { note('would', `run npm ${UPDATE_ME.join(' ')}`); return; }
+    if (runTool('npm', UPDATE_ME, { stdio: 'inherit', env }).status !== 0) { note('FAILED', `updating the orca-pods command. Run: npm ${UPDATE_ME.join(' ')}`); return; }
+    const next = spawnSync(process.execPath, [path.join(KIT, 'install.mjs'), ...args, '--no-update'], { stdio: 'inherit', env: { ...process.env, ORCA_PODS_NESTED: ui.fancy ? '1' : '' } });
+    process.exit(next.status ?? 1);
+  }
+}
+
+const UPDATE_ME = ['install', '-g', '--allow-git=root', 'ronhedwigzape/orca-pods'];
+const parseV = (v) => String(v).split('.').map((n) => parseInt(n, 10) || 0);
+const isNewer = (a, b) => { const x = parseV(a); const y = parseV(b); for (let i = 0; i < 3; i++) if (x[i] !== y[i]) return x[i] > y[i]; return false; };
+function globalInstall() {
+  const r = runTool('npm', ['root', '-g'], { encoding: 'utf8' });
+  const root = r.status === 0 && r.stdout?.trim();
+  return Boolean(root) && (real(KIT) + path.sep).startsWith(real(root) + path.sep);
 }
 
 // ---------- install ----------
 function removeCopies(dir, why) {
   for (const s of SKILLS) {
     const d = path.join(dir, s);
-    if (!fs.existsSync(d) || (real(KIT) + path.sep).startsWith(real(d) + path.sep)) continue; // never the copy we run from
+    if (!fs.existsSync(d) || (real(SKILL) + path.sep).startsWith(real(d) + path.sep)) continue; // never the copy we run from
     if (!DRY) fs.rmSync(d, { recursive: true, force: true });
     note('removed', `${d} (${why})`);
   }
@@ -400,7 +417,7 @@ function install() {
 
   part('~/.orca-pods');
   for (const f of ['pods-doctor.mjs', 'agents.mjs', 'ui.mjs']) {
-    write(path.join(POD_HOME, 'bin', f), read(path.join(KIT, 'bin', f)));
+    write(path.join(POD_HOME, 'bin', f), read(path.join(BIN, f)));
     note('file', `${path.join(POD_HOME, 'bin', f)}`);
   }
   mergeModels();
@@ -437,13 +454,19 @@ function install() {
 
   if (ui.fancy) showParts(DRY ? 'What setup would do' : `Set up ${t.length} agent${t.length > 1 ? 's' : ''}`); else console.log('\n— doctor —');
   if (!DRY) spawnSync(process.execPath, [path.join(POD_HOME, 'bin', 'pods-doctor.mjs'), '--home', HOME], { stdio: 'inherit', env: { ...process.env, ORCA_PODS_NESTED: '1' } });
+  if (DRY) { if (ui.fancy) ui.outro('Nothing was changed.', 'Run it without --dry-run to set up.'); return; }
+  // Only ask for Orchestration when it's off: the doctor above already said "Orchestration is on" otherwise.
+  const steps = [...(orchestrationOn() ? [] : ['In Orca, turn on Settings → AI Capabilities → Orchestration']), 'Restart your agent sessions', 'Type what you want built'];
   if (ui.fancy) {
-    if (DRY) { ui.outro('Nothing was changed.', 'Run it without --dry-run to set up.'); return; }
-    ui.box('Next steps', [
-      { label: '1.', text: 'In Orca, turn on Settings → AI Capabilities → Orchestration' }, { label: '2.', text: 'Restart your agent sessions' }, { label: '3.', text: 'Type what you want built' }]);
+    ui.box('Next steps', steps.map((text, i) => ({ label: `${i + 1}.`, text })));
     ui.outro('Done!', 'Your files were backed up before any change.'); return;
   }
-  console.log('\nNext: in Orca, turn on Settings → AI Capabilities → Orchestration, restart your agent sessions, then just type what you want built.');
+  console.log(`\nNext: ${steps.map((s, i) => (i ? s[0].toLowerCase() + s.slice(1) : s)).join(', then ')}.`);
+}
+
+function orchestrationOn() {
+  const r = runTool(ORCA, ['skills', 'get', 'orchestration'], { encoding: 'utf8', timeout: 20000 });
+  return r.status === 0 && /^name: orchestration/m.test(r.stdout || '');
 }
 
 // ---------- uninstall ----------

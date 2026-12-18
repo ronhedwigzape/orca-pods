@@ -1,10 +1,10 @@
 {
   "name": "orca-pods",
-  "version": "1.22.0",
+  "version": "1.23.0",
   "description": "Agent work you can trust, for Orca. One agent builds, one from another model family tries to break it, and repeated mistakes become guardrails or tested rules.",
   "type": "module",
   "bin": { "orca-pods": "cli.mjs" },
-  "files": ["cli.mjs", "skills"],
+  "files": ["cli.mjs", "setup", "skills"],
   "scripts": { "test": "node --test tests/*.test.mjs" },
   "engines": { "node": ">=18" },
   "repository": { "type": "git", "url": "git+https://github.com/ronhedwigzape/orca-pods.git" },

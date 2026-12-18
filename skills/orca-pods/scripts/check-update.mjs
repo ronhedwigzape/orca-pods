@@ -88,7 +88,7 @@ function finish(out) {
   if (out.update && args.includes('--notify')) notify(out);
   if (JSON_OUT) { console.log(JSON.stringify(out)); return; }
   if (out.update) {
-    console.log(`Orca Pods v${out.latest} is available (you have v${out.installed}). Update: npx --allow-git=root ronhedwigzape/orca-pods  Changes: https://github.com/${REPO}/blob/master/CHANGELOG.md`);
+    console.log(`Orca Pods v${out.latest} is available (you have v${out.installed}). Update: orca-pods  Changes: https://github.com/${REPO}/blob/master/CHANGELOG.md`);
   }
 }
 

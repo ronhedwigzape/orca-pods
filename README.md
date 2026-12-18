@@ -6,30 +6,11 @@
 
 [![skills.sh](https://skills.sh/b/ronhedwigzape/orca-pods)](https://skills.sh/ronhedwigzape/orca-pods)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
-[![Version](https://img.shields.io/badge/version-1.22.0-green.svg)](https://github.com/ronhedwigzape/orca-pods/releases)
+[![Version](https://img.shields.io/badge/version-1.23.0-green.svg)](https://github.com/ronhedwigzape/orca-pods/releases)
 ![Node](https://img.shields.io/badge/node-%E2%89%A518-339933.svg)
 ![Platforms](https://img.shields.io/badge/platform-macOS%20%7C%20Windows%20%7C%20Linux-lightgrey.svg)
 
 </div>
-
-**New here?** Run these three commands in your normal terminal, one at a time, in this order. The third one
-works only after the second. [What each one does](#installation)
-
-```bash
-npx skills add ronhedwigzape/orca-pods -g -y
-```
-
-```bash
-npm install -g --allow-git=root ronhedwigzape/orca-pods
-```
-
-```bash
-orca-pods
-```
-
-Then open your project in Orca, start a chat with your agent, and type what you want built. You type work in that
-**chat**; the `orca-pods` command only installs, checks and cleans up. Got an error? See
-[Typed the wrong command?](#typed-the-wrong-command)
 
 You can only hand work to agents when you can trust the result. Orca Pods adds that trust to Orca's
 built-in orchestration in two ways:
@@ -46,13 +27,61 @@ changes. The model and effort are chosen per task, and the work goes on when an 
 out or out of quota.
 
 It installs once into your user profile, so it applies to every project, new or existing,
-with nothing to add per repo.
+with nothing to add per repo. See [Usage](#usage).
 
-**To use it:** open your project in Orca, start a chat with Claude Opus 5.5 (or Gemini 4 Neon), and type what you
-want. Codex doesn't work as the lead yet. See [Usage](#usage).
+## Quick start
+
+Run these in your normal terminal (Terminal on macOS, PowerShell on Windows, any shell on Linux), not inside an
+agent chat. They are the same everywhere. You need [Orca](https://github.com/stablyai/orca) and Node.js 22.20+.
+
+**Install**, once, one command at a time:
+
+```bash
+npx skills add ronhedwigzape/orca-pods -g -y
+```
+
+```bash
+npm install -g --allow-git=root ronhedwigzape/orca-pods
+```
+
+```bash
+orca-pods
+```
+
+The first adds the skills to your agents, the second adds the `orca-pods` command, and the third sets them up.
+Then open your project in Orca, start a chat with Claude Opus 5.5 (or Gemini 4 Neon), and type what you want
+built. Work goes in that **chat**; the `orca-pods` command only installs, checks and cleans up.
+
+**Update**, when pods tells you there's a new version:
+
+```bash
+npm install -g --allow-git=root ronhedwigzape/orca-pods
+```
+
+```bash
+orca-pods
+```
+
+The first updates the command, the second the skills and setup. Your settings are kept. If the skills CLI asks
+you to confirm, answer Yes.
+
+**Uninstall:**
+
+```bash
+orca-pods uninstall
+```
+
+```bash
+npm uninstall -g orca-pods
+```
+
+The first undoes setup and removes the skills, after you confirm. The second removes the command.
+
+Got an error? See [Typed the wrong command?](#typed-the-wrong-command)
 
 ## Table of contents
 
+- [Quick start](#quick-start)
 - [Features](#features)
 - [Supported agents](#supported-agents)
 - [Requirements](#requirements)
@@ -132,53 +161,23 @@ The skills are standard `SKILL.md` folders, so any agent that reads
 
 ## Installation
 
-**1. Install with the [skills CLI](https://skills.sh)**
+The [Quick start](#quick-start) has the commands. What they do, and what to know:
 
-```bash
-npx skills add ronhedwigzape/orca-pods -g -y
-```
-
-This installs the `orca-pods` and `orca-pods-worker` skills **globally** (`-g`) into
-**every AI agent detected on your machine** (`-y`, no prompts), on macOS, Windows and Linux.
-
-- Run it from your normal terminal, not from inside an agent session. Inside an
-  agent, the skills CLI installs only for that agent.
-- If the CLI detects no agents at all, `-y` installs for every agent it knows. Install
-  your agent CLIs first.
-- On **Windows**, add `--copy` if you get a symlink permission error (symlinks need
-  Developer Mode or admin rights).
-- To choose agents yourself, drop `-y` and pick from the list.
-
-**2. Get the short command.** `orca-pods` doesn't exist on your computer until you run this:
-
-```bash
-npm install -g --allow-git=root ronhedwigzape/orca-pods
-```
-
-You do this once. Check that it worked; this should print a version number:
-
-```bash
-orca-pods --version
-```
-
-If it says "command not found" or "not recognized", open a new terminal and try again.
-
-**3. Run setup**
-
-The skill ships with a setup script. It adds the global worker rules (dependable
-auto-start, and workers skip interactive skills), Codex effort defaults and helper agents,
-and `models.json`. Preview it, then run it:
-
-```bash
-orca-pods --dry-run
-```
-
-```bash
-orca-pods
-```
-
-If you skip this, the coordinator offers it on your first run. Pods works without it, but
-automatic start then relies on the skill's description alone.
+- **`npx skills add ronhedwigzape/orca-pods -g -y`** installs the `orca-pods` and `orca-pods-worker` skills with
+  the [skills CLI](https://skills.sh): globally (`-g`), for every AI agent it finds on your computer (`-y`, no
+  questions). Inside an agent session it installs only for that agent, so use your normal terminal. If it finds
+  no agents, it installs for every agent it knows, so install your agent CLIs first. To choose agents yourself,
+  drop `-y`. On **Windows**, add `--copy` if you get a symlink permission error.
+- **`npm install -g --allow-git=root ronhedwigzape/orca-pods`** adds the `orca-pods` command, which holds setup.
+  `orca-pods --version` should then print a version number; if it says "not recognized" or "command not found",
+  open a new terminal. `--allow-git=root` is there because npm 12 blocks packages that come straight from GitHub;
+  it allows only this one, for this one command. An older npm may warn that it doesn't know the option, which is
+  harmless.
+- **`orca-pods`** sets up the global worker rules (dependable auto-start, and workers skip interactive skills),
+  Codex effort defaults and helper agents, and `models.json`. `orca-pods --dry-run` shows what it would change
+  first. Skip it and pods still works, but starts automatically only from the skill's description.
+- **Rather not install the command?** Type `npx -y --allow-git=root ronhedwigzape/orca-pods` wherever it says
+  `orca-pods`, or use `bunx ronhedwigzape/orca-pods` or `pnpm dlx ronhedwigzape/orca-pods`.
 
 ### Commands
 
@@ -192,15 +191,7 @@ automatic start then relies on the skill's description alone.
 | `orca-pods uninstall` | Undo setup and remove the skills, after you confirm |
 | `orca-pods --help` | Show every command |
 
-The commands are the same on macOS, Windows and Linux. For plain text, pipe the output; `NO_COLOR=1` turns
-off only the colors.
-
-- **Don't want to install the command?** Type `npx -y --allow-git=root ronhedwigzape/orca-pods` wherever it says
-  `orca-pods`, for example `npx -y --allow-git=root ronhedwigzape/orca-pods doctor`. Without `-y`, npx asks
-  "Ok to proceed?" after every new version.
-- **Why `--allow-git=root`?** npm 12 blocks packages that come straight from GitHub. This allows only the one
-  you name, for that one command. An older npm may warn that it doesn't know the option, which is harmless.
-- **Another package manager?** Use `bunx ronhedwigzape/orca-pods` or `pnpm dlx ronhedwigzape/orca-pods`.
+For plain text, pipe the output; `NO_COLOR=1` turns off only the colors.
 
 ### Typed the wrong command?
 
@@ -221,7 +212,7 @@ Some mistakes never reach `orca-pods`, so it can't help with those. Find yours h
 | `npm install orca-pods`, and got `404 Not Found` | Same reason | `npm install -g --allow-git=root ronhedwigzape/orca-pods` |
 | `orca pods`, with a space | That is Orca's own command, which has no `pods` | `orca-pods`, with a hyphen |
 | `orca-pods build me a login page` | The terminal command doesn't build things | Open your project in Orca, start a chat with your agent, and type it there |
-| `orca-pods`, and it says the skills aren't installed | Step 1 was skipped | Answer Yes, or run `npx skills add ronhedwigzape/orca-pods -g -y` |
+| `orca-pods`, and it says the skills aren't installed | The first install command was skipped | Answer Yes, or run `npx skills add ronhedwigzape/orca-pods -g -y` |
 
 It worked before and now it's "not found"? If you use nvm or fnm, each Node.js version has its own commands, so run
 the `npm install` line again after you switch.
@@ -819,51 +810,18 @@ and the doctor to handle it.
 
 ## Updating and uninstalling
 
-Run setup again. If there's a newer version, it updates both skills with `npx skills update`
-first, then refreshes the rules. Your `models.json` is kept:
+The commands are in the [Quick start](#quick-start). You don't have to look for updates: at the start of a
+run, at most once a day, the coordinator compares your version with GitHub and tells you at the end if there's
+a newer one. It never updates anything itself, and stays silent when you're offline. To turn the check off, set
+`ORCA_PODS_NO_UPDATE_CHECK=1`.
 
-```bash
-orca-pods
-```
+**Weekly reminder (opt-in):** `orca-pods reminders on` shows a desktop notice on Mondays at 10:17 when there's a
+newer version; `orca-pods reminders off` stops it. It never installs anything. It uses launchd on macOS, Task
+Scheduler on Windows and cron on Linux, and logs to `~/.orca-pods/autoupdate.log`.
 
-**Coming from v1.6 or earlier?** Follow the two steps in [Installation](#installation) once.
-
-You don't have to check for updates: at the start of a run, at most once a day, the
-coordinator compares your version with GitHub and, if there's a newer one, asks whether to
-update. It never updates without your yes, and it stays silent when you're offline. The
-doctor shows your version too. To turn the check off, set `ORCA_PODS_NO_UPDATE_CHECK=1`.
-
-### Weekly reminder (opt-in)
-
-Turn on:
-
-```bash
-orca-pods reminders on
-```
-
-Turn off:
-
-```bash
-orca-pods reminders off
-```
-
-Once a week (Monday 10:17 local time) this checks GitHub and shows a desktop notification if there's a newer
-version. **It never installs anything.** To update, read the [changelog](CHANGELOG.md) if you like, then run
-`orca-pods`. It uses launchd on macOS, Task Scheduler on Windows and cron on Linux, and logs to
-`~/.orca-pods/autoupdate.log`.
-
-**Did you turn on automatic updates before v1.18?** That job installed updates by itself. Run `orca-pods` once,
-and setup replaces it with this reminder.
-
-### Uninstall
-
-```bash
-orca-pods uninstall
-```
-
-It asks first; add `--yes` to skip the question. This removes the rules blocks, Codex agents, the weekly reminder, `~/.orca-pods`, the settings
-keys setup added, and both skills. Backups stay next to the files that changed. Add
-`--keep-skills` to undo setup only. To remove the short command too: `npm uninstall -g orca-pods`.
+**Uninstall** asks first; `--yes` skips the question and `--keep-skills` undoes setup only. It removes the rules
+blocks, Codex agents, the weekly reminder, `~/.orca-pods`, the settings keys setup added, and both skills.
+Backups stay next to the files that changed.
 
 ## Contributing
 
