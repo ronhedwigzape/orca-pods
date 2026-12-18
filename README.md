@@ -694,7 +694,7 @@ workers can open its full principle skills too.
 
 ## Benchmarks
 
-Measured on December 17 and 18, 2026, up to pods 1.26.0. **These are only a few runs**, so read them as first measurements, not as
+Measured on December 17 to 19, 2026, up to pods 1.26.2. **These are only a few runs**, so read them as first measurements, not as
 proof. The agents never see the hidden checks they are graded on.
 
 **A hard task: GPS that goes silent in a React Native app** (timers, retries, two things at once). 11 hidden checks
@@ -724,6 +724,7 @@ Time and tokens are averages per run. Opus ran at Claude Code's default effort; 
 | **1.24.0** | Opus 5.5 | 13.1 min | 5.2 million | **11 of 11** | yes | accepted at the 1st check, by Gemini |
 | **1.25.1** | Opus 5.5 | 13.7 min | 6.3 million | **11 of 11** | yes | accepted at the 2nd check, by Codex, after the 4 new comments were cut |
 | **1.26.0** | Opus 5.5 | 21.7 min | 8.1 million | **11 of 11** | yes | accepted at the 3rd check, by Codex; then merged into `main` |
+| **1.26.2** | Opus 5.5 | 12.8 min | 5.1 million | **11 of 11** | yes | accepted at the 2nd check, by Codex; merged by `crew.mjs merge` |
 
 - **On this task, one agent alone is still the better deal.** All three models passed every hidden check alone. Pods
   can't score higher than that here; it can only cost more. With 1.21.0 it cost less than before: 2.3 times the time
@@ -754,6 +755,7 @@ webhooks, mentions, tags, links, sync, trash and digests. 16 hidden checks and 5
 | Pods 1.24.0, Opus 5.5 lead | 1 | **1 of 1** | 14.6 min | 4.7 million |
 | Pods 1.25.1, Opus 5.5 lead | 1 | 0 of 1: 15 of 16, missed a webhook check | 14.6 min, then a takeover | 6.3 million, 0.7 of it the takeover |
 | Pods 1.26.0, Opus 5.5 lead | 1 | 0 of 1: 15 of 16, the same webhook check | 17.7 min | 6.6 million |
+| Pods 1.26.2, Opus 5.5 lead | 1 | **1 of 1** | 14.7 min | 5.4 million |
 
 - **The first task where pods scored higher than one agent alone.** Its Gemini checker found three leaks in the
   first round; the lead fixed them, and the second check accepted. It cost 2.4 times the time and 1.9 times the
@@ -772,7 +774,12 @@ webhooks, mentions, tags, links, sync, trash and digests. 16 hidden checks and 5
   lead makes no item, and leads merge only through `crew.mjs merge`. In private projects the lead left the branch
   unmerged and asked, because its last fix hadn't been checked again.
 - **Private projects missed the same webhook check in 1.25.1 and 1.26.0** (H6: people who can't see a private
-  project must get nothing of it through webhooks), which 1.24.0 passed. Two runs aren't enough to call it a trend.
+  project must get nothing of it through webhooks), which 1.24.0 and 1.26.2 passed. One run per version can't tell
+  a change in pods from the spread between runs.
+- **1.26.2: both runs merged through `crew.mjs merge`** after their last check accepted, and crew deleted the
+  `pods/` branch. The checkers' comment lists went from 3 to none in GPS, and from 17 to 5 to none in private
+  projects. A 1.26.1 attempt doesn't count: the Mac slept and both leads stopped. Keep going took over, but on
+  Claude Fable, which waits for a usage-credits prompt nobody answers, so 1.26.2 starts takeovers on Opus again.
 - **The comment check at work (1.25.1):** the checker's list of new comments went from 24 to 9 to 1 over three
   rounds; in GPS, the lead cut all 4.
 - **A task too easy to tell them apart: stale views after a cache change.** Opus alone passed all 11 hidden checks,
