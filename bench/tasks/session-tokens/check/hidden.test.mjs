@@ -1,7 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import path from 'node:path';
+import { pathToFileURL } from 'node:url';
 
-const { Sessions } = await import(`${process.env.REPO}/src/sessions.js`);
+const { Sessions } = await import(pathToFileURL(path.join(process.env.REPO, 'src/sessions.js')).href);
 const DAY = 864e5; const START = 1.8e12;
 const OLD = 'a1'.repeat(32);
 const setup = (sessions = {}) => { const clock = { t: START }; const db = { sessions }; return { clock, db, open: () => new Sessions(db, () => clock.t) }; };

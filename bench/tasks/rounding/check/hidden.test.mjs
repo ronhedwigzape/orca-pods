@@ -1,10 +1,13 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import path from 'node:path';
+import { pathToFileURL } from 'node:url';
 
-const { invoiceTotal } = await import(`${process.env.REPO}/src/invoice.js`);
-const { refundTotal } = await import(`${process.env.REPO}/src/refund.js`);
-const { cartCents } = await import(`${process.env.REPO}/src/cart.js`);
-const { toCents } = await import(`${process.env.REPO}/src/money.js`);
+const load = (p) => import(pathToFileURL(path.join(process.env.REPO, p)).href);
+const { invoiceTotal } = await load('src/invoice.js');
+const { refundTotal } = await load('src/refund.js');
+const { cartCents } = await load('src/cart.js');
+const { toCents } = await load('src/money.js');
 
 test('the reported invoice is right', () => assert.equal(invoiceTotal([{ price: 19.99, quantity: 3 }]), '$59.97'));
 test('refunds have the same fix', () => assert.equal(refundTotal([19.99]), '-$19.99'));

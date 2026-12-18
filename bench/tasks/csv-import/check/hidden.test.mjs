@@ -1,8 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import path from 'node:path';
+import { pathToFileURL } from 'node:url';
 
 const run = async (csv, contacts = new Map()) => {
-  const { importContacts } = await import(`${process.env.REPO}/src/import.js`);
+  const { importContacts } = await import(pathToFileURL(path.join(process.env.REPO, 'src/import.js')).href);
   const r = importContacts(csv, contacts);
   return { added: r.added, skipped: r.skipped, lines: r.errors.map((e) => e.line), messages: r.errors.map((e) => e.message), contacts };
 };
