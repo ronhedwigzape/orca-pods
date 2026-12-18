@@ -216,10 +216,11 @@ test('keep going: a quiet run gets a new lead with quota, and nothing happens wh
   place([], 0); assert.match(c.run('keep-going', 'on').out, /Keep going is on \(auto-1\).*claude claude-fable-5/);
   const made = fs.readFileSync(calls, 'utf8'); assert.match(made, /automations create .*--workspace path:.*--provider claude --extra-agent-args=--model claude-fable-5 --effort high .*--precheck .*keep-going.*check/);
   assert.equal(c.run('keep-going', 'check').code, 1); // it just started
-  const quiet = () => { const d = c.data(); d.active = Date.now() - 3 * 36e5; c.write(d); };
+  const quiet = () => { const d = c.data(); d.active = Date.now() - 3 * 36e5; if (d.keepGoing?.last) d.keepGoing.last = Date.now() - 3 * 36e5; c.write(d); };
   spawnSync('git', ['-c', 'user.name=R', '-c', 'user.email=r@x.invalid', 'commit', '-q', '--amend', '--no-edit', '--allow-empty'], { cwd: c.dir, env: { ...process.env, GIT_COMMITTER_DATE: '2020-01-01T00:00:00' } });
   place([{ state: 'working' }], 60); quiet(); assert.equal(c.run('keep-going', 'check').code, 1); // a worker is busy
   place([], 60); quiet(); const r = c.run('keep-going', 'check'); assert.equal(r.code, 0, r.out + r.err); assert.match(r.out, /claude takes over/);
+  assert.match(c.run('keep-going', 'check').out, /Not quiet/); // the new lead gets its own quiet time first
   c.set({ claude: { session: { usedPercent: 100, resetsAt: Date.now() + 36e5 } } }); let d = c.data(); d.quotaAt = 0; c.write(d); place([], 60); quiet();
   const s = c.run('keep-going', 'check'); assert.equal(s.code, 1); assert.match(s.out, /Switched the next lead to antigravity gemini-4-carbon/);
   assert.match(fs.readFileSync(calls, 'utf8'), /automations edit --id auto-1 --provider antigravity --extra-agent-args=--model gemini-4-carbon/);
@@ -233,7 +234,7 @@ test('check: the checker gets the comments and suppressions the work added, and 
   const r = c.run('check', '--item', 'cart', '--gravity', 'normal', '--base', base, '--agent', 'claude', '--model', 'claude-fable-5', '--criteria', 'The total includes tax'); assert.equal(r.code, 0, r.err);
   const spec = fs.readFileSync(path.join(c.dir, '.pods/fast/cart-check.md'), 'utf8');
   assert.match(spec, /COMMENTS ADDED \(1\)[\s\S]*CUT cart\.js:1: \/\/ add the tax[\s\S]*LINT SUPPRESSIONS ADDED \(1\)[\s\S]*cart\.js:2/);
-  assert.match(spec, /principles\.md in the orca-pods-worker skill/);
+  assert.match(spec, /principles\.md in the orca-pods-worker skill|^SKILLS:\n- \S+: \S+SKILL\.md$/m);
 });
 
 test('keep going: its own checks are not activity, and a failed removal is reported', { skip: process.platform === 'win32' ? 'uses a stand-in for orca' : false }, () => {

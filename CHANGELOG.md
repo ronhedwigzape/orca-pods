@@ -4,6 +4,23 @@ All notable changes to this project are documented here. The format is based on
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project follows
 [Semantic Versioning](https://semver.org/).
 
+## [1.26.0] - 2026-12-18
+
+### Added
+- `crew.mjs merge` merges `pods/<slug>` into the repo's default branch once every check and verdict has
+  passed, and deletes the merged branch. It refuses while anything is open, aborts on a conflict, and never
+  pushes.
+- Skills are matched to each diff, so a checker gets the review, prose or UI skill that fits what changed.
+- Workers are claimed with Orca's quota in mind.
+
+### Fixed
+- Keep going now switches the next lead with the flags Orca allows for that agent: Cursor takes only
+  `--model`, and Codex takes effort as `-c model_reasoning_effort`. Before, every switch to them failed, and a
+  run waited hours for the first lead's quota. Orca's reason is shown, and a lead it refuses is skipped for an
+  hour.
+- A takeover gives the new lead its own quiet time before another takeover can start.
+- A re-check no longer lists a comment that the work only put back as it was at the start.
+
 ## [1.25.1] - 2026-12-18
 
 ### Fixed
@@ -411,6 +428,7 @@ Lessons from the reports of a real five-item run.
 - First release: coordinator and worker skills, maker–checker pipeline, per-task effort,
   vendor fallback, cross-platform installer with backup and uninstall, and the doctor.
 
+[1.26.0]: https://github.com/ronhedwigzape/orca-pods/releases/tag/v1.26.0
 [1.25.1]: https://github.com/ronhedwigzape/orca-pods/releases/tag/v1.25.1
 [1.25.0]: https://github.com/ronhedwigzape/orca-pods/releases/tag/v1.25.0
 [1.24.0]: https://github.com/ronhedwigzape/orca-pods/releases/tag/v1.24.0
