@@ -65,7 +65,7 @@ const ROLES = {
   'test-writer': ['tests', ['fast/low', 'fast/medium', 'fast/medium', 'strong/high']], implementer: ['build', ['cheap/low', 'fast/medium', 'strong/medium', 'strong/high']],
   verifier: ['plan', ['fast/low', 'fast/medium', 'strong/high', 'strong/high']], judge: ['plan', ['fast/low', 'fast/medium', 'strong/medium', 'strong/high']],
   'verification-smith': ['plan', same('strong/medium')], 'guardrail-smith': ['build', same('strong/medium')],
-  lead: ['lead', same('top/high')],
+  lead: ['lead', same('strong/high')], // a takeover runs unattended: top models can stop at a usage-credits prompt
 };
 // Paths where a small diff can still do real harm.
 const SENSITIVE = /(^|[/_.-])(auth|authn|authz|oauth|authentication|authorization|login|signin|session|password|passwd|secret|credential|token|permission|role|payment|billing|checkout|invoice|migration|crypto)s?([/_.-]|$)|^\.github\/workflows\/|(^|\/)(dockerfile|\.env)/i;

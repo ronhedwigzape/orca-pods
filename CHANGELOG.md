@@ -4,6 +4,13 @@ All notable changes to this project are documented here. The format is based on
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project follows
 [Semantic Versioning](https://semver.org/).
 
+## [1.26.2] - 2026-12-19
+
+### Fixed
+- A keep-going takeover lead uses the strong tier again (Opus, not Fable). It runs with nobody watching, and a
+  top model that bills usage credits stops at a prompt nobody answers, so both takeovers in the 1.26.1
+  benchmark did nothing.
+
 ## [1.26.1] - 2026-12-18
 
 ### Fixed
@@ -435,6 +442,7 @@ Lessons from the reports of a real five-item run.
 - First release: coordinator and worker skills, maker–checker pipeline, per-task effort,
   vendor fallback, cross-platform installer with backup and uninstall, and the doctor.
 
+[1.26.2]: https://github.com/ronhedwigzape/orca-pods/releases/tag/v1.26.2
 [1.26.1]: https://github.com/ronhedwigzape/orca-pods/releases/tag/v1.26.1
 [1.26.0]: https://github.com/ronhedwigzape/orca-pods/releases/tag/v1.26.0
 [1.25.1]: https://github.com/ronhedwigzape/orca-pods/releases/tag/v1.25.1

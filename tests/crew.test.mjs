@@ -213,8 +213,8 @@ test('keep going: a quiet run gets a new lead with quota, and nothing happens wh
   fs.writeFileSync(path.join(bin, 'orca'), `#!/bin/sh\necho "$*" >> "${calls}"\nif [ "$2" = create ]; then echo '{"result":{"automation":{"id":"auto-1"}}}'; else echo '{}'; fi\n`, { mode: 0o755 });
   const c = crew({ env: { PATH: `${bin}:${process.env.PATH}`, ORCA_PODS_PS: ps, ORCA_PODS_QUIET_MINUTES: '20' } });
   const place = (agents, minutesAgo) => fs.writeFileSync(ps, JSON.stringify({ result: { worktrees: [{ path: fs.realpathSync(c.dir), worktreeId: 'w1', lastActivityAt: Date.now() - minutesAgo * 6e4, agents }, { path: '/elsewhere', parentWorktreeId: 'w1', lastActivityAt: 0, agents: [] }] } }));
-  place([], 0); assert.match(c.run('keep-going', 'on').out, /Keep going is on \(auto-1\).*claude claude-fable-5/);
-  const made = fs.readFileSync(calls, 'utf8'); assert.match(made, /automations create .*--workspace path:.*--provider claude --extra-agent-args=--model claude-fable-5 --effort high .*--precheck .*keep-going.*check/);
+  place([], 0); assert.match(c.run('keep-going', 'on').out, /Keep going is on \(auto-1\).*claude claude-opus-5/);
+  const made = fs.readFileSync(calls, 'utf8'); assert.match(made, /automations create .*--workspace path:.*--provider claude --extra-agent-args=--model claude-opus-5 --effort high .*--precheck .*keep-going.*check/);
   assert.equal(c.run('keep-going', 'check').code, 1); // it just started
   const quiet = () => { const d = c.data(); d.active = Date.now() - 3 * 36e5; if (d.keepGoing?.last) d.keepGoing.last = Date.now() - 3 * 36e5; c.write(d); };
   spawnSync('git', ['-c', 'user.name=R', '-c', 'user.email=r@x.invalid', 'commit', '-q', '--amend', '--no-edit', '--allow-empty'], { cwd: c.dir, env: { ...process.env, GIT_COMMITTER_DATE: '2020-01-01T00:00:00' } });
@@ -222,8 +222,8 @@ test('keep going: a quiet run gets a new lead with quota, and nothing happens wh
   place([], 60); quiet(); const r = c.run('keep-going', 'check'); assert.equal(r.code, 0, r.out + r.err); assert.match(r.out, /claude takes over/);
   assert.match(c.run('keep-going', 'check').out, /Not quiet/); // the new lead gets its own quiet time first
   c.set({ claude: { session: { usedPercent: 100, resetsAt: Date.now() + 36e5 } } }); let d = c.data(); d.quotaAt = 0; c.write(d); place([], 60); quiet();
-  const s = c.run('keep-going', 'check'); assert.equal(s.code, 1); assert.match(s.out, /Switched the next lead to antigravity gemini-4-carbon/);
-  assert.match(fs.readFileSync(calls, 'utf8'), /automations edit --id auto-1 --provider antigravity --extra-agent-args=--model gemini-4-carbon/);
+  const s = c.run('keep-going', 'check'); assert.equal(s.code, 1); assert.match(s.out, /Switched the next lead to antigravity gemini-4-neon/);
+  assert.match(fs.readFileSync(calls, 'utf8'), /automations edit --id auto-1 --provider antigravity --extra-agent-args=--model gemini-4-neon/);
   quiet(); assert.equal(c.run('keep-going', 'check').code, 0); // the next tick starts it
   assert.match(c.run('keep-going', 'off').out, /its automation is removed/); assert.match(fs.readFileSync(calls, 'utf8'), /automations remove --id auto-1/); assert.equal(c.run('keep-going', 'check').code, 1);
 });

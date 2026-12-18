@@ -1,6 +1,6 @@
 {
   "name": "orca-pods",
-  "version": "1.26.1",
+  "version": "1.26.2",
   "description": "Prompt once, sleep, wake to finished work. Orca Pods runs the dev skills you use (superpowers, mattpocock, agent-skills, pstack, UI UX Pro Max…) through the whole pipeline in Orca: the best skill per step, a checker from another model family, and a run that keeps going when an agent runs out.",
   "type": "module",
   "bin": { "orca-pods": "cli.mjs" },
