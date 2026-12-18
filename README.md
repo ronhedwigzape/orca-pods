@@ -676,7 +676,7 @@ than most people have. Pods never merges into `main`; you do.
 
 ## Benchmarks
 
-Measured on December 17 and 18, 2026. **These are only a few runs**, so read them as first measurements, not as
+Measured on December 17 and 18, 2026, up to pods 1.24.0. **These are only a few runs**, so read them as first measurements, not as
 proof. The agents never see the hidden checks they are graded on.
 
 **A hard task: GPS that goes silent in a React Native app** (timers, retries, two things at once). 11 hidden checks
@@ -703,6 +703,7 @@ Time and tokens are averages per run. Opus ran at Claude Code's default effort; 
 | **1.21.0** | Opus 5.5 | 12.0 min | 3.9 million | **11 of 11** | yes | accepted at the 1st check, by Gemini |
 | **1.21.0** | Neon | 18.1 min | 7.5 million | **11 of 11** | yes | accepted at the 1st check, by Opus |
 | 1.21.0 | Astra | 19 min, unfinished | 13.8 million | | | none: Codex's quota ran out first |
+| **1.24.0** | Opus 5.5 | 13.1 min | 5.2 million | **11 of 11** | yes | accepted at the 1st check, by Gemini |
 
 - **On this task, one agent alone is still the better deal.** All three models passed every hidden check alone. Pods
   can't score higher than that here; it can only cost more. With 1.21.0 it cost less than before: 2.3 times the time
@@ -723,6 +724,24 @@ Time and tokens are averages per run. Opus ran at Claude Code's default effort; 
 - **Be careful with these numbers.** Pods' rules were tuned on this same task, so it's no longer a fair test for
   pods. Runs differ a lot, and one run per row says little.
 
+**A task pods wasn't tuned on: private projects** in a Node app with 23 modules. Only some people may see a
+private project, and for everyone else it must be as if it didn't exist: in lists, search, exports, stats, feeds,
+webhooks, mentions, tags, links, sync, trash and digests. 16 hidden checks and 5 project rules.
+
+| Who | Runs | All 16 hidden checks | Time | Tokens |
+|---|---|---|---|---|
+| Claude Opus 5.5 alone | 2 | 0 of 2: both sent no webhooks for private projects, even to people who can see them | **6.2 min** | **2.5 million** |
+| Pods 1.24.0, Opus 5.5 lead | 1 | **1 of 1** | 14.6 min | 4.7 million |
+
+- **The first task where pods scored higher than one agent alone.** Its Gemini checker found three leaks in the
+  first round; the lead fixed them, and the second check accepted. It cost 2.4 times the time and 1.9 times the
+  tokens. One run is still only one run.
+- **Keep going stayed out of the way:** in both runs its scheduled check ran inside Orca, saw an active run and
+  stepped aside, and the lead removed the automation at the end. A takeover after a real quota stop isn't measured
+  yet. Each run also records Orca's version (1.4.312) and its orchestration guide, which didn't change.
+- **A task too easy to tell them apart: stale views after a cache change.** Opus alone passed all 11 hidden checks,
+  so pods wasn't run on it.
+
 **Smaller tasks, one agent alone** (Opus 5.5)
 
 | Task | Time | Tokens | Hidden checks |
@@ -736,7 +755,7 @@ Time and tokens are averages per run. Opus ran at Claude Code's default effort; 
 One good agent already gets these right, so pods can't score higher on them, and it hasn't been run on them.
 That's why light work gets no second agent.
 
-**Not measured yet:** a task pods' rules weren't tuned on, team runs, large projects, and enough repeated runs to be
+**Not measured yet:** team runs, a lead taking over after a real quota stop, large projects, and enough repeated runs to be
 sure of anything. Try it on your own past bugs with the [scoreboard](bench/README.md).
 
 ## Configuration
