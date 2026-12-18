@@ -679,11 +679,10 @@ and 6 project rules, such as "the original tests still pass".
 | Model | Runs | All 11 hidden checks | Project rules | Time | Tokens |
 |---|---|---|---|---|---|
 | Claude Opus 5.5 (Claude Code) | 3 | 3 of 3 | 6 of 6 twice; once it broke an original test | **5.2 min** | **2.4 million** |
-| GPT-6.3 Astra, high effort (Codex) | 2 | 2 of 2 | 6 of 6 | 6.6 min | 4.3 million |
+| GPT-6.3 Astra, high effort (Codex) | 3 | 3 of 3 | 6 of 6 | 7.7 min | 4.6 million |
 | Gemini 4 Neon, high (Antigravity) | 3 | 3 of 3 | 6 of 6 | 13.1 min | 5.8 million |
 
-Time and tokens are averages per run. A third Astra run stopped when Codex's quota ran out. Opus ran at Claude
-Code's default effort; the other two at high.
+Time and tokens are averages per run. Opus ran at Claude Code's default effort; the other two at high.
 
 **Pods, by version and lead model** (one run each)
 
@@ -695,7 +694,7 @@ Code's default effort; the other two at high.
 | 1.20.0 | Opus 5.5 | 15.3 min | 7.6 million | 9 of 11 | no, 1 fails | **wrongly accepted** at the 3rd check |
 | **1.21.0** | Opus 5.5 | 12.0 min | 3.9 million | **11 of 11** | yes | accepted at the 1st check, by Gemini |
 | **1.21.0** | Neon | 18.1 min | 7.5 million | **11 of 11** | yes | accepted at the 1st check, by Opus |
-| 1.21.0 | Astra | | | | | not run yet: Codex's quota ran out |
+| 1.21.0 | Astra | | | | | not run fairly yet (see below) |
 
 - **On this task, one agent alone is still the better deal.** All three models passed every hidden check alone. Pods
   can't score higher than that here; it can only cost more. With 1.21.0 it cost less than before: 2.3 times the time
@@ -705,6 +704,10 @@ Code's default effort; the other two at high.
   after the first check, only you can allow changes to more original tests. The checker must judge every original test
   that changed before anything else. In both 1.21.0 runs one original test changed, for a reason the task itself
   asked for, and both checkers confirmed that by running it.
+- **Led by Astra, it didn't work yet.** Codex ran in its workspace sandbox, which kept it away from Orca, so it
+  couldn't start a checker of another model. It used a reviewer of its own model instead and left the work
+  uncommitted. That run passed 7 of 11 hidden checks and doesn't count as a pods run. A fair run needs Codex without
+  its sandbox.
 - **One thing to fix:** led by Neon in Antigravity's one-shot mode, the lead stopped while it was still waiting for
   the checker. The check finished and was right, but nobody read it back to the user.
 - **Be careful with these numbers.** Pods' rules were tuned on this same task, so it's no longer a fair test for
