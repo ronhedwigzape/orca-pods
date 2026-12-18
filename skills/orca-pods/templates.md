@@ -64,8 +64,8 @@ RESULT: TESTS — files, failing test names, command used.
 ```
 <header>
 Item <id>: <title>. Criteria: <paste>. Tests: <files, or "write them first, see them fail">.
-Make the tests pass at the root cause. No workarounds, no comments justifying
-hacks, never weaken/skip/delete tests. Touch only: <files>.
+Make the tests pass at the root cause, following principles.md (orca-pods-worker). No workarounds, no
+comments that explain our own code, never weaken/skip/delete tests. Touch only: <files>.
 Before finishing, run the VERIFY.md checks relevant to <files>.
 <revise round: verifier findings: ...>
 RESULT: DONE | BLOCKED — commands run plus output summary.
@@ -77,9 +77,10 @@ RESULT: DONE | BLOCKED — commands run plus output summary.
 Item <id>. Criteria are the source of truth: <paste>. Range: git diff <start-sha>..HEAD
 1. Run the .pods/VERIFY.md checks for this item (not the full test suite, unless told to), plus any runtime check for changed behavior.
 2. Read every line of the diff: criteria met; tests real (not tautological, not
-   weakened); root cause fixed; no workaround comments; boundaries respected;
+   weakened); root cause fixed; principles.md kept (orca-pods-worker); boundaries respected;
    no side effects outside scope; nothing allowed or shown that the plan doesn't name; no test
    expectation reversed without the plan saying so.
+   <the output of scripts/slop.mjs for this range, pasted by the coordinator>: settle every line.
 3. Add a missing test or verify script if needed. Don't fix the implementation.
 4. Save artifacts to .pods/artifacts/<item>/ (outputs, phone-size screenshots, a
    Mermaid diagram if behavior changed).

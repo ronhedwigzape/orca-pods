@@ -4,6 +4,15 @@ All notable changes to this project are documented here. The format is based on
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project follows
 [Semantic Versioning](https://semver.org/).
 
+## [1.25.0] - 2026-12-18
+
+### Added
+- All 24 of Lauren Tan's pstack principles, with her rules for comments and prose, in
+  `skills/orca-pods-worker/principles.md`. Makers build by them and checkers judge by them; a clear breach is REVISE.
+- `scripts/slop.mjs` lists every comment, lint suppression and AI tell a change adds (after pstack's no-comments
+  and unslop). Every checker's task carries the list, and the checker must settle each line. An installed unslop
+  skill is named for prose.
+
 ## [1.24.0] - 2026-12-18
 
 ### Added
@@ -383,6 +392,7 @@ Lessons from the reports of a real five-item run.
 - First release: coordinator and worker skills, maker–checker pipeline, per-task effort,
   vendor fallback, cross-platform installer with backup and uninstall, and the doctor.
 
+[1.25.0]: https://github.com/ronhedwigzape/orca-pods/releases/tag/v1.25.0
 [1.24.0]: https://github.com/ronhedwigzape/orca-pods/releases/tag/v1.24.0
 [1.23.0]: https://github.com/ronhedwigzape/orca-pods/releases/tag/v1.23.0
 [1.22.0]: https://github.com/ronhedwigzape/orca-pods/releases/tag/v1.22.0

@@ -6,7 +6,7 @@
 
 [![skills.sh](https://skills.sh/b/ronhedwigzape/orca-pods)](https://skills.sh/ronhedwigzape/orca-pods)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
-[![Version](https://img.shields.io/badge/version-1.24.0-green.svg)](https://github.com/ronhedwigzape/orca-pods/releases)
+[![Version](https://img.shields.io/badge/version-1.25.0-green.svg)](https://github.com/ronhedwigzape/orca-pods/releases)
 ![Node](https://img.shields.io/badge/node-%E2%89%A518-339933.svg)
 ![Platforms](https://img.shields.io/badge/platform-macOS%20%7C%20Windows%20%7C%20Linux-lightgrey.svg)
 
@@ -655,7 +655,8 @@ Lauren Tan (pstack, and the GrokBot team's 11,000 PRs a month):
 | Build for the least careful agent | `setup` checks whether agents could reach production data or keys, and proposes test ones |
 | Measure performance | measure, change one thing, measure again the same way |
 | Small, separate commits | one logical change each, so you can undo one without the rest |
-| Ban error-prone patterns | comments that justify workarounds trigger an automatic REVISE; lint messages point to the root-cause fix |
+| Code says it, not comments | agents read comments instead of code, so the checker gets a list of every comment, lint suppression and AI-sounding phrase a change adds (`scripts/slop.mjs`), and each must earn its place |
+| Ban error-prone patterns | lint messages point to the root-cause fix |
 | Codebase gardening with a buffer | `garden` logs findings first, then fixes systemic causes before cleaning up |
 | Group issues by root cause | a root-cause pass before planning, so two workers never fix the same cause |
 | Brief first, then plan | one batch of questions (goal, what to avoid, what "done" means, examples), then a plan you approve |
@@ -670,8 +671,12 @@ Lauren Tan (pstack, and the GrokBot team's 11,000 PRs a month):
 | Tokens are an investment | as much checking as the change needs: none extra for light work, one checker for most, more only for critical work |
 | Review by sampling | the report tells you which hunks and artifacts to check first |
 
-**Left out on purpose:** agents that merge their own work, run around the clock, or start from chat
-messages. The talks treat those as the last step, after months of building checks, and with far more tokens
+**All 24 of Lauren Tan's pstack principles** (from foundational thinking and model the domain to explain the
+number) are in [`principles.md`](skills/orca-pods-worker/principles.md), with her rules for comments and prose.
+Every maker builds by them and every checker judges by them; a clear breach is REVISE. If pstack is installed,
+workers can open its full principle skills too.
+
+**Left out on purpose:** agents that merge their own work, or start from chat messages. The talks treat those as the last step, after months of building checks, and with far more tokens
 than most people have. Pods never merges into `main`; you do.
 
 ## Benchmarks

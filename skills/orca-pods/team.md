@@ -106,6 +106,9 @@ It searches every skill on this machine and in the project, for all agents.
   verdict: `node scripts/skills.mjs log …`. The script stops listing the ones that don't.
 - Nothing fits and the item is serious or critical? Name the missing skill in the final report.
   Never install one unasked.
+- **Every verifier spec** gets the output of `node scripts/slop.mjs --dir <repo> --range <start>..<head>`:
+  the comments, lint suppressions and AI tells the item adds. Workers apply `principles.md` from the
+  orca-pods-worker skill by themselves; installed pstack principle skills give its full rules.
 
 ## 3. Integration (you own git)
 

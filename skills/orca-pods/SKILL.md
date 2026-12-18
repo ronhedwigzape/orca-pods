@@ -2,7 +2,7 @@
 name: orca-pods
 description: Build software in Orca with a checked team of agents. Use inside Orca when the user's prompt asks to change a project in a way that deserves planning or an independent check - build or add a feature, fix a bug that isn't a tiny edit, refactor, migrate, anything touching auth, payments, data or releases - or asks to clean up the codebase, set up checks, or learn from past runs. The user does not need to say "pods", a mode or an objective; read them from the prompt. Also use for "orca-pods", "pods", "/orca-pods". Not for questions, explanations, tiny edits, a plain hand-off or "split this across agents" (Orca's orchestration skill), prompts naming another skill, "no pods", or a task spec headed [ORCA-PODS] (that is orca-pods-worker).
 ---
-<!-- orca-pods-version: 1.24.0 -->
+<!-- orca-pods-version: 1.25.0 -->
 
 # Orca Pods — Coordinator
 
@@ -99,7 +99,8 @@ You build it yourself, because you already know what the user wants.
    Ask only what the user alone can know. If something would change the result and the prompt doesn't settle it, ask everything in one
    batch. Who may see or do what, money, and personal data are always worth that question. Otherwise say your
    plan in up to five lines and go on.
-3. **Build.** A bug? First see it happen on the current code, and read the code that really runs there; a
+3. **Build** by the engineering principles in the orca-pods-worker skill's `principles.md` (Lauren Tan's,
+   with the rules for comments and prose): your checker judges you by them. A bug? First see it happen on the current code, and read the code that really runs there; a
    cause is a guess until you can turn the failure on and off. It may already be fixed: then say so and stop.
    Several reports? Look for one shared cause before you fix any. Slow? Measure, change one thing, measure
    again the same way. The same edit in many places? Write a script that makes it, not each edit by hand. Follow the project's own instructions, as you would without pods: its steps, skills

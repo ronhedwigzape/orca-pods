@@ -1,0 +1,49 @@
+import './tmp.mjs';
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { spawnSync } from 'node:child_process';
+import { scan, forChecker } from '../skills/orca-pods/scripts/slop.mjs';
+
+function repo() {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'pods-slop-'));
+  const git = (...a) => { const r = spawnSync('git', ['-c', 'user.name=R', '-c', 'user.email=r@x.invalid', ...a], { cwd: dir, encoding: 'utf8' }); assert.equal(r.status, 0, r.stderr); return r.stdout.trim(); };
+  git('init', '-q', '-b', 'main'); fs.writeFileSync(path.join(dir, 'old.js'), '// an old comment stays out of it\nexport const a = 1;\n'); git('add', '-A'); git('commit', '-qm', 'start');
+  return { dir, git, base: git('rev-parse', 'HEAD') };
+}
+const put = (dir, f, text) => { fs.mkdirSync(path.dirname(path.join(dir, f)), { recursive: true }); fs.writeFileSync(path.join(dir, f), text); };
+
+test('lists the comments, suppressions and AI tells a change adds, and keeps the ones that earn their place', () => {
+  const r = repo();
+  put(r.dir, 'src/cart.ts', [
+    '// SPDX-License-Identifier: MIT',
+    '// Loop over the items and add up the prices.',
+    'const url = "https://example.com//path"; // keeps the total in cents',
+    "const s = 'a // not a comment';",
+    '/** Total in cents. Public API. */',
+    '// @ts-ignore',
+    'export const total = 1;',
+    '// See https://github.com/x/y/issues/12: the payment API rounds half down.',
+    '/* old code: const t = 2; */',
+  ].join('\n'));
+  put(r.dir, 'tool.py', '#!/usr/bin/env python3\nx = 1  # noqa: E501\nname = f"#{x}"\n# retry three times, as before\n');
+  put(r.dir, 'docs/guide.md', 'This seamless guide will delve into carts.\nPlain words here.\n');
+  put(r.dir, '.pods/fast/x-report.md', '// not part of the change\n');
+  r.git('add', '-A'); r.git('commit', '-qm', 'feat: leverage a robust cart 🚀');
+  const s = scan(r.dir, `${r.base}..HEAD`);
+  const cut = s.comments.filter((c) => c.kind === 'CUT').map((c) => c.where);
+  assert.deepEqual(cut, ['src/cart.ts:2', 'src/cart.ts:3', 'src/cart.ts:9', 'tool.py:4']);
+  assert.deepEqual(s.comments.filter((c) => c.kind === 'REVIEW').map((c) => c.where), ['src/cart.ts:5']);
+  assert.deepEqual(s.suppressions.map((x) => x.where), ['src/cart.ts:6', 'tool.py:2']);
+  assert.deepEqual(s.prose.map((x) => x.tell.toLowerCase()), ['seamless', 'leverage']);
+  const lines = forChecker(r.dir, `${r.base}..HEAD`, '/skills/unslop/SKILL.md').join('\n');
+  assert.match(lines, /COMMENTS ADDED \(5\)[\s\S]*CUT src\/cart\.ts:2[\s\S]*LINT SUPPRESSIONS ADDED \(2\)[\s\S]*AI TELLS IN NEW PROSE \(2\)[\s\S]*following \/skills\/unslop\/SKILL\.md/);
+  assert.doesNotMatch(lines, /old\.js|x-report/);
+});
+
+test('says nothing when a change adds no comments, suppressions or AI tells', () => {
+  const r = repo(); put(r.dir, 'a.js', 'export const b = 2;\n'); r.git('add', '-A'); r.git('commit', '-qm', 'feat: add b');
+  assert.deepEqual(forChecker(r.dir, `${r.base}..HEAD`), []);
+});

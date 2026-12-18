@@ -226,3 +226,12 @@ test('keep going: a quiet run gets a new lead with quota, and nothing happens wh
   quiet(); assert.equal(c.run('keep-going', 'check').code, 0); // the next tick starts it
   assert.match(c.run('keep-going', 'off').out, /its automation is removed/); assert.match(fs.readFileSync(calls, 'utf8'), /automations remove --id auto-1/); assert.equal(c.run('keep-going', 'check').code, 1);
 });
+
+test('check: the checker gets the comments and suppressions the work added, and the principles to judge by', () => {
+  const c = crew(); const base = c.git('rev-parse', 'HEAD');
+  fs.writeFileSync(path.join(c.dir, 'cart.js'), '// add the tax to the total\nexport const total = (n) => n * 1.2; // eslint-disable-line\n'); c.git('add', '-A'); c.git('commit', '-qm', 'feat: tax');
+  const r = c.run('check', '--item', 'cart', '--gravity', 'normal', '--base', base, '--agent', 'claude', '--model', 'claude-fable-5', '--criteria', 'The total includes tax'); assert.equal(r.code, 0, r.err);
+  const spec = fs.readFileSync(path.join(c.dir, '.pods/fast/cart-check.md'), 'utf8');
+  assert.match(spec, /COMMENTS ADDED \(1\)[\s\S]*CUT cart\.js:1: \/\/ add the tax[\s\S]*LINT SUPPRESSIONS ADDED \(1\)[\s\S]*cart\.js:2/);
+  assert.match(spec, /principles\.md in the orca-pods-worker skill/);
+});

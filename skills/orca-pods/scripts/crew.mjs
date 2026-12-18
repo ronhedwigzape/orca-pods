@@ -30,6 +30,7 @@ import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { freeSpace, gb, GB, RESERVE, room } from './disk.mjs';
 import { ORCA, runTool, familyOf, tierOf } from '../kit/bin/agents.mjs';
+import { forChecker } from './slop.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const [command, ...args] = process.argv.slice(2);
@@ -214,6 +215,13 @@ const maker = (d) => {
 // Keep going: a run counts as quiet when nothing in it moved for this long and no agent of it is working.
 const QUIET = Number(process.env.ORCA_PODS_QUIET_MINUTES) || 20;
 const TAKEOVER = 'Use orca-pods. Keep going: the lead of the pods run in this project stopped (out of quota, or Orca restarted), and you take over as lead. With a .pods/RUN.md, run `orca orchestration run-use --id <the Orca run ID in it>` first, then follow team.md "Resuming a run". Without one it was a fast-lane run: `crew.mjs status`, `git log` and .pods/fast show where it stands. Never ask the user what RUN.md already answers; questions only the user can answer go in the report.';
+// An installed skill that rewrites AI-sounding prose, for the checker to follow.
+function unslopSkill() {
+  for (const dir of ['.agents/skills', '.claude/skills', '.codex/skills', '.gemini/config/skills', '.cursor/skills']) {
+    for (const name of ['unslop', 'avoid-ai-writing', 'unslop-anything', 'deslop']) { const f = path.join(os.homedir(), dir, name, 'SKILL.md'); if (fs.existsSync(f)) return f; }
+  }
+  return null;
+}
 function quietFor() {
   let last = 0; const add = (t) => { if (Number.isFinite(t) && t > last) last = t; };
   for (const f of ['RUN.md', 'crew.json', 'PLAN.md']) { try { add(fs.statSync(path.join(PODS, f)).mtimeMs); } catch { /* not there */ } }
@@ -308,6 +316,8 @@ const commands = {
     const text = [`[ORCA-PODS] ROLE: verifier  ITEM: ${id}  GRAVITY: ${g}  EFFORT: ${p.depth}  DOOR: ${g === 'critical' ? 'one-way' : 'two-way'}`,
       'Use the orca-pods-worker skill. One task, in scope, this session only. Change no product code: you may add tests and your report.', `REPORT: ${report}`, `TESTS: ${tests}`, '',
       'Criteria, which are the source of truth:', criteria, '',
+      ...(() => { const s = forChecker(REPO, `${since || base}..${head}`, unslopSkill()); return s.length ? [...s, ''] : []; })(),
+      'Judge the diff against principles.md in the orca-pods-worker skill too: a clear breach is REVISE.', '',
       since ? `This is a re-check. Look at: git diff ${since}..${head}. Are the findings in the previous report (.pods/fast/${id}-report${it.checks > 2 ? `-r${it.checks - 1}` : ''}.md) really fixed, and did the fixes break anything that worked? Only those two${rewritten.length ? ', and the original tests below,' : ''} can block now. Anything else you notice goes under MINOR.` : `Look at: git diff ${base}..${head}`,
       ...(rewritten.length ? ['', `ORIGINAL TESTS CHANGED: ${rewritten.join(', ')}`, `The maker says: ${why}`, `Judge this first, and don't take the maker's word for it. Compare: git diff ${base}..${head} -- <file>. What the old test proved must still work for the user, unless the criteria clearly ask for the opposite. A test that was only moved, or that checks the same thing in a new way, is fine. Anything else is REVISE, also when the new behavior fixes another finding.`, 'Do not ask for a fix that would break what an original test proves. If a finding cannot be fixed without that, put it under UNPROVEN as a question for the user.', ''] : []),
       since ? '' : depth[g], since ? '' : 'If behavior changed and one command gets you there (a page, request or CLI, or what .pods/VERIFY.md says), also use it the way a user would.',

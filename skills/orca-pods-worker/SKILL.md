@@ -2,7 +2,7 @@
 name: orca-pods-worker
 description: Protocol for an agent started by an Orca Pods coordinator — any task spec beginning with [ORCA-PODS] ROLE (explorer, planner, plan-critic, test-writer, implementer, verifier, judge, verification-smith, guardrail-smith, scanner). Use together with Orca's own orchestration worker instructions whenever your task mentions orca-pods.
 ---
-<!-- orca-pods-version: 1.24.0 -->
+<!-- orca-pods-version: 1.25.0 -->
 
 # Orca Pods — Worker
 
@@ -64,9 +64,12 @@ This skill adds the pods *craft rules* and the *report format*.
      `RESULT: BLOCKED`.
 
 ## Craft rules (all roles)
-- **Root cause, not workaround.** No timer/retry/flag hacks to hide a problem. No
-  comments justifying a shortcut, and none that retell the history or this conversation: that belongs in
-  the commit message. If the right fix is out of scope, say BLOCKED and why.
+- **Principles.** `principles.md`, next to this file, holds Lauren Tan's engineering principles and the rules
+  for comments and prose. Makers read it before writing code and apply it; checkers judge the diff against it.
+- **Root cause, not workaround.** No timer/retry/flag hacks to hide a problem. If the right fix is out of
+  scope, say BLOCKED and why.
+- **The code says it, not comments.** Add a comment only for a license, an outside constraint with its link,
+  or a public API's doc; to explain your own code, change the code. No lint suppressions, no AI tells in prose.
 - **See it, don't guess it.** Before you name a cause, read the code that really runs and reproduce the
   failure. If you couldn't, call it a guess.
 - **Real tests.** TDD where you write code. No tautological tests: don't restate
@@ -95,7 +98,8 @@ This skill adds the pods *craft rules* and the *report format*.
 
 ## Role notes
 - **verifier:** The criteria are the truth, not the implementer's summary. Run
-  VERIFY.md yourself and read every diff line. Look first for original tests that were changed or removed:
+  VERIFY.md yourself and read every diff line, against `principles.md` too. Settle every line of the spec's
+  COMMENTS, SUPPRESSIONS and AI TELLS lists: each kept one needs a reason from `principles.md`. Look first for original tests that were changed or removed:
   what they proved must still work, unless the criteria clearly ask for the opposite. Save artifacts to
   `.pods/artifacts/<item>/`. ACCEPT only with passing evidence you produced. REVISE =
   fixable, so list the issues in priority order with file:line and the output that proves each.
