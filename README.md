@@ -6,7 +6,7 @@
 
 [![skills.sh](https://skills.sh/b/ronhedwigzape/orca-pods)](https://skills.sh/ronhedwigzape/orca-pods)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
-[![Version](https://img.shields.io/badge/version-1.25.0-green.svg)](https://github.com/ronhedwigzape/orca-pods/releases)
+[![Version](https://img.shields.io/badge/version-1.25.1-green.svg)](https://github.com/ronhedwigzape/orca-pods/releases)
 ![Node](https://img.shields.io/badge/node-%E2%89%A518-339933.svg)
 ![Platforms](https://img.shields.io/badge/platform-macOS%20%7C%20Windows%20%7C%20Linux-lightgrey.svg)
 
@@ -417,6 +417,10 @@ If your project says how work must be done, pods follows that instead of only it
    worker responsible. You see it when you approve the plan.
 3. Workers get their own steps, with the exact commands and limits.
 4. The report shows proof for each step, or why it didn't apply.
+
+Write skill names in backticks (`` `tdd` ``) or with a slash (`/tdd`). Names with a dash or colon
+(`test-driven-development`, `superpowers:brainstorming`) are found as plain words too; a one-word name
+isn't, so that "tdd" in a sentence isn't taken for the skill.
 
 A project can make pods stricter, never looser. If it says to push or deploy after every change, pods
 still works on a `pods/<slug>` branch and asks you before it pushes or deploys.

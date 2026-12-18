@@ -2,7 +2,7 @@
 name: orca-pods-worker
 description: Protocol for an agent started by an Orca Pods coordinator — any task spec beginning with [ORCA-PODS] ROLE (explorer, planner, plan-critic, test-writer, implementer, verifier, judge, verification-smith, guardrail-smith, scanner). Use together with Orca's own orchestration worker instructions whenever your task mentions orca-pods.
 ---
-<!-- orca-pods-version: 1.25.0 -->
+<!-- orca-pods-version: 1.25.1 -->
 
 # Orca Pods — Worker
 
@@ -44,15 +44,16 @@ This skill adds the pods *craft rules* and the *report format*.
    it keeps you focused. That is the task asking for them, as Orca's preamble requires.
    Write the code and the verdict yourself, and don't start Orca helper workers.
 6. **Write the report file** named in your spec (REPORT): first line `RESULT: …` or
-   `VERDICT: …`, then the evidence, then a `SKILLS:` line (each one given: helped or didn't,
+   `VERDICT: …`, then the evidence, then `RISKS:` (see the craft rules), then a `SKILLS:` line (each one given: helped or didn't,
    and why), then a `SLIPS:` section (unclear spec, shortcuts you were tempted by, what a check
    caught, a missing guardrail you'd suggest; `SLIPS: none` if there were none). Read-only roles may write this one file.
 7. Commit as `pods(<item>): <role> — <summary>`, or in the format on the PROJECT line, report
    included. If the sandbox blocks `.git`,
    leave the changes and write UNCOMMITTED in the report and the body.
 8. **Running low** on quota or context? Commit what works now, and write in the report what is done, what
-   is left and the next step. Then finish with `RESULT: BLOCKED — quota` (or `context`), so that another
-   agent can continue. Do the same for a missing package, permission or service: `BLOCKED — environment`.
+   is left and the next step. Then finish with `RESULT: BLOCKED — <reason>`, so that another agent can
+   continue: `quota`, `rate-limit`, `auth` (not signed in), `context`, `environment` (a missing package,
+   permission or service) or `spec` (unclear or impossible as written).
    For long work, commit after each part that passes, not only at the end.
 9. **Finish exactly once** with Orca's `worker_done`, as your preamble says, on failure too:
    - `--body`: three sentences at most, starting with the same `RESULT:` or `VERDICT:`

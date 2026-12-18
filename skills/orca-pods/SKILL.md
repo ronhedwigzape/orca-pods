@@ -2,7 +2,7 @@
 name: orca-pods
 description: Build software in Orca with a checked team of agents. Use inside Orca when the user's prompt asks to change a project in a way that deserves planning or an independent check - build or add a feature, fix a bug that isn't a tiny edit, refactor, migrate, anything touching auth, payments, data or releases - or asks to clean up the codebase, set up checks, or learn from past runs. The user does not need to say "pods", a mode or an objective; read them from the prompt. Also use for "orca-pods", "pods", "/orca-pods". Not for questions, explanations, tiny edits, a plain hand-off or "split this across agents" (Orca's orchestration skill), prompts naming another skill, "no pods", or a task spec headed [ORCA-PODS] (that is orca-pods-worker).
 ---
-<!-- orca-pods-version: 1.25.0 -->
+<!-- orca-pods-version: 1.25.1 -->
 
 # Orca Pods — Coordinator
 
@@ -89,7 +89,9 @@ move up only when the work proves it: parallel work that isn't independent is sl
 You build it yourself, because you already know what the user wants.
 
 1. **Start**, in one step: `node scripts/check-update.mjs` (if it prints a line, mention it at the end, not
-   now), `node scripts/crew.mjs start --dir <repo>`, `git status`, and the files you need. Uncommitted changes
+   now), `node scripts/crew.mjs start --dir <repo>`, `node scripts/skills.mjs find --dir <repo> --for "<stack
+   and task>"`, `git status`, and the files you need. Read each instruction file it lists that covers what you
+   touch, nested `AGENTS.md` files too, and the skills it says the project names for your stage. Uncommitted changes
    that aren't yours? Ask the user what to do with them. Then `git switch -c pods/<slug>` and note the commit
    you start from (`BASE`). The setup notes in §6 apply. Above light, also run
    `node scripts/crew.mjs keep-going on --dir <repo>`: if you stop (quota, Orca restarted), another agent
@@ -115,6 +117,7 @@ You build it yourself, because you already know what the user wants.
 4. **Check.** One command records you as the maker, picks the checker and writes its task:
    `node scripts/crew.mjs check --dir <repo> --item <id> --gravity <gravity> --base <BASE> --agent <you>
    --model <yours> --tests "<command, if there is one>" --criteria "<what must be true, and what must not change>"`
+   and `--project "<review steps or skills the project's instructions require>"` when there are any.
    It reads the diff. Light work needs no second agent, so it says you can finish; if the diff is bigger or
    touches something sensitive, it rates it higher and picks a checker. The user asked for a check? Rate it
    normal. Then load Orca's guide (`orca skills get orchestration`), run the `worker-start` line it printed,

@@ -6,7 +6,8 @@
 //
 //   node slop.mjs --range <base>..<head> [--dir <repo>] [--json]
 //
-// Comments kept without question: license headers, prettier-ignore, and links to an issue or RFC. Doc comments
+// Comments kept without question: license headers, prettier-ignore, links to an issue or RFC, and
+// `<!-- key: value -->` markers that tools read. Doc comments
 // on a public API are listed as REVIEW. Everything else is listed as CUT: delete it, or say which outside
 // constraint (a dependency, platform, vendor or protocol we can't change) it records.
 import { spawnSync } from 'node:child_process';
@@ -18,7 +19,7 @@ const HASH = /(\.(py|rb|sh|bash|zsh|fish|ps1|pl|r|ex|exs|yml|yaml|toml|tf|nix|cm
 const DASH = /\.(sql|lua|hs|elm|ada)$/i;
 const TAG = /\.(html|htm|xml|svg|vue|svelte|md|mdx)$/i;
 const PROSE = /\.(md|mdx|txt|rst|adoc)$/i;
-const KEEP = /(copyright|license|spdx-|prettier-ignore|https?:\/\/\S*(issues?|pull|rfc|bugs?|tickets?)\b)/i;
+const KEEP = /(copyright|license|spdx-|prettier-ignore|https?:\/\/\S*(issues?|pull|rfc|bugs?|tickets?)\b|^<!--\s*[\w-]+:\s*[\w.-]+\s*-->$)/i;
 const SUPPRESS = /(eslint-disable|@ts-ignore|@ts-expect-error|@ts-nocheck|biome-ignore|oxlint-disable|noqa|type:\s*ignore|pylint:\s*disable|pyright:\s*ignore|rubocop:disable|#\[allow\(|@SuppressWarnings|swiftlint:disable|nolint|istanbul ignore|c8 ignore|NOSONAR)/i;
 // Words and phrases that read as written by a model. Each one is a prompt to rewrite, not proof.
 const TELLS = /\b(delve|delves|delving|seamless(ly)?|robust|leverag(e|es|ing)|utiliz(e|es|ing)|comprehensive|cutting-edge|game-?changer|elevate|empower(s|ing)?|unlock(s|ing)? the|streamline[sd]?|harness(es|ing)? the|tapestry|testament to|navigat(e|ing) the (complex|world)|it'?s worth noting|in today'?s|plays a (crucial|vital|pivotal) role|rest assured|look no further|boasts|nestled|vibrant|meticulous(ly)?|embark|realm of|whether you'?re|not only .{3,40} but also|in conclusion|to summarize|I hope this helps|feel free to|happy coding|ensures? that|crucial|pivotal|holistic|synergy)\b|[🚀✨🎉💡🔥]/iu;

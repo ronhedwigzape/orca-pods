@@ -4,8 +4,8 @@
 //
 //   node crew.mjs start                                    once per run, on its branch: who is available
 //   node crew.mjs check  --item A1 --gravity normal --base <sha> --agent claude --model <id>
-//                        --tests "npm test -- cart" --criteria "…" [--since <sha>] [--tests-changed "<why>"]
-//                        [--user-approved "<what the user said>"]
+//                        --tests "npm test -- cart" --criteria "…" [--since <sha>] [--project "<rules>"]
+//                        [--tests-changed "<why>"] [--user-approved "<what the user said>"]
 //                        you built it yourself: picks the checker and writes its task, ready to start
 //   node crew.mjs pick   --item A1 --role implementer --gravity serious
 //   node crew.mjs done   --item A1 --role implementer --agent codex --model <id>
@@ -204,7 +204,7 @@ function printPick(d, id, role, gravity) {
   if (JSON_OUT) say(p); else say([launch(p), ...p.flags.map((f) => `  ${f}`)].join('\n')); return 0;
 }
 const lines = []; const say = (x) => lines.push(typeof x === 'string' ? x : JSON.stringify(x));
-const end = (d, code = 0) => { save(d); if (news) console.error(`NOTE: ${news}`); console.log(lines.join('\n')); process.exit(code); };
+const end = (d, code = 0) => { if (!LOOK_ONLY.has(command)) d.active = NOW; save(d); if (news) console.error(`NOTE: ${news}`); console.log(lines.join('\n')); process.exit(code); };
 const role = () => { const r = need('--role'); if (!ROLES[r]) fail(`--role is one of: ${Object.keys(ROLES).join(', ')}.`); return r; };
 const gravity = (it) => { const g = opt('--gravity') || it.gravity || 'normal'; if (!GRAVITY.includes(g)) fail(`--gravity is one of: ${GRAVITY.join(', ')}.`); it.gravity = g; return g; };
 const maker = (d) => {
@@ -222,9 +222,11 @@ function unslopSkill() {
   }
   return null;
 }
-function quietFor() {
+const LOOK_ONLY = new Set(['status', 'keep-going']);
+function quietFor(d) {
   let last = 0; const add = (t) => { if (Number.isFinite(t) && t > last) last = t; };
-  for (const f of ['RUN.md', 'crew.json', 'PLAN.md']) { try { add(fs.statSync(path.join(PODS, f)).mtimeMs); } catch { /* not there */ } }
+  add(d.active);
+  for (const f of ['RUN.md', 'PLAN.md']) { try { add(fs.statSync(path.join(PODS, f)).mtimeMs); } catch { /* not there */ } }
   add(Number(git(REPO, 'log', '-1', '--all', '--format=%ct')) * 1000);
   let ws = []; try {
     const raw = process.env.ORCA_PODS_PS ? fs.readFileSync(process.env.ORCA_PODS_PS, 'utf8') : runTool(ORCA, ['worktree', 'ps', '--json'], { encoding: 'utf8', timeout: 30000 }).stdout;
@@ -238,7 +240,7 @@ function quietFor() {
 function summary(d) {
   const out = [`Agents (max ${d.limits.parallel} at once, ${d.limits.revise} revise rounds):`];
   for (const [name, a] of Object.entries(d.agents)) {
-    const o = outReason(d, null, name, a.options[0]); const q = d.quota[name];
+    const all = a.options.length ? a.options : [{ family: a.family }]; const o = all.every((x) => outReason(d, null, name, x)) ? outReason(d, null, name, all[0]) : null; const q = d.quota[name];
     out.push(`- ${name}: ${a.options.slice(0, a.primary).map((m) => `${m.tier} ${m.id}`).join(', ') || `${a.family}, its own model, light and normal work`}${o ? `  OUT (${o.reason}${o.until ? `, until ${clock(o.until)}` : ''})` : q ? `  ${q.used}% used` : ''}`);
   }
   const fams = new Set(Object.entries(d.agents).flatMap(([n, a]) => (a.options.length ? a.options : [{ family: a.family }]).filter((o) => !outReason(d, null, n, o)).map((o) => o.family)).filter((f) => f !== 'unknown'));
@@ -289,9 +291,10 @@ const commands = {
   done() { const d = load(); const it = item(d, need('--item')); const w = maker(d); it.work.push({ role: role(), ...w, at: NOW }); delete it.unfinished; say(`Recorded: ${w.agent}, ${w.family}.`); end(d); },
   check() {
     const d = load(); const id = need('--item'); if (!/^[\w.-]+$/.test(id)) fail('--item is a short name: letters, digits, dots and dashes.');
-    const it = item(d, id); let g = gravity(it); const base = need('--base'); const since = opt('--since'); const criteria = need('--criteria'); const tests = opt('--tests') || 'none in this project; run the changed part yourself instead';
+    const it = item(d, id); let g = gravity(it); const base = need('--base'); const since = opt('--since'); const criteria = need('--criteria'); const tests = opt('--tests') || 'none in this project; run the changed part yourself instead'; const project = opt('--project');
     for (const c of [base, since].filter(Boolean)) if (c.startsWith('-') || !git(REPO, 'rev-parse', '--verify', `${c}^{commit}`)) fail(`${c} isn't a commit here.`);
-    if (git(REPO, 'status', '--porcelain').split('\n').some((l) => l && !l.slice(2).trim().startsWith('.pods/'))) fail('Commit your work first: the checker looks at commits.');
+    const pathsOf = (statusLine) => statusLine.slice(3).split(' -> ').map((f) => f.replace(/^"/, ''));
+    if (git(REPO, 'status', '--porcelain').split('\n').some((l) => l && pathsOf(l).some((f) => !f.startsWith('.pods/')))) fail('Commit your work first: the checker looks at commits.');
     const head = git(REPO, 'rev-parse', 'HEAD'); if (head === git(REPO, 'rev-parse', `${since || base}^{commit}`)) fail(`Nothing was committed after ${since || base}.`);
     // Measured from the start of the work, also in a re-check: a fix can break a promise that held before it.
     const gone = changedTests(base, head); const rewritten = filesOf(gone); const given = (n) => { const v = (opt(n) || '').trim(); return v.startsWith('--') ? '' : v; }; const approved = given('--user-approved');
@@ -299,7 +302,8 @@ const commands = {
     const listed = (files) => `${files.map((f) => `- ${f}`).join('\n')}\nThey say what already worked. See what you changed: git diff ${base} -- <file>\n`;
     // After the first check, a rewritten test serves the checker's finding, not the request. The maker's reason isn't enough then.
     if (late.length && !approved) fail(`Since the first check, this work changes or removes more of the tests that were there before it:\n${listed(late)}Put them back. A finding doesn't make an original test wrong. Find a fix that keeps both. If there is none, undo that fix, keep what worked, and finish with the finding as an open question to the user. Only if the user then says yes to changing the test, run this again with --user-approved "<what the user said>".`);
-    const why = [given('--tests-changed') || it.testsWhy, approved && `The user approved: ${approved}`].filter(Boolean).join(' ');
+    const said = given('--tests-changed') || it.testsWhy || ''; const note = approved && `The user approved: ${approved}`;
+    const why = [said, note && !said.includes(note) && note].filter(Boolean).join(' ');
     if (rewritten.length && !why) fail(`This work changes or removes tests that were there before it:\n${listed(rewritten)}Put them back, and fix the code so that they pass. Only if the user's request makes one wrong, run this again with --tests-changed "<test: the words of the request that make it wrong>", and tell the user at the end.`);
     it.oldTests = gone.map(key); it.testsWhy = why || undefined;
     if (g === 'light') {
@@ -314,7 +318,7 @@ const commands = {
     const depth = { normal: 'Read the diff, run the tests, then try the two or three ways it is most likely to break, beyond the criteria.',
       serious: 'Spend most of your effort trying to break it: odd input, wrong order, repeats, two at once, failures halfway, who may see or do what, and the code that calls it.' }; depth.critical = depth.serious;
     const text = [`[ORCA-PODS] ROLE: verifier  ITEM: ${id}  GRAVITY: ${g}  EFFORT: ${p.depth}  DOOR: ${g === 'critical' ? 'one-way' : 'two-way'}`,
-      'Use the orca-pods-worker skill. One task, in scope, this session only. Change no product code: you may add tests and your report.', `REPORT: ${report}`, `TESTS: ${tests}`, '',
+      'Use the orca-pods-worker skill. One task, in scope, this session only. Change no product code: you may add tests and your report.', `REPORT: ${report}`, `TESTS: ${tests}`, ...(project && !project.startsWith('--') ? [`PROJECT: ${project}`] : []), '',
       'Criteria, which are the source of truth:', criteria, '',
       ...(() => { const s = forChecker(REPO, `${since || base}..${head}`, unslopSkill()); return s.length ? [...s, ''] : []; })(),
       'Judge the diff against principles.md in the orca-pods-worker skill too: a clear breach is REVISE.', '',
@@ -386,14 +390,15 @@ const commands = {
   status() {
     const d = load(); if (JSON_OUT) { say(d); end(d); } say(summary(d)); say('Items:');
     for (const [id, it] of Object.entries(d.items)) say(`- ${id} (${it.gravity || 'not rated'}): ${it.work.map((w) => `${w.role} ${w.agent}${w.unfinished ? ' (unfinished)' : ''}`).join(', ') || 'nothing done yet'}${it.revisions ? `; ${it.revisions} revise rounds` : ''}${it.failures.length ? `; failed: ${it.failures.map((f) => `${f.agent} ${f.reason}`).join(', ')}` : ''}`);
-    if (!Object.keys(d.items).length) say('- none yet'); end(d);
+    if (!Object.keys(d.items).length) say('- none yet');
+    const kg = d.keepGoing; if (kg?.id) say(`Keep going: on (${kg.id}, ${kg.agent}${kg.model ? ` ${kg.model}` : ''}, ${kg.takeovers || 0} takeovers)`); end(d);
   },
   'keep-going'() {
-    const d = load(); const kg = d.keepGoing; const sub = args[0];
+    const d = load(); const kg = d.keepGoing; const sub = args.find((a) => ['on', 'off', 'check'].includes(a));
     const orca = (...a) => { const r = runTool(ORCA, a, { encoding: 'utf8', timeout: 60000 }); try { return { ok: r.status === 0, j: JSON.parse(r.stdout) } } catch { return { ok: r.status === 0, j: {}, text: `${r.stdout || ''}${r.stderr || ''}`.trim() }; } };
     const argsFor = (p) => ['--provider', p.agent, ...(p.model ? [`--extra-agent-args=--model ${p.model}${p.effort ? ` --effort ${p.effort}` : ''}`] : [])];
     if (sub === 'off') {
-      if (kg?.id) orca('automations', 'remove', '--id', kg.id, '--json');
+      if (kg?.id) { const r = orca('automations', 'remove', '--id', kg.id, '--json'); if (!r.ok) { say(`Orca couldn't remove the keep-going automation ${kg.id}${r.text ? ` (${r.text.split('\n')[0]})` : ''}. Remove it in Orca's automations, then run this again.`); end(d, 1); } }
       delete d.keepGoing; say(kg?.id ? 'Keep going is off: its automation is removed.' : 'Keep going was off.'); end(d);
     }
     const lead = pick(d, '(lead)', 'lead', 'serious');
@@ -410,14 +415,15 @@ const commands = {
     }
     if (sub !== 'check') fail('Use: keep-going on, off or check.');
     // The precheck. Exit 0 starts the takeover; anything else waits for the next tick.
-    const quiet = quietFor();
+    const quiet = quietFor(d);
     if (!kg?.id || quiet < QUIET) { say(kg?.id ? `Not quiet: last activity ${Math.round(quiet)} min ago.` : 'Keep going is off.'); end(d, 1); }
     if (kg.takeovers >= 5) { say('Five takeovers already: waiting for the user.'); end(d, 1); }
     if (lead.nobody) { say(nobody(d, lead)); end(d, 1); }
     if (lead.agent !== kg.agent || lead.model !== kg.model) {
       // The lead it would start is out: switch the automation now, and start on the next tick.
-      if (orca('automations', 'edit', '--id', kg.id, ...argsFor(lead), '--json').ok) Object.assign(kg, { agent: lead.agent, model: lead.model, effort: lead.effort });
-      say(`Switched the next lead to ${lead.agent}${lead.model ? ` ${lead.model}` : ''}.`); end(d, 1);
+      const r = orca('automations', 'edit', '--id', kg.id, ...argsFor(lead), '--json');
+      if (!r.ok) { say(`Orca couldn't switch the next lead to ${lead.agent}${r.text ? ` (${r.text.split('\n')[0]})` : ''}; trying again next tick.`); end(d, 1); }
+      Object.assign(kg, { agent: lead.agent, model: lead.model, effort: lead.effort }); say(`Switched the next lead to ${lead.agent}${lead.model ? ` ${lead.model}` : ''}.`); end(d, 1);
     }
     kg.takeovers++; kg.last = NOW; say(`Quiet for ${Math.round(quiet)} min: ${lead.agent} takes over.`); end(d, 0);
   },

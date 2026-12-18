@@ -179,3 +179,20 @@ test('no match is an empty list, and missing input is an error', () => {
   assert.equal(m.run('find').code, 1);
   assert.equal(m.run('log', '--name', 'x', '--run', '1', '--item', 'a', '--helped', 'maybe').code, 1);
 });
+
+test('a damaged history does not stop the search, but logging refuses to overwrite it', () => {
+  const m = machine(); m.add(m.home, '.agents/skills', 'tdd', 'tests');
+  fs.mkdirSync(path.join(m.dir, '.pods'), { recursive: true }); fs.writeFileSync(path.join(m.dir, '.pods/skills.json'), '{oops');
+  assert.deepEqual(m.names('--for', 'tests'), ['tdd']);
+  assert.equal(m.run('log', '--name', 'tdd', '--run', '1', '--item', 'a', '--helped', 'no').code, 1);
+  assert.equal(fs.readFileSync(path.join(m.dir, '.pods/skills.json'), 'utf8'), '{oops');
+});
+
+test('the plain list shows every instruction file and every named skill', () => {
+  const m = machine();
+  for (let i = 0; i < 9; i++) { fs.mkdirSync(path.join(m.dir, `p${i}`)); fs.writeFileSync(path.join(m.dir, `p${i}`, 'AGENTS.md'), `Use \`skill-number-${i}-with-a-long-name-for-the-cap\`.`); m.add(m.home, '.agents/skills', `skill-number-${i}-with-a-long-name-for-the-cap`, 'x'); }
+  for (let i = 0; i < 40; i++) { fs.appendFileSync(path.join(m.dir, 'p0', 'AGENTS.md'), ` \`extra-skill-${i}-with-a-long-name-for-the-cap\``); m.add(m.home, '.agents/skills', `extra-skill-${i}-with-a-long-name-for-the-cap`, 'x'); }
+  const r = spawnSync(process.execPath, [SCRIPT, 'find', '--for', 'x', '--dir', m.dir, '--home', m.home], { encoding: 'utf8' });
+  for (let i = 0; i < 9; i++) assert.match(r.stdout, new RegExp(`p${i}/AGENTS\\.md`));
+  for (let i = 0; i < 40; i++) assert.match(r.stdout, new RegExp(`extra-skill-${i}-with`));
+});

@@ -112,9 +112,11 @@ function namedIn(name, files) {
   return files.filter((f) => re.test(f.text)).map((f) => f.path);
 }
 
-function history() {
+function history({ forWriting = false } = {}) {
   if (!fs.existsSync(FILE)) return { uses: [] };
-  return readJson(FILE) || fail(`${FILE} isn't valid JSON. Fix or restore it from git; nothing was changed.`);
+  const d = readJson(FILE); if (d && Array.isArray(d.uses)) return d;
+  if (forWriting) fail(`${FILE} isn't valid JSON. Fix or restore it from git; nothing was changed.`);
+  console.error(`NOTE: ${FILE} isn't valid JSON, so past results are left out. Fix or restore it from git.`); return { uses: [] };
 }
 // Benched: it didn't help in two items or more, and failed more often than it helped.
 function benched(d, name) {
@@ -155,7 +157,7 @@ const commands = {
   },
   log() {
     const helped = need('--helped'); if (!['yes', 'no'].includes(helped)) fail('--helped is yes or no.');
-    const d = history(); const name = need('--name');
+    const d = history({ forWriting: true }); const name = need('--name');
     d.uses.push({ name, run: need('--run'), item: need('--item'), helped: helped === 'yes', at: new Date().toISOString() });
     fs.mkdirSync(path.dirname(FILE), { recursive: true });
     fs.writeFileSync(FILE, `${JSON.stringify(d, null, 2)}\n`);
@@ -171,8 +173,8 @@ else if (command === 'find') {
   // Everything printed here stays in the coordinator's context for the whole run, so keep it short.
   const short = (t, n) => (t.length > n ? `${t.slice(0, n - 3)}...` : t); const home = (p) => p.replace(HOME, '~');
   const line = (s) => `- ${s.name}${s.manual ? ' (only the user may start it)' : ''}${s.forWorkers ? '' : ' (for the coordinator)'}: ${short(s.description, 110)}\n  ${home(s.path)}`;
-  console.log(`${out.installed} skills installed. Project instructions: ${out.instructions.slice(0, 6).join(', ') || 'none'}${out.instructions.length > 6 ? ` and ${out.instructions.length - 6} more` : ''}`);
+  console.log(`${out.installed} skills installed. Project instructions: ${out.instructions.join(', ') || 'none'}`);
   for (const [title, list, n] of [['Named by this project, best match first', out.named, 6], ['For this task', out.skills, Number(opt('--limit')) || 5], ['For the role', out.craft, 3]]) if (list.length) console.log(`${title}:\n${list.slice(0, n).map(line).join('\n')}`);
-  const rest = out.named.slice(6).map((s) => s.name); if (rest.length) console.log(`Also named by the project (use one only if its stage applies; "path --name" shows where it is): ${short(rest.join(', '), 900)}`);
+  const rest = out.named.slice(6).map((s) => s.name); if (rest.length) console.log(`Also named by the project (use one only if its stage applies; "path --name" shows where it is): ${rest.join(', ')}`);
   if (out.benched.length) console.log(`Didn't help here before: ${out.benched.join(', ')}`);
 } else console.log(`${out.name}: logged${out.benched ? ', no longer suggested in this project' : ''}`);

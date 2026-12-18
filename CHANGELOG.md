@@ -4,6 +4,25 @@ All notable changes to this project are documented here. The format is based on
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project follows
 [Semantic Versioning](https://semver.org/).
 
+## [1.25.1] - 2026-12-18
+
+### Fixed
+- Keep going could never take over: each 15-minute check rewrote `.pods/crew.json`, and the quiet timer read
+  that file's time. Crew now records the lead's last action, and checks and `status` don't count as one.
+- `keep-going off` and the lead switch report it when Orca refuses, instead of saying it worked;
+  `keep-going --dir <repo> on` works with the flags in any order.
+- `status` marks an agent OUT only when none of its models can run, and shows keep going.
+- `check` sees a staged move out of `.pods/` as uncommitted work, and notes a user approval once per item.
+- The skill finder lists every instruction file and named skill, and a damaged `.pods/skills.json` no longer
+  stops the search (logging still refuses to overwrite it).
+
+### Added
+- The fast lane runs the skill finder at the start, so nested `AGENTS.md` files and the skills a project
+  names are read there too. `crew.mjs check --project "<rules>"` gives the checker the project's review rules.
+- Worker reports list RISKS in the order the rules give, and BLOCKED names all six reasons crew knows.
+
+Found with the help of a Gemini review.
+
 ## [1.25.0] - 2026-12-18
 
 ### Added
@@ -392,6 +411,7 @@ Lessons from the reports of a real five-item run.
 - First release: coordinator and worker skills, maker–checker pipeline, per-task effort,
   vendor fallback, cross-platform installer with backup and uninstall, and the doctor.
 
+[1.25.1]: https://github.com/ronhedwigzape/orca-pods/releases/tag/v1.25.1
 [1.25.0]: https://github.com/ronhedwigzape/orca-pods/releases/tag/v1.25.0
 [1.24.0]: https://github.com/ronhedwigzape/orca-pods/releases/tag/v1.24.0
 [1.23.0]: https://github.com/ronhedwigzape/orca-pods/releases/tag/v1.23.0

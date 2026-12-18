@@ -36,9 +36,11 @@ skill's folder, always with `--dir <repo>`:
 |---|---|
 | before starting a worker | `pick --item <id> --role <role> --gravity <gravity>` → the flags for `worker-start` |
 | a worker finished | `done --item … --role … --agent … --model <the one that ran>` |
+| you built it yourself (fast lane) | `check --item … --gravity … --base <sha> --agent <you> --model <yours> --criteria "…"` |
 | the checker said REVISE or REJECT | `revise --item <id>` → the next implementer, or "ask the user" |
 | a worker failed or stopped | `failed --item … --role … --agent … --model … --reason <reason>` → what to do, and who is next |
 | the work came from outside this run | `adopt --item <id> --range <A..B>` → who should check it |
+| an agent that was out works again | `back --agent <agent>` |
 
 - Use what it prints, unless the user named an agent or model. Installing pods is the user's
   instruction to pass `--model`, which Orca's guide asks for.
@@ -76,7 +78,7 @@ and PLAN.md, and check them against `git log` and Orca's `worker-list`. Adopt wo
 don't start them again. Then go on with the next step, without asking what is already answered. You may
 be another model than the one before you: the checks it recorded stay valid.
 
-**Updated during a run?** `crew.mjs` says so. Re-read this file, keep finished work and the approved
+**Updated during a run?** `crew.mjs` says so. Re-read SKILL.md and this file, keep finished work and the approved
 plan, and use the new rules from the next step on. Running workers finish with the spec they have.
 
 ### Skills for each worker

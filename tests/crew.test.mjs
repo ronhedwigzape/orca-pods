@@ -216,7 +216,7 @@ test('keep going: a quiet run gets a new lead with quota, and nothing happens wh
   place([], 0); assert.match(c.run('keep-going', 'on').out, /Keep going is on \(auto-1\).*claude claude-opus-5/);
   const made = fs.readFileSync(calls, 'utf8'); assert.match(made, /automations create .*--workspace path:.*--provider claude --extra-agent-args=--model claude-opus-5 --effort high .*--precheck .*keep-going.*check/);
   assert.equal(c.run('keep-going', 'check').code, 1); // it just started
-  const quiet = () => { const old = new Date(Date.now() - 3 * 36e5); fs.utimesSync(path.join(c.dir, '.pods', 'crew.json'), old, old); };
+  const quiet = () => { const d = c.data(); d.active = Date.now() - 3 * 36e5; c.write(d); };
   spawnSync('git', ['-c', 'user.name=R', '-c', 'user.email=r@x.invalid', 'commit', '-q', '--amend', '--no-edit', '--allow-empty'], { cwd: c.dir, env: { ...process.env, GIT_COMMITTER_DATE: '2020-01-01T00:00:00' } });
   place([{ state: 'working' }], 60); quiet(); assert.equal(c.run('keep-going', 'check').code, 1); // a worker is busy
   place([], 60); quiet(); const r = c.run('keep-going', 'check'); assert.equal(r.code, 0, r.out + r.err); assert.match(r.out, /claude takes over/);
@@ -234,4 +234,38 @@ test('check: the checker gets the comments and suppressions the work added, and 
   const spec = fs.readFileSync(path.join(c.dir, '.pods/fast/cart-check.md'), 'utf8');
   assert.match(spec, /COMMENTS ADDED \(1\)[\s\S]*CUT cart\.js:1: \/\/ add the tax[\s\S]*LINT SUPPRESSIONS ADDED \(1\)[\s\S]*cart\.js:2/);
   assert.match(spec, /principles\.md in the orca-pods-worker skill/);
+});
+
+test('keep going: its own checks are not activity, and a failed removal is reported', { skip: process.platform === 'win32' ? 'uses a stand-in for orca' : false }, () => {
+  const bin = fs.mkdtempSync(path.join(os.tmpdir(), 'pods-orca-')); const ps = path.join(bin, 'ps.json');
+  fs.writeFileSync(path.join(bin, 'orca'), `#!/bin/sh\nif [ "$2" = create ]; then echo '{"result":{"automation":{"id":"auto-1"}}}'; elif [ "$2" = remove ]; then echo 'no such automation' >&2; exit 1; else echo '{}'; fi\n`, { mode: 0o755 });
+  const c = crew({ env: { PATH: `${bin}:${process.env.PATH}`, ORCA_PODS_PS: ps, ORCA_PODS_QUIET_MINUTES: '20' } });
+  const place = (agents) => fs.writeFileSync(ps, JSON.stringify({ result: { worktrees: [{ path: fs.realpathSync(c.dir), worktreeId: 'w1', lastActivityAt: Date.now() - 36e5, agents }] } }));
+  place([]); assert.equal(c.run('keep-going', '--dir', c.dir, 'on').code, 0);
+  spawnSync('git', ['-c', 'user.name=R', '-c', 'user.email=r@x.invalid', 'commit', '-q', '--amend', '--no-edit', '--allow-empty'], { cwd: c.dir, env: { ...process.env, GIT_COMMITTER_DATE: '2020-01-01T00:00:00' } });
+  const d = c.data(); d.active = Date.now() - 36e5; c.write(d); const old = new Date(Date.now() - 36e5); fs.utimesSync(path.join(c.dir, '.pods', 'crew.json'), old, old);
+  place([{ state: 'working' }]); assert.equal(c.run('keep-going', 'check').code, 1); c.run('status');
+  place([]); const r = c.run('keep-going', 'check'); assert.equal(r.code, 0, r.out);
+  const off = c.run('keep-going', 'off'); assert.match(off.out, /couldn't remove[\s\S]*auto-1/); assert.equal(c.data().keepGoing.id, 'auto-1');
+});
+
+test('check: a project review rule reaches the checker, a staged move out of .pods counts as uncommitted, and an approval is noted once', () => {
+  const c = crew(); const put = (f, t) => { fs.mkdirSync(path.dirname(path.join(c.dir, f)), { recursive: true }); fs.writeFileSync(path.join(c.dir, f), t); };
+  put('cart.test.js', "it('adds', () => {\n  expect(1).toBe(1);\n});\n"); put('.pods/notes.md', 'x'); c.git('add', '-f', 'cart.test.js', '.pods/notes.md'); c.git('commit', '-qm', 'start'); const base = c.git('rev-parse', 'HEAD');
+  c.git('mv', '.pods/notes.md', 'notes.md'); const args = (...more) => ['check', '--item', 'cart', '--gravity', 'normal', '--base', base, '--agent', 'claude', '--model', 'claude-fable-5', '--criteria', 'x', ...more];
+  assert.match(c.run(...args()).err, /Commit your work first/);
+  c.git('commit', '-qm', 'move'); put('cart.test.js', "it('adds', () => {\n  expect(2).toBe(2);\n});\n"); c.git('commit', '-qam', 'feat: two');
+  let r = c.run(...args('--user-approved', 'two is right', '--project', 'Run npm run lint')); assert.equal(r.code, 0, r.err);
+  assert.match(fs.readFileSync(path.join(c.dir, '.pods/fast/cart-check.md'), 'utf8'), /^PROJECT: Run npm run lint$/m);
+  const first = c.git('rev-parse', 'HEAD'); put('b.js', 'x'); c.git('add', 'b.js'); c.git('commit', '-qm', 'fix');
+  r = c.run(...args('--since', first, '--user-approved', 'two is right')); assert.equal(r.code, 0, r.err);
+  assert.equal(c.data().items.cart.testsWhy.split('The user approved').length - 1, 1);
+});
+
+test('status: an agent is OUT only when none of its models can run, and it shows keep going', () => {
+  const c = crew({ more: { modelChoices: { codex: [{ id: 'gpt-5-sol', efforts: E }] } } });
+  c.work('failed', 'p1', 'implementer', 'codex', 'gpt-6-luna', '--reason', 'model');
+  assert.doesNotMatch(c.run('status').out, /- codex:.*OUT/);
+  const d = c.data(); d.keepGoing = { id: 'auto-9', agent: 'claude', model: 'claude-opus-5', takeovers: 2 }; c.write(d);
+  assert.match(c.run('status').out, /Keep going: on \(auto-9, claude claude-opus-5, 2 takeovers\)/);
 });

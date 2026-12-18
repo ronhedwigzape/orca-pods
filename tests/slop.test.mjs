@@ -29,17 +29,17 @@ test('lists the comments, suppressions and AI tells a change adds, and keeps the
     '/* old code: const t = 2; */',
   ].join('\n'));
   put(r.dir, 'tool.py', '#!/usr/bin/env python3\nx = 1  # noqa: E501\nname = f"#{x}"\n# retry three times, as before\n');
-  put(r.dir, 'docs/guide.md', 'This seamless guide will delve into carts.\nPlain words here.\n');
+  put(r.dir, 'docs/guide.md', 'This seamless guide will delve into carts.\nPlain words here.\n<!-- tool-version: 1.2.3 -->\n<!-- TODO: explain refunds -->\n');
   put(r.dir, '.pods/fast/x-report.md', '// not part of the change\n');
   r.git('add', '-A'); r.git('commit', '-qm', 'feat: leverage a robust cart 🚀');
   const s = scan(r.dir, `${r.base}..HEAD`);
   const cut = s.comments.filter((c) => c.kind === 'CUT').map((c) => c.where);
-  assert.deepEqual(cut, ['src/cart.ts:2', 'src/cart.ts:3', 'src/cart.ts:9', 'tool.py:4']);
+  assert.deepEqual(cut, ['docs/guide.md:4', 'src/cart.ts:2', 'src/cart.ts:3', 'src/cart.ts:9', 'tool.py:4']);
   assert.deepEqual(s.comments.filter((c) => c.kind === 'REVIEW').map((c) => c.where), ['src/cart.ts:5']);
   assert.deepEqual(s.suppressions.map((x) => x.where), ['src/cart.ts:6', 'tool.py:2']);
   assert.deepEqual(s.prose.map((x) => x.tell.toLowerCase()), ['seamless', 'leverage']);
   const lines = forChecker(r.dir, `${r.base}..HEAD`, '/skills/unslop/SKILL.md').join('\n');
-  assert.match(lines, /COMMENTS ADDED \(5\)[\s\S]*CUT src\/cart\.ts:2[\s\S]*LINT SUPPRESSIONS ADDED \(2\)[\s\S]*AI TELLS IN NEW PROSE \(2\)[\s\S]*following \/skills\/unslop\/SKILL\.md/);
+  assert.match(lines, /COMMENTS ADDED \(6\)[\s\S]*CUT src\/cart\.ts:2[\s\S]*LINT SUPPRESSIONS ADDED \(2\)[\s\S]*AI TELLS IN NEW PROSE \(2\)[\s\S]*following \/skills\/unslop\/SKILL\.md/);
   assert.doesNotMatch(lines, /old\.js|x-report/);
 });
 
