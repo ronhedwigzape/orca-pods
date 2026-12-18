@@ -150,6 +150,7 @@ function load({ fresh = false, freshQuota = false } = {}) {
   if (!existed && fs.existsSync(path.join(PODS, 'RUN.md')) && command !== 'start') news = 'This run began without crew.json, on an older version. Enter earlier work from RUN.md with "done", then continue.';
   if (fresh || !existed || (d.version && d.version !== v) || NOW - (d.lookedAt || 0) > 12 * 60 * MIN) look(d);
   else if (freshQuota || NOW - (d.quotaAt || 0) > 5 * MIN) d.quota = readQuota();
+  if (d.items['(lead)'] && !d.items['(lead)'].work?.length) delete d.items['(lead)'];
   d.quotaAt = NOW; d.version = v; d.out = d.out.filter((o) => !o.until || o.until > NOW);
   return d;
 }
@@ -166,7 +167,7 @@ function outReason(d, id, agent, o) {
 // Too little space for another copy of the project?
 const lowDisk = (d) => { const free = freeSpace(REPO); return d.disk && free !== null && free - RESERVE < d.disk.need ? `LOW-DISK: ${gb(free)} free, and a new worktree needs about ${gb(d.disk.need)}. Remove finished ones (space.mjs), or run one worker at a time in an existing worktree` : null; };
 function pick(d, id, role, gravity, recheck = false) {
-  const [order, levels] = ROLES[role]; const it = item(d, id); let [tier, effort] = levels[GRAVITY.indexOf(gravity)].split('/');
+  const [order, levels] = ROLES[role]; const it = d.items[id] || { work: [], revisions: 0 }; let [tier, effort] = levels[GRAVITY.indexOf(gravity)].split('/');
   let min = TIERS.indexOf(tier); let eff = EFFORTS.indexOf(effort); const flags = [];
   const against = CHECKS[role] ? it.work.filter((w) => CHECKS[role].includes(w.role)) : [];
   if (MAKERS.includes(role)) { if (it.revisions >= 1) eff++; if (it.revisions >= 2) min = Math.min(3, min + 1); }

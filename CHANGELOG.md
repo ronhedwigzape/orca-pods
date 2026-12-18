@@ -4,6 +4,13 @@ All notable changes to this project are documented here. The format is based on
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project follows
 [Semantic Versioning](https://semver.org/).
 
+## [1.26.1] - 2026-12-18
+
+### Fixed
+- `crew.mjs merge` refused every run that had keep going on: choosing a lead created an empty `(lead)` item
+  with no verdict. Choosing a lead now makes no item, and a saved one is dropped.
+- Leads merge only through `crew.mjs merge`; when it refuses, the branch stays unmerged and the report says why.
+
 ## [1.26.0] - 2026-12-18
 
 ### Added
@@ -428,6 +435,7 @@ Lessons from the reports of a real five-item run.
 - First release: coordinator and worker skills, maker–checker pipeline, per-task effort,
   vendor fallback, cross-platform installer with backup and uninstall, and the doctor.
 
+[1.26.1]: https://github.com/ronhedwigzape/orca-pods/releases/tag/v1.26.1
 [1.26.0]: https://github.com/ronhedwigzape/orca-pods/releases/tag/v1.26.0
 [1.25.1]: https://github.com/ronhedwigzape/orca-pods/releases/tag/v1.25.1
 [1.25.0]: https://github.com/ronhedwigzape/orca-pods/releases/tag/v1.25.0

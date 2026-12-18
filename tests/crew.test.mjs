@@ -398,4 +398,10 @@ esac
   const second = c.run('keep-going', 'check'); assert.equal(second.code, 1); assert.match(second.out, /Switched the next lead to codex/);
   assert.match(fs.readFileSync(calls, 'utf8'), /--provider codex --extra-agent-args=--model \S+ -c model_reasoning_effort=\w+/);
   assert.equal(c.run('keep-going', 'check').code, 0);
+  assert.deepEqual(Object.keys(c.data().items), []);
+});
+
+test('a run saved by 1.26.0 loses the empty lead item that blocked merging', () => {
+  const c = crew(); c.run('status'); const d = c.data(); d.items['(lead)'] = { work: [], revisions: 0, failures: [] }; c.write(d);
+  c.run('status'); assert.equal(c.data().items['(lead)'], undefined);
 });
