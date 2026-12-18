@@ -466,17 +466,21 @@ You don't need to tell pods which skills to use:
 1. Before each task, pods searches every agent's global skill folders, your Claude Code, Codex and
    local Cursor plugins, and the project's own skill folders.
 2. Skills named in your project's instructions come first, and workers get all the ones required for
-   their stage. Otherwise the coordinator picks at most two that fit, usually one for the stack (React Native, Cloudflare,
-   …) and one for the craft (TDD, debugging, code review). More than a few tends to help less.
-3. The worker gets the exact path, so a skill installed for one agent works for all of them.
-4. Skills that don't help in two tasks, and fail more often than they help, stop being suggested in
-   that project (`.pods/skills.json`).
+   their stage. Otherwise the coordinator inspects project manifests (`package.json`, `pyproject.toml`,
+   `Cargo.toml`, `go.mod`, `Package.swift`, `pubspec.yaml`, `Gemfile`) and the git diff (`--range <base>..<head>`)
+   to pick the best installed skills for what actually changed (for example `pstack`, `ui-ux-pro-max`,
+   `impeccable`, or `unslop`), without pulling UI skills into backend-only diffs.
+3. During verification, `slop.mjs` routes added comments, AI tells in prose, and changed UI files directly
+   to those matched installed skills, falling back to `principles.md` only when no code/principles skill is installed.
+4. The worker gets the exact path, so a skill installed for one agent works for all of them.
+5. Skills that don't help in two tasks (deduplicated per item), and fail more often than they help, stop
+   being suggested in that project (`.pods/skills.json`).
 
 Pods tells you when a useful skill is missing, and never installs one by itself. To see what it
 would find, run this in a clone of this repo:
 
 ```bash
-node skills/orca-pods/scripts/skills.mjs find --dir /path/to/project --role test-writer --for "react native login"
+node skills/orca-pods/scripts/skills.mjs find --dir /path/to/project --role verifier --range main..HEAD
 ```
 
 ## How it works
@@ -496,10 +500,11 @@ your Orca version. Pods is a policy layer on top of it:
 | Effort per task, model tiers | – | ✅ |
 | Verification recipe, feature map, guardrails, gardening, retro | – | ✅ |
 | Fallback when an agent or family is missing | – | ✅ |
-| A worker that stops: retry the same task, stop after three failed starts, flag a lost worker | ✅ owns it | names the cause, and picks who continues |
-| An agent out of quota | – (the lead names the agent) | ✅ reads Orca's quota and skips it until it resets |
-| The lead stops, or Orca restarts | keeps its records; a new lead can take the run over (`run-use`) | ✅ keep going starts that new lead |
-| Which skills each step uses | – | ✅ |
+| A worker that stops: retry the same task, stop after three failed starts, flag a lost worker | ✅ owns it | names the cause, refreshes live quota, and claims unfinished work for an agent with tokens (`crew.mjs claim`) |
+| An agent out of quota | – (the lead names the agent) | ✅ reads Orca's live quota, ranks headroom, and fails over across all remaining agents with tokens |
+| The lead stops, or Orca restarts | keeps its records; a new lead can take the run over (`run-use`) | ✅ keep going starts the best remaining `top`-tier lead (never blocked by failed workers) |
+| Finishing a verified `pods/<slug>` branch | – | ✅ `crew.mjs merge` checks all gates, merges into the repo's default/production branch, and deletes `pods/<slug>` (never pushes) |
+| Which skills each step uses | – | ✅ matches project manifests and git diffs to the best installed skills |
 
 Ask for a plain split or hand-off and Orca's skill works on its own. For project work, the
 pods coordinator loads Orca's guide first, then runs the pods pipeline through it. If the two disagree on *how* to run a command, Orca's guide wins.
@@ -561,6 +566,7 @@ up to `maxParallelWorkers`.
 
 | Role | light | normal | serious | critical |
 |---|---|---|---|---|
+| lead (Chief of Staff / takeover) | top / high | top / high | top / high | top / high |
 | the checker | none | fast / medium | strong / high | strong / high |
 | the same checker, after a fix | – | fast / low | strong / medium | strong / medium |
 | implementer (team runs) | cheap / low | fast / medium | strong / medium | strong / high |
@@ -619,23 +625,26 @@ family each runs, and which ones Orca has enabled. It then fills each role from 
 
 | What happened | What pods does |
 |---|---|
-| out of quota, or a rate limit | leaves that agent out until it resets; the best model left continues |
-| signed out | tells you once; another agent continues |
+| out of quota, or a rate limit | refreshes live quota, leaves that agent out until reset, and keeps failing over across every remaining agent with available tokens (ranking `< 80%` → `80–89%` → `>= 90%` used) |
+| signed out | tells you once; keeps failing over to another agent with tokens |
 | a model isn't available | uses the next one of the same strength |
-| a worker won't start, crashes or gets stuck | makes sure it has stopped, then another agent continues. An agent that fails on two items is out for the run |
+| a worker won't start, crashes or gets stuck | proves it stopped, then another agent claims the unfinished work (`crew.mjs claim`). An agent that fails on two items is out for the run; three start/crash/stuck/model failures stop and ask you |
 | a checker rejects the work | more effort first, then a stronger model, from another family if there is one, then you |
 | a missing package, permission or network | fixes the cause first, because every model would fail |
 | an unclear task, or a worker that declines it | fixes the task or asks you; it never shops around for a model that says yes |
 | only weaker models are left | goes on in smaller steps and says so; critical work waits for you |
 | nobody is left | saves the work and tells you who is back first |
 
-- **Nothing starts over.** The next agent gets the unfinished work, what was done, why it stopped and what
-  is left. The checker must differ from everyone who worked on it.
+- **Nothing starts over—failed work is claimed immediately.** `crew.mjs status` surfaces any unclaimed
+  failed items with the best ready-to-claim agent, and `crew.mjs claim` writes `.pods/takeover/<id>-<role>.md`
+  with the unfinished commits/diff and prints a ready-to-run `worker-start` command. The checker must differ
+  from everyone who worked on it.
 - **Work from other models or tools** is welcome: pods checks an existing branch before it builds on it.
 - **The lead can run out too.** Above light work, the lead turns on **keep going**: an Orca automation that
-  looks every 15 minutes. When nothing in the run has moved for 20 minutes and no agent of it is working
-  (the lead ran out of quota, or Orca restarted), it starts the best lead that still has quota, and that lead
-  resumes from `.pods/RUN.md`. It takes over at most five times, and the lead removes it when the run ends.
+  looks every 15 minutes. When nothing in the run has moved for 20 minutes and no agent is in an active
+  working state (so `failed`, `error`, `crashed`, or `stopped` agents never block takeover), it starts the
+  best `top`-tier lead that still has quota, and that lead resumes from `.pods/RUN.md` and claims any
+  unclaimed failed items. It takes over at most five times, and the lead removes it when the run ends.
   You can always resume by hand: start a chat with any agent in the same worktree and type
   "Use orca-pods. Resume from .pods/RUN.md".
 - **After an update,** a run that is already going keeps its finished work and uses the new rules from
