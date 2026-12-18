@@ -694,7 +694,7 @@ Time and tokens are averages per run. Opus ran at Claude Code's default effort; 
 | 1.20.0 | Opus 5.5 | 15.3 min | 7.6 million | 9 of 11 | no, 1 fails | **wrongly accepted** at the 3rd check |
 | **1.21.0** | Opus 5.5 | 12.0 min | 3.9 million | **11 of 11** | yes | accepted at the 1st check, by Gemini |
 | **1.21.0** | Neon | 18.1 min | 7.5 million | **11 of 11** | yes | accepted at the 1st check, by Opus |
-| 1.21.0 | Astra | | | | | not run fairly yet (see below) |
+| 1.21.0 | Astra | 19 min, unfinished | 13.8 million | | | none: Codex's quota ran out first |
 
 - **On this task, one agent alone is still the better deal.** All three models passed every hidden check alone. Pods
   can't score higher than that here; it can only cost more. With 1.21.0 it cost less than before: 2.3 times the time
@@ -704,10 +704,10 @@ Time and tokens are averages per run. Opus ran at Claude Code's default effort; 
   after the first check, only you can allow changes to more original tests. The checker must judge every original test
   that changed before anything else. In both 1.21.0 runs one original test changed, for a reason the task itself
   asked for, and both checkers confirmed that by running it.
-- **Led by Astra, it didn't work yet.** Codex ran in its workspace sandbox, which kept it away from Orca, so it
-  couldn't start a checker of another model. It used a reviewer of its own model instead and left the work
-  uncommitted. That run passed 7 of 11 hidden checks and doesn't count as a pods run. A fair run needs Codex without
-  its sandbox.
+- **Led by Astra, it didn't finish.** In its sandbox, Codex couldn't reach Orca, so it used a reviewer of its own
+  model instead of another one. Without the sandbox, it fixed the code, then spent most of its 13.8 million tokens
+  trying the app in the iOS simulator and the Android emulator. Codex's quota ran out before any checker started.
+  It also read the agent skills of the real project, which it wasn't meant to see. Neither run counts.
 - **One thing to fix:** led by Neon in Antigravity's one-shot mode, the lead stopped while it was still waiting for
   the checker. The check finished and was right, but nobody read it back to the user.
 - **Be careful with these numbers.** Pods' rules were tuned on this same task, so it's no longer a fair test for
