@@ -296,7 +296,8 @@ const commands = {
       'VERDICT: ACCEPT | REVISE | REJECT, then each finding with file:line, how to reproduce it and the output you got. What you only suspect goes under UNPROVEN.',
       'REVISE only for what breaks a criterion or harms a user in a situation that can really happen. Faults that need a library or the system itself to misbehave in a rare way go under MINOR, and do not block.', ''].join('\n');
     const fast = path.join(PODS, 'fast'); fs.mkdirSync(fast, { recursive: true }); fs.writeFileSync(path.join(fast, '.gitignore'), '*\n'); fs.writeFileSync(path.join(REPO, spec), text);
-    say([`Checker: ${p.agent} (${p.family}, ${p.tier})`, `${ORCA} orchestration worker-start --worktree current --spec-file ${spec} --task-title "Check ${id}" --agent ${p.agent}${p.model ? ` --model ${p.model}` : ''}${p.effort ? ` --effort ${p.effort}` : ''}`, ...p.flags.filter((f) => !f.startsWith('LOW-DISK')).map((f) => `  ${f}`), `Its report: ${report}`].join('\n'));
+    say([`Checker: ${p.agent} (${p.family}, ${p.tier})`, `${ORCA} orchestration worker-start --worktree current --spec-file ${spec} --task-title "Check ${id}" --agent ${p.agent}${p.model ? ` --model ${p.model}` : ''}${p.effort ? ` --effort ${p.effort}` : ''}`, ...p.flags.filter((f) => !f.startsWith('LOW-DISK')).map((f) => `  ${f}`), `Its report: ${report}`,
+      `Then wait for the verdict and read it before you finish. Orca wakes you when you end your turn. Started as one command, with no next turn (codex exec, agy -p, claude -p)? Don't end it: run ${ORCA} orchestration check --wait --timeout-ms 1800000 until the report is there.`].join('\n'));
     end(d);
   },
   revise() {

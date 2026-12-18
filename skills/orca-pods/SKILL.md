@@ -2,7 +2,7 @@
 name: orca-pods
 description: Build software in Orca with a checked team of agents. Use inside Orca when the user's prompt asks to change a project in a way that deserves planning or an independent check - build or add a feature, fix a bug that isn't a tiny edit, refactor, migrate, anything touching auth, payments, data or releases - or asks to clean up the codebase, set up checks, or learn from past runs. The user does not need to say "pods", a mode or an objective; read them from the prompt. Also use for "orca-pods", "pods", "/orca-pods". Not for questions, explanations, tiny edits, a plain hand-off or "split this across agents" (Orca's orchestration skill), prompts naming another skill, "no pods", or a task spec headed [ORCA-PODS] (that is orca-pods-worker).
 ---
-<!-- orca-pods-version: 1.21.0 -->
+<!-- orca-pods-version: 1.22.0 -->
 
 # Orca Pods — Coordinator
 
@@ -106,7 +106,8 @@ You build it yourself, because you already know what the user wants.
    your work through, also when it blocks a fix for the checker. Then the fix is wrong, so find one that keeps both. Run the tests for what you touch while you work, then once the project's checks
    (`.pods/VERIFY.md` if it exists, else what its instructions, CI and package scripts name). **Then use the
    change yourself** the way a user would: the app, page, command or request, not only its tests
-   (`.pods/FEATURES.md` says how to get there). Can't run it here? Say so at the end. Commit one logical change at
+   (`.pods/FEATURES.md` says how to get there). Simulators, emulators, devices and app builds only when
+   `.pods/VERIFY.md` gives the command; otherwise say at the end that nobody ran it there. Commit one logical change at
    a time, so that each can be undone alone.
 4. **Check.** One command records you as the maker, picks the checker and writes its task:
    `node scripts/crew.mjs check --dir <repo> --item <id> --gravity <gravity> --base <BASE> --agent <you>
@@ -114,7 +115,8 @@ You build it yourself, because you already know what the user wants.
    It reads the diff. Light work needs no second agent, so it says you can finish; if the diff is bigger or
    touches something sensitive, it rates it higher and picks a checker. The user asked for a check? Rate it
    normal. Then load Orca's guide (`orca skills get orchestration`), run the `worker-start` line it printed,
-   and end your turn: Orca wakes you. It stops if you changed an original test: put it back, or use
+   and end your turn: Orca wakes you. Started as one command, with no next turn? Wait with `check --wait`, as
+   `crew.mjs` says, and read the verdict first. It stops if you changed an original test: put it back, or use
    `--tests-changed` if the user's own words make that test wrong. After the first check only the user can allow it. Change no files meanwhile, because the checker works in the same folder.
 5. **Act on the verdict** in its report. ACCEPT → finish. REVISE → `crew.mjs revise --item <id>`; fix it
    yourself, commit, then run `check` again with `--since <the commit that was checked>`, so that it looks

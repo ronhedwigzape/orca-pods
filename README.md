@@ -6,7 +6,7 @@
 
 [![skills.sh](https://skills.sh/b/ronhedwigzape/orca-pods)](https://skills.sh/ronhedwigzape/orca-pods)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
-[![Version](https://img.shields.io/badge/version-1.21.0-green.svg)](https://github.com/ronhedwigzape/orca-pods/releases)
+[![Version](https://img.shields.io/badge/version-1.22.0-green.svg)](https://github.com/ronhedwigzape/orca-pods/releases)
 ![Node](https://img.shields.io/badge/node-%E2%89%A518-339933.svg)
 ![Platforms](https://img.shields.io/badge/platform-macOS%20%7C%20Windows%20%7C%20Linux-lightgrey.svg)
 
@@ -48,8 +48,8 @@ out or out of quota.
 It installs once into your user profile, so it applies to every project, new or existing,
 with nothing to add per repo.
 
-**To use it:** open your project in Orca, start a chat with your most capable model, such as Claude
-Opus, GPT Astra or Gemini Neon, and type what you want. See [Usage](#usage).
+**To use it:** open your project in Orca, start a chat with Claude Opus 5.5 (or Gemini 4 Neon), and type what you
+want. Codex doesn't work as the lead yet. See [Usage](#usage).
 
 ## Table of contents
 
@@ -275,13 +275,14 @@ Once per machine:
 
 1. **Open your project in Orca**, with no uncommitted changes.
 2. **Start a chat in the main worktree with your most capable model.** This agent leads the team: it
-   plans, hands out the work and reports back to you. Good choices as of December 2026:
+   plans, hands out the work and reports back to you. Leads that passed the [benchmarks](#benchmarks), as of
+   December 2026:
 
-   | Agent | Model to start with |
-   |---|---|
-   | Claude Code | Claude Opus 5.5 |
-   | Codex | GPT-6.3 Astra |
-   | Antigravity | Gemini 4 Neon |
+   | Agent | Lead model | Tested as lead |
+   |---|---|---|
+   | Claude Code | Claude Opus 5.5 | **recommended:** passed, fastest and cheapest |
+   | Antigravity | Gemini 4 Neon | passed, slower |
+   | Codex | GPT-6.3 Astra | **doesn't work as lead yet:** it didn't finish. Use Codex as a builder or checker |
 
    One is enough. Pods picks the models for the other agents itself, and uses cheaper ones for
    [easier work](#model-and-effort-by-gravity).
@@ -708,8 +709,10 @@ Time and tokens are averages per run. Opus ran at Claude Code's default effort; 
   model instead of another one. Without the sandbox, it fixed the code, then spent most of its 13.8 million tokens
   trying the app in the iOS simulator and the Android emulator. Codex's quota ran out before any checker started.
   It also read the agent skills of the real project, which it wasn't meant to see. Neither run counts.
-- **One thing to fix:** led by Neon in Antigravity's one-shot mode, the lead stopped while it was still waiting for
-  the checker. The check finished and was right, but nobody read it back to the user.
+- **Fixed in 1.22.0:** led by Neon in Antigravity's one-shot mode, the lead stopped while it was still waiting for
+  the checker. The check finished and was right, but nobody read it back to the user. A lead started as one command
+  now waits for the verdict. Leads also stay out of simulators unless `.pods/VERIFY.md` gives the command, as
+  checkers already did.
 - **Be careful with these numbers.** Pods' rules were tuned on this same task, so it's no longer a fair test for
   pods. Runs differ a lot, and one run per row says little.
 

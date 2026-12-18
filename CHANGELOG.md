@@ -4,6 +4,17 @@ All notable changes to this project are documented here. The format is based on
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project follows
 [Semantic Versioning](https://semver.org/).
 
+## [1.22.0] - 2026-12-18
+
+Both changes come from the benchmark that compared Opus 5.5, GPT-6.3 Astra and Gemini 4 Neon as leads.
+
+### Changed
+- A lead started as one command, with no next turn (`codex exec`, `agy -p`, `claude -p`), now waits for the checker's
+  verdict with `orca orchestration check --wait`. Led by Neon, the lead stopped before the verdict came in.
+- The lead, not only the checker, stays out of simulators, emulators, devices and app builds unless
+  `.pods/VERIFY.md` gives the command. Led by Astra, the lead spent most of its tokens there and ran out of quota.
+- The README recommends Claude Opus 5.5 as the lead, then Gemini 4 Neon. Codex doesn't work as the lead yet.
+
 ## [1.21.0] - 2026-12-18
 
 ### Changed
@@ -340,6 +351,7 @@ Lessons from the reports of a real five-item run.
 - First release: coordinator and worker skills, maker–checker pipeline, per-task effort,
   vendor fallback, cross-platform installer with backup and uninstall, and the doctor.
 
+[1.22.0]: https://github.com/ronhedwigzape/orca-pods/releases/tag/v1.22.0
 [1.21.0]: https://github.com/ronhedwigzape/orca-pods/releases/tag/v1.21.0
 [1.20.0]: https://github.com/ronhedwigzape/orca-pods/releases/tag/v1.20.0
 [1.19.0]: https://github.com/ronhedwigzape/orca-pods/releases/tag/v1.19.0
