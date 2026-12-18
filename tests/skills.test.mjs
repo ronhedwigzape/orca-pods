@@ -196,3 +196,37 @@ test('the plain list shows every instruction file and every named skill', () => 
   for (let i = 0; i < 9; i++) assert.match(r.stdout, new RegExp(`p${i}/AGENTS\\.md`));
   for (let i = 0; i < 40; i++) assert.match(r.stdout, new RegExp(`extra-skill-${i}-with`));
 });
+
+test('a skill loses its helped boost when a later log reverses it', () => {
+  const m = machine();
+  for (const n of ['a-test', 'b-test']) m.add(m.home, '.agents/skills', n, 'x');
+  m.run('log', '--name', 'b-test', '--run', '1', '--item', 'a', '--helped', 'yes');
+  assert.deepEqual(m.names('--for', 'test'), ['b-test', 'a-test']);
+  m.run('log', '--name', 'b-test', '--run', '1', '--item', 'a', '--helped', 'no');
+  assert.deepEqual(m.names('--for', 'test'), ['a-test', 'b-test']);
+});
+
+test('picks the best installed skills for a project and diff (pstack, ui-ux-pro-max, impeccable, unslop)', () => {
+  const m = machine();
+  const git = (...a) => { const r = spawnSync('git', ['-c', 'user.name=R', '-c', 'user.email=r@x.invalid', ...a], { cwd: m.dir, encoding: 'utf8' }); assert.equal(r.status, 0, r.stderr); return r.stdout.trim(); };
+  git('init', '-q', '-b', 'main');
+  fs.writeFileSync(path.join(m.dir, 'package.json'), JSON.stringify({ dependencies: { react: '^19.0.0' } }));
+  git('add', '-A'); git('commit', '-qm', 'start');
+  const base = git('rev-parse', 'HEAD');
+  m.add(m.home, '.agents/skills', 'ui-ux-pro-max', 'UI UX design system, layout, accessibility and frontend components');
+  m.add(m.home, '.agents/skills', 'unslop', 'Rewrite AI tells and filler in prose and copy');
+  m.add(m.home, '.agents/skills', 'pstack-principles', 'Lauren Tan pstack engineering principles and no-comments code review');
+  fs.mkdirSync(path.join(m.dir, 'src/components'), { recursive: true });
+  fs.writeFileSync(path.join(m.dir, 'src/components/Card.tsx'), 'export const Card = () => <div />;\n');
+  fs.writeFileSync(path.join(m.dir, 'README.md'), 'Docs\n');
+  git('add', '-A'); git('commit', '-qm', 'feat: card and docs');
+  const uiDiff = m.run('find', '--range', `${base}..HEAD`).out;
+  assert.deepEqual(uiDiff.skills.map((s) => s.name).sort(), ['pstack-principles', 'ui-ux-pro-max', 'unslop']);
+
+  const afterUi = git('rev-parse', 'HEAD');
+  fs.mkdirSync(path.join(m.dir, 'server'), { recursive: true });
+  fs.writeFileSync(path.join(m.dir, 'server/jobs.js'), 'export const run = () => true;\n');
+  git('add', '-A'); git('commit', '-qm', 'feat: jobs');
+  const backendDiff = m.run('find', '--range', `${afterUi}..HEAD`).out;
+  assert.deepEqual(backendDiff.skills.map((s) => s.name), ['pstack-principles']);
+});

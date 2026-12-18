@@ -213,16 +213,16 @@ test('keep going: a quiet run gets a new lead with quota, and nothing happens wh
   fs.writeFileSync(path.join(bin, 'orca'), `#!/bin/sh\necho "$*" >> "${calls}"\nif [ "$2" = create ]; then echo '{"result":{"automation":{"id":"auto-1"}}}'; else echo '{}'; fi\n`, { mode: 0o755 });
   const c = crew({ env: { PATH: `${bin}:${process.env.PATH}`, ORCA_PODS_PS: ps, ORCA_PODS_QUIET_MINUTES: '20' } });
   const place = (agents, minutesAgo) => fs.writeFileSync(ps, JSON.stringify({ result: { worktrees: [{ path: fs.realpathSync(c.dir), worktreeId: 'w1', lastActivityAt: Date.now() - minutesAgo * 6e4, agents }, { path: '/elsewhere', parentWorktreeId: 'w1', lastActivityAt: 0, agents: [] }] } }));
-  place([], 0); assert.match(c.run('keep-going', 'on').out, /Keep going is on \(auto-1\).*claude claude-opus-5/);
-  const made = fs.readFileSync(calls, 'utf8'); assert.match(made, /automations create .*--workspace path:.*--provider claude --extra-agent-args=--model claude-opus-5 --effort high .*--precheck .*keep-going.*check/);
+  place([], 0); assert.match(c.run('keep-going', 'on').out, /Keep going is on \(auto-1\).*claude claude-fable-5/);
+  const made = fs.readFileSync(calls, 'utf8'); assert.match(made, /automations create .*--workspace path:.*--provider claude --extra-agent-args=--model claude-fable-5 --effort high .*--precheck .*keep-going.*check/);
   assert.equal(c.run('keep-going', 'check').code, 1); // it just started
   const quiet = () => { const d = c.data(); d.active = Date.now() - 3 * 36e5; c.write(d); };
   spawnSync('git', ['-c', 'user.name=R', '-c', 'user.email=r@x.invalid', 'commit', '-q', '--amend', '--no-edit', '--allow-empty'], { cwd: c.dir, env: { ...process.env, GIT_COMMITTER_DATE: '2020-01-01T00:00:00' } });
   place([{ state: 'working' }], 60); quiet(); assert.equal(c.run('keep-going', 'check').code, 1); // a worker is busy
   place([], 60); quiet(); const r = c.run('keep-going', 'check'); assert.equal(r.code, 0, r.out + r.err); assert.match(r.out, /claude takes over/);
   c.set({ claude: { session: { usedPercent: 100, resetsAt: Date.now() + 36e5 } } }); let d = c.data(); d.quotaAt = 0; c.write(d); place([], 60); quiet();
-  const s = c.run('keep-going', 'check'); assert.equal(s.code, 1); assert.match(s.out, /Switched the next lead to antigravity gemini-4-neon/);
-  assert.match(fs.readFileSync(calls, 'utf8'), /automations edit --id auto-1 --provider antigravity --extra-agent-args=--model gemini-4-neon/);
+  const s = c.run('keep-going', 'check'); assert.equal(s.code, 1); assert.match(s.out, /Switched the next lead to antigravity gemini-4-carbon/);
+  assert.match(fs.readFileSync(calls, 'utf8'), /automations edit --id auto-1 --provider antigravity --extra-agent-args=--model gemini-4-carbon/);
   quiet(); assert.equal(c.run('keep-going', 'check').code, 0); // the next tick starts it
   assert.match(c.run('keep-going', 'off').out, /its automation is removed/); assert.match(fs.readFileSync(calls, 'utf8'), /automations remove --id auto-1/); assert.equal(c.run('keep-going', 'check').code, 1);
 });
@@ -246,7 +246,36 @@ test('keep going: its own checks are not activity, and a failed removal is repor
   const d = c.data(); d.active = Date.now() - 36e5; c.write(d); const old = new Date(Date.now() - 36e5); fs.utimesSync(path.join(c.dir, '.pods', 'crew.json'), old, old);
   place([{ state: 'working' }]); assert.equal(c.run('keep-going', 'check').code, 1); c.run('status');
   place([]); const r = c.run('keep-going', 'check'); assert.equal(r.code, 0, r.out);
+  assert.equal(c.run('keep-going', 'check').code, 1);
   const off = c.run('keep-going', 'off'); assert.match(off.out, /couldn't remove[\s\S]*auto-1/); assert.equal(c.data().keepGoing.id, 'auto-1');
+});
+
+test('check: unstaged edits inside .pods do not block check, and missing orca does not crash readQuota', () => {
+  const c = crew({ env: { ORCA_PODS_ACCOUNTS: '' } });
+  const put = (f, t) => { fs.mkdirSync(path.dirname(path.join(c.dir, f)), { recursive: true }); fs.writeFileSync(path.join(c.dir, f), t); };
+  put('.pods/RUN.md', 'run 1\n'); c.git('add', '-f', '.pods/RUN.md'); c.git('commit', '-qm', 'run'); const base = c.git('rev-parse', 'HEAD');
+  put('app.js', 'export const x = 1;\n'); c.git('add', 'app.js'); c.git('commit', '-qm', 'feat: x');
+  put('.pods/RUN.md', 'run 1 updated\n');
+  const r = c.run('check', '--item', 'x', '--gravity', 'normal', '--base', base, '--agent', 'claude', '--model', 'claude-fable-5', '--criteria', 'x is 1');
+  assert.equal(r.code, 0, r.err);
+});
+
+test('check: delegates diff review to the best installed skills for the project', () => {
+  const home = fs.mkdtempSync(path.join(os.tmpdir(), 'pods-home-'));
+  const addSkill = (name, desc) => { const d = path.join(home, '.agents/skills', name); fs.mkdirSync(d, { recursive: true }); fs.writeFileSync(path.join(d, 'SKILL.md'), `---\nname: ${name}\ndescription: ${desc}\n---\n`); };
+  addSkill('pstack', 'Lauren Tan engineering principles and no-comments code review');
+  addSkill('ui-ux-pro-max', 'UI UX design system, layout, accessibility and components');
+  addSkill('unslop', 'Rewrite AI tells in prose and copy');
+  const c = crew({ env: { ORCA_PODS_HOME: home } }); const base = c.git('rev-parse', 'HEAD');
+  fs.mkdirSync(path.join(c.dir, 'src'), { recursive: true });
+  fs.writeFileSync(path.join(c.dir, 'src/Card.tsx'), '// seamless card\nexport const Card = () => <div />;\n');
+  c.git('add', '-A'); c.git('commit', '-qm', 'feat: card');
+  const r = c.run('check', '--item', 'card', '--gravity', 'normal', '--base', base, '--agent', 'claude', '--model', 'claude-fable-5', '--criteria', 'renders card');
+  assert.equal(r.code, 0, r.err);
+  const spec = fs.readFileSync(path.join(c.dir, '.pods/fast/card-check.md'), 'utf8');
+  assert.match(spec, /SKILLS:[\s\S]*ui-ux-pro-max[\s\S]*unslop[\s\S]*pstack/);
+  assert.match(spec, /UI FILES CHANGED \(1\)[\s\S]*ui-ux-pro-max/);
+  assert.doesNotMatch(spec, /Judge the diff against principles\.md/);
 });
 
 test('check: a project review rule reaches the checker, a staged move out of .pods counts as uncommitted, and an approval is noted once', () => {
@@ -268,4 +297,82 @@ test('status: an agent is OUT only when none of its models can run, and it shows
   assert.doesNotMatch(c.run('status').out, /- codex:.*OUT/);
   const d = c.data(); d.keepGoing = { id: 'auto-9', agent: 'claude', model: 'claude-opus-5', takeovers: 2 }; c.write(d);
   assert.match(c.run('status').out, /Keep going: on \(auto-9, claude claude-opus-5, 2 takeovers\)/);
+});
+
+test('failed workers are claimed by agents with available tokens, even across 3+ quota failures and failed worktree states', () => {
+  const c = crew({ agents: ['codex', 'claude', 'antigravity', 'cursor'], limits: { claude: { session: win(85) } } });
+  const base = c.git('rev-parse', 'HEAD');
+  fs.writeFileSync(path.join(c.dir, 'spec.md'), '[ORCA-PODS] ROLE: implementer ITEM: X\nBuild X.\n');
+  assert.equal(c.work('failed', 'X', 'implementer', 'codex', 'gpt-6-terra', '--reason', 'quota', '--unfinished').code, 0);
+  // Antigravity has more available tokens than Claude (85% used), so it is preferred ahead of Claude.
+  assert.equal(c.pick('X', 'implementer', 'normal').agent, 'antigravity');
+  assert.equal(c.work('failed', 'X', 'implementer', 'antigravity', 'gemini-4-hydrogen', '--reason', 'quota', '--unfinished').code, 0);
+  assert.equal(c.work('failed', 'X', 'implementer', 'claude', 'claude-sonnet-5', '--reason', 'rate-limit', '--unfinished').code, 0);
+  // Status lists X as unclaimed and ready to claim by cursor (which still has available tokens).
+  assert.match(c.run('status').out, /Unclaimed failed items[\s\S]*X \(implementer\): claim with cursor/);
+  const claimed = c.run('claim', '--item', 'X', '--role', 'implementer', '--base', base, '--spec', 'spec.md');
+  assert.equal(claimed.code, 0, claimed.err);
+  assert.match(claimed.out, /Claimed X \(implementer\) with cursor[\s\S]*worker-start --worktree current --spec-file \.pods\/takeover\/X-implementer\.md/);
+  assert.match(fs.readFileSync(path.join(c.dir, '.pods/takeover/X-implementer.md'), 'utf8'), /Build X\.[\s\S]*TAKEOVER: X/);
+  assert.doesNotMatch(c.run('status').out, /Unclaimed failed items/);
+});
+
+test('keep-going: a failed or errored agent in worktree ps does not block takeover', { skip: process.platform === 'win32' ? 'uses a stand-in for orca' : false }, () => {
+  const bin = fs.mkdtempSync(path.join(os.tmpdir(), 'pods-orca-')); const ps = path.join(bin, 'ps.json');
+  fs.writeFileSync(path.join(bin, 'orca'), `#!/bin/sh\nif [ "$2" = create ]; then echo '{"result":{"automation":{"id":"auto-1"}}}'; else echo '{}'; fi\n`, { mode: 0o755 });
+  const c = crew({ env: { PATH: `${bin}:${process.env.PATH}`, ORCA_PODS_PS: ps, ORCA_PODS_QUIET_MINUTES: '20' } });
+  const place = (agents) => fs.writeFileSync(ps, JSON.stringify({ result: { worktrees: [{ path: fs.realpathSync(c.dir), worktreeId: 'w1', lastActivityAt: Date.now() - 36e5, agents }] } }));
+  place([]); assert.equal(c.run('keep-going', 'on').code, 0);
+  spawnSync('git', ['-c', 'user.name=R', '-c', 'user.email=r@x.invalid', 'commit', '-q', '--amend', '--no-edit', '--allow-empty'], { cwd: c.dir, env: { ...process.env, GIT_COMMITTER_DATE: '2020-01-01T00:00:00' } });
+  const d = c.data(); d.active = Date.now() - 36e5; c.write(d); const old = new Date(Date.now() - 36e5); fs.utimesSync(path.join(c.dir, '.pods', 'crew.json'), old, old);
+  place([{ state: 'failed' }]);
+  const r = c.run('keep-going', 'check');
+  assert.equal(r.code, 0, r.out + r.err);
+  assert.match(r.out, /takes over/);
+});
+
+test('merge: refuses unverified work, merges verified pods branch into default branch and deletes pods branch', () => {
+  const c = crew();
+  c.git('branch', '-m', 'master');
+  c.run('start');
+  c.git('switch', '-q', '-c', 'pods/feature-1');
+  const base = c.git('rev-parse', 'HEAD');
+  fs.writeFileSync(path.join(c.dir, 'feat.js'), 'export const ok = true;\n');
+  c.git('add', 'feat.js'); c.git('commit', '-qm', 'feat: ok');
+  assert.equal(c.run('check', '--item', 'F1', '--gravity', 'normal', '--base', base, '--agent', 'claude', '--model', 'claude-fable-5', '--criteria', 'ok is true').code, 0);
+  const denied = c.run('merge');
+  assert.equal(denied.code, 3);
+  assert.match(denied.err, /F1 has no ACCEPT verdict/);
+  assert.equal(c.git('branch', '--show-current'), 'pods/feature-1');
+  fs.writeFileSync(path.join(c.dir, '.pods/fast/F1-report.md'), 'VERDICT: ACCEPT\nAll checks passed.\n');
+  const merged = c.run('merge');
+  assert.equal(merged.code, 0, merged.err);
+  assert.match(merged.out, /Merged pods\/feature-1 into master .* and deleted pods\/feature-1/);
+  assert.equal(c.git('branch', '--show-current'), 'master');
+  assert.equal(fs.existsSync(path.join(c.dir, 'feat.js')), true);
+  assert.doesNotMatch(c.git('branch', '--list'), /pods\/feature-1/);
+});
+
+test('merge: team lane checks report.json gates before merging into default branch', () => {
+  const c = crew();
+  c.git('branch', '-m', 'main');
+  c.run('start');
+  c.git('switch', '-q', '-c', 'pods/team-1');
+  fs.writeFileSync(path.join(c.dir, 'api.js'), 'export const v = 1;\n');
+  c.git('add', 'api.js'); c.git('commit', '-qm', 'feat: api');
+  const report = {
+    objective: 'Add API', mode: 'standard', branch: 'pods/team-1',
+    verify: { status: 'pass', output: 'ok' },
+    pipeline: [],
+    items: [{ id: 'A1', title: 'API', gravity: 'critical', door: 'one-way', approved: false, verdict: 'ACCEPT' }],
+  };
+  fs.writeFileSync(path.join(c.dir, '.pods/report.json'), JSON.stringify(report));
+  assert.equal(c.run('merge').code, 3);
+  report.items[0].approved = true;
+  fs.writeFileSync(path.join(c.dir, '.pods/report.json'), JSON.stringify(report));
+  const ok = c.run('merge');
+  assert.equal(ok.code, 0, ok.err);
+  assert.match(ok.out, /Merged pods\/team-1 into main .* and deleted pods\/team-1/);
+  assert.equal(c.git('branch', '--show-current'), 'main');
+  assert.doesNotMatch(c.git('branch', '--list'), /pods\/team-1/);
 });

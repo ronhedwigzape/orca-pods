@@ -65,8 +65,9 @@ This skill adds the pods *craft rules* and the *report format*.
      `RESULT: BLOCKED`.
 
 ## Craft rules (all roles)
-- **Principles.** `principles.md`, next to this file, holds Lauren Tan's engineering principles and the rules
-  for comments and prose. Makers read it before writing code and apply it; checkers judge the diff against it.
+- **Principles and top skills.** Follow every installed skill listed on your spec's `SKILLS:` line (such as
+  `pstack`, `ui-ux-pro-max`, `impeccable`, or `unslop`) for code, UI/UX and prose. When no installed
+  principles skill is listed, apply `principles.md` next to this file (Lauren Tan's engineering principles).
 - **Root cause, not workaround.** No timer/retry/flag hacks to hide a problem. If the right fix is out of
   scope, say BLOCKED and why.
 - **The code says it, not comments.** Add a comment only for a license, an outside constraint with its link,

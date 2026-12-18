@@ -101,8 +101,9 @@ You build it yourself, because you already know what the user wants.
    Ask only what the user alone can know. If something would change the result and the prompt doesn't settle it, ask everything in one
    batch. Who may see or do what, money, and personal data are always worth that question. Otherwise say your
    plan in up to five lines and go on.
-3. **Build** by the engineering principles in the orca-pods-worker skill's `principles.md` (Lauren Tan's,
-   with the rules for comments and prose): your checker judges you by them. A bug? First see it happen on the current code, and read the code that really runs there; a
+3. **Build** using the best installed skills for this project (such as `pstack`, `ui-ux-pro-max`, `impeccable`,
+   or `unslop` when `skills.mjs` lists them) and the engineering principles in the orca-pods-worker skill's
+   `principles.md` (Lauren Tan's): your checker judges you by them. A bug? First see it happen on the current code, and read the code that really runs there; a
    cause is a guess until you can turn the failure on and off. It may already be fixed: then say so and stop.
    Several reports? Look for one shared cause before you fix any. Slow? Measure, change one thing, measure
    again the same way. The same edit in many places? Write a script that makes it, not each edit by hand. Follow the project's own instructions, as you would without pods: its steps, skills
@@ -127,7 +128,7 @@ You build it yourself, because you already know what the user wants.
 5. **Act on the verdict** in its report. ACCEPT → finish. REVISE → `crew.mjs revise --item <id>`; fix it
    yourself, commit, then run `check` again with `--since <the commit that was checked>`, so that it looks
    only at the fixes. A finding you can't fix without changing an original test stays open: tell the user. MINOR findings don't need a round: list them at the end. A checker that fails or stops → `team.md` "When a worker fails".
-6. **Finish**: `crew.mjs keep-going off`, then a short message: what the user can now do, the branch to merge, who checked it and the
+6. **Finish**: `crew.mjs keep-going off`. Once verified (an ACCEPT verdict, or light work with passing checks and no open blockers), run `node scripts/crew.mjs merge --dir <repo>` to merge `pods/<slug>` into the repo's default/production branch (`main`, `master`, or `origin/HEAD`) and delete the merged `pods/<slug>` branch (never pushes to remote without asking). Then send a short message: what the user can now do, the merged commit and target branch, who checked it and the
    deciding evidence, original tests you changed and why, what nobody could run, open risks, and older bugs found. No RUN.md and no report page.
    Log a cause the checker found, or a correction from the user, when it could happen again (`learning.md`).
    Nothing in the project runs the app for agents? Offer `setup` once: it pays back in every later run.
@@ -140,7 +141,7 @@ A one-way door found on the way → stop and ask, then treat that part as critic
    proven by tests and by using it; tell the user that no second agent checked it.
 2. **Done means checked:** the project's checks pass, and above light an independent checker accepted.
 3. **One-way doors go to the user**, with evidence, in every lane.
-4. **Never work on `main`/`master`.** Everything goes on `pods/<slug>`; the user merges.
+4. **Build on `pods/<slug>`, merge to default only when verified.** Never develop directly on `main`/`master`/production; merge `pods/<slug>` into the repo's default/production branch with `crew.mjs merge` once all tests, checks, and principles pass (and delete the merged `pods/<slug>` branch). Never push without asking.
 5. **In the team lane you don't write feature code**, or nobody would be left to judge it.
 6. **Guardrails beat prose.** Repeated mistakes become lint, types, tests or scripts (`learning.md`).
 7. **Orca's own guide owns the mechanics:** every command, waiting and recovery. Where it and this skill

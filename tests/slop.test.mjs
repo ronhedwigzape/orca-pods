@@ -47,3 +47,18 @@ test('says nothing when a change adds no comments, suppressions or AI tells', ()
   const r = repo(); put(r.dir, 'a.js', 'export const b = 2;\n'); r.git('add', '-A'); r.git('commit', '-qm', 'feat: add b');
   assert.deepEqual(forChecker(r.dir, `${r.base}..HEAD`), []);
 });
+
+test('routes comments, prose and UI files to the matched installed skills', () => {
+  const r = repo();
+  put(r.dir, 'src/Button.tsx', '// click handler\nexport const Button = () => <button>Seamless</button>;\n');
+  put(r.dir, 'docs/ui.md', 'This robust button elevates the layout.\n');
+  r.git('add', '-A'); r.git('commit', '-qm', 'feat: button');
+  const lines = forChecker(r.dir, `${r.base}..HEAD`, [
+    { name: 'pstack', path: '/skills/pstack/SKILL.md', category: 'code' },
+    { name: 'unslop', path: '/skills/unslop/SKILL.md', category: 'prose' },
+    { name: 'impeccable', path: '/skills/impeccable/SKILL.md', category: 'ui' },
+  ]).join('\n');
+  assert.match(lines, /COMMENTS ADDED \(1\)[\s\S]*follow \/skills\/pstack\/SKILL\.md/);
+  assert.match(lines, /AI TELLS IN NEW PROSE \(1\)[\s\S]*following \/skills\/unslop\/SKILL\.md/);
+  assert.match(lines, /UI FILES CHANGED \(1\)[\s\S]*using \/skills\/impeccable\/SKILL\.md[\s\S]*src\/Button\.tsx/);
+});

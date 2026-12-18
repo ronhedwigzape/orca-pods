@@ -77,7 +77,7 @@ RESULT: DONE | BLOCKED — commands run plus output summary.
 Item <id>. Criteria are the source of truth: <paste>. Range: git diff <start-sha>..HEAD
 1. Run the .pods/VERIFY.md checks for this item (not the full test suite, unless told to), plus any runtime check for changed behavior.
 2. Read every line of the diff: criteria met; tests real (not tautological, not
-   weakened); root cause fixed; principles.md kept (orca-pods-worker); boundaries respected;
+   weakened); root cause fixed; skills on SKILLS (or principles.md when none is listed) kept; boundaries respected;
    no side effects outside scope; nothing allowed or shown that the plan doesn't name; no test
    expectation reversed without the plan saying so.
    <the output of scripts/slop.mjs for this range, pasted by the coordinator>: settle every line.

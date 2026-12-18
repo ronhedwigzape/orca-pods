@@ -12,6 +12,11 @@
 //   node crew.mjs revise --item A1                         the checker said REVISE or REJECT
 //   node crew.mjs failed --item A1 --role implementer --agent codex --model <id> --reason quota
 //                        [--until <ISO time or minutes>] [--note "<what happened>"] [--unfinished]
+//   node crew.mjs claim  --item A1 --role implementer [--worktree <path>] [--base <sha>] [--spec <path>]
+//                        hand a failed/unfinished item to the best agent with available tokens
+//   node crew.mjs merge  [--into <branch>] [--branch <pods/...>] [--keep-branch]
+//                        when all items are tested and verified, merge pods/<slug> into the repo's
+//                        default/production branch and delete the merged pods/<slug> branch
 //   node crew.mjs adopt  --item A1 [--range A..B | --by <agent or model>]   work that pods didn't do
 //   node crew.mjs handoff --item A1 [--worktree <path>] [--base <sha>]      the next worker's TAKEOVER
 //   node crew.mjs status                                   where the run stands; also to resume it
@@ -31,6 +36,7 @@ import { fileURLToPath } from 'node:url';
 import { freeSpace, gb, GB, RESERVE, room } from './disk.mjs';
 import { ORCA, runTool, familyOf, tierOf } from '../kit/bin/agents.mjs';
 import { forChecker } from './slop.mjs';
+import { skillsForDiff } from './skills.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const [command, ...args] = process.argv.slice(2);
@@ -59,7 +65,7 @@ const ROLES = {
   'test-writer': ['tests', ['fast/low', 'fast/medium', 'fast/medium', 'strong/high']], implementer: ['build', ['cheap/low', 'fast/medium', 'strong/medium', 'strong/high']],
   verifier: ['plan', ['fast/low', 'fast/medium', 'strong/high', 'strong/high']], judge: ['plan', ['fast/low', 'fast/medium', 'strong/medium', 'strong/high']],
   'verification-smith': ['plan', same('strong/medium')], 'guardrail-smith': ['build', same('strong/medium')],
-  lead: ['lead', same('strong/high')],
+  lead: ['lead', same('top/high')],
 };
 // Paths where a small diff can still do real harm.
 const SENSITIVE = /(^|[/_.-])(auth|authn|authz|oauth|authentication|authorization|login|signin|session|password|passwd|secret|credential|token|permission|role|payment|billing|checkout|invoice|migration|crypto)s?([/_.-]|$)|^\.github\/workflows\/|(^|\/)(dockerfile|\.env)/i;
@@ -78,7 +84,9 @@ const CHECKS = { verifier: MAKERS, judge: MAKERS, 'plan-critic': ['planner'] };
 
 const version = () => /orca-pods-version:\s*([\d.]+)/.exec(fs.readFileSync(path.join(HERE, '..', 'SKILL.md'), 'utf8'))?.[1] || 'unknown';
 const clock = (t) => new Date(t).toLocaleString('en-US', { weekday: 'short', hour: 'numeric', minute: '2-digit' });
-const git = (cwd, ...a) => { const r = spawnSync('git', a, { cwd, encoding: 'utf8', maxBuffer: 1e8 }); return r.status === 0 ? r.stdout.trim() : ''; };
+const gitRun = (cwd, ...a) => { const r = spawnSync('git', a, { cwd, encoding: 'utf8', maxBuffer: 1e8 }); return { ok: r.status === 0, out: (r.stdout || '').trimEnd(), err: (r.stderr || '').trim() }; };
+const gitRaw = (cwd, ...a) => { const r = gitRun(cwd, ...a); return r.ok ? r.out : ''; };
+const git = (cwd, ...a) => gitRaw(cwd, ...a).trim();
 function save(d) {
   fs.mkdirSync(PODS, { recursive: true });
   // Local notes, so they never show up in the user's commits. Files that git already tracks stay tracked.
@@ -91,12 +99,13 @@ function readQuota() {
     j = process.env.ORCA_PODS_ACCOUNTS ? JSON.parse(fs.readFileSync(process.env.ORCA_PODS_ACCOUNTS, 'utf8'))
       : JSON.parse(runTool(ORCA, ['account', 'list', '--json'], { encoding: 'utf8', timeout: 20000 }).stdout);
   } catch { return {}; }
-  const limits = (j.result || j).rateLimits || {}; const out = {};
+  const limits = (j?.result || j)?.rateLimits || {}; const out = {};
   for (const [agent, key] of Object.entries({ claude: 'claude', codex: 'codex', antigravity: 'antigravity', cursor: 'cursor', opencode: 'opencodeGo', gemini: 'gemini' })) {
-    const open = ['session', 'weekly', 'monthly'].map((w) => limits[key]?.[w]).filter((w) => w && Number.isFinite(w.usedPercent) && !(w.resetsAt <= NOW));
+    const open = ['session', 'weekly', 'monthly'].map((w) => limits[key]?.[w]).filter((w) => w && (Number.isFinite(w.usedPercent) || w.remaining === 0 || w.exhausted) && !(w.resetsAt <= NOW));
     if (!open.length) continue;
-    const full = open.filter((w) => w.usedPercent >= 100);
-    out[agent] = { used: Math.round(Math.max(...open.map((w) => w.usedPercent))), until: full.length ? Math.max(...full.map((w) => w.resetsAt || NOW + 60 * MIN)) : null };
+    const pct = (w) => (w.remaining === 0 || w.exhausted ? 100 : w.usedPercent);
+    const full = open.filter((w) => Math.round(pct(w)) >= 100);
+    out[agent] = { used: Math.round(Math.max(...open.map(pct))), until: full.length ? Math.max(...full.map((w) => w.resetsAt || NOW + 60 * MIN)) : null };
   }
   return out;
 }
@@ -133,14 +142,14 @@ function look(d) {
   d.disk = free > 100 * GB ? { free, need: 0, fits: 99, at: 0 } : { at: measured ? d.disk.at : NOW, ...room(REPO, measured) }; d.limits.parallel = Math.max(1, Math.min(d.limits.parallel, d.disk.fits));
 }
 let news = '';
-function load({ fresh = false } = {}) {
+function load({ fresh = false, freshQuota = false } = {}) {
   let d = { agents: {}, quota: {}, out: [], items: {} }; const existed = fs.existsSync(FILE);
   if (existed) { try { d = { ...d, ...JSON.parse(fs.readFileSync(FILE, 'utf8')) }; } catch { fail(`${FILE} isn't valid JSON. Restore it from git, or delete it and run start.`); } }
   const v = version();
   if (existed && d.version && d.version !== v) news = `Orca Pods changed from ${d.version} to ${v} during this run. Re-read SKILL.md now, then continue from RUN.md; finished work stays valid.`;
   if (!existed && fs.existsSync(path.join(PODS, 'RUN.md')) && command !== 'start') news = 'This run began without crew.json, on an older version. Enter earlier work from RUN.md with "done", then continue.';
   if (fresh || !existed || (d.version && d.version !== v) || NOW - (d.lookedAt || 0) > 12 * 60 * MIN) look(d);
-  else if (NOW - (d.quotaAt || 0) > 5 * MIN) d.quota = readQuota();
+  else if (freshQuota || NOW - (d.quotaAt || 0) > 5 * MIN) d.quota = readQuota();
   d.quotaAt = NOW; d.version = v; d.out = d.out.filter((o) => !o.until || o.until > NOW);
   return d;
 }
@@ -174,8 +183,10 @@ function pick(d, id, role, gravity, recheck = false) {
     options.forEach((o, n) => {
       if (outReason(d, id, agent, o)) return;
       const level = TIERS.indexOf(o.tier); const independent = !against.length || (o.family !== 'unknown' && !makers.has(o.family) && !unsure);
+      const used = d.quota[agent]?.used || 0;
+      const quotaRank = used >= 90 ? 2 : used >= 80 ? 1 : 0;
       all.push({ agent, o, level, independent, key: [independent ? 0 : 1, !independent && last && last.family === o.family && last.agent === agent ? 1 : 0, stuckWith.has(o.family) ? 1 : 0,
-        d.quota[agent]?.used >= 90 ? 1 : 0, testers.has(o.family) ? 1 : 0, level - min >= 2 ? 1 : 0, rank, o.family === options[0].family ? 0 : 1, level, n] });
+        quotaRank, testers.has(o.family) ? 1 : 0, level - min >= 2 ? 1 : 0, rank, o.family === options[0].family ? 0 : 1, level, n] });
     });
   });
   const best = (list) => list.sort((x, y) => { const i = x.key.findIndex((v, k) => v !== y.key[k]); return i < 0 ? 0 : x.key[i] - y.key[i]; })[0];
@@ -185,7 +196,7 @@ function pick(d, id, role, gravity, recheck = false) {
     const top = Math.max(...all.map((x) => x.level)); c = best(all.filter((x) => x.level === top));
     eff++; flags.push(`BELOW-TIER: ${TIERS[min]} isn't available; work in smaller steps and check harder`);
   }
-  if (c.o.tier === 'top' && TIERS[min] !== 'top') eff = Math.min(eff, 1); else if (c.o.tier === 'top' && !CHECKS[role]) eff = Math.min(eff, 1 + Math.max(0, it.revisions - 2));
+  if (c.o.tier === 'top' && TIERS[min] !== 'top') eff = Math.min(eff, 1); else if (c.o.tier === 'top' && !CHECKS[role] && role !== 'lead') eff = Math.min(eff, 1 + Math.max(0, it.revisions - 2));
   if (!c.independent) { flags.push(unsure ? 'UNKNOWN-MAKER: independence can\'t be shown; fresh session, attach executed output' : 'SINGLE-FAMILY: fresh session, attach executed output'); if (gravity === 'critical') eff++; }
   if (c.o.minEffort) eff = Math.max(eff, EFFORTS.indexOf(c.o.minEffort));
   eff = Math.min(eff, EFFORTS.length - 1); while (eff > 0 && c.o.efforts.length && !c.o.efforts.includes(EFFORTS[eff])) eff--;
@@ -214,18 +225,13 @@ const maker = (d) => {
 };
 // Keep going: a run counts as quiet when nothing in it moved for this long and no agent of it is working.
 const QUIET = Number(process.env.ORCA_PODS_QUIET_MINUTES) || 20;
-const TAKEOVER = 'Use orca-pods. Keep going: the lead of the pods run in this project stopped (out of quota, or Orca restarted), and you take over as lead. With a .pods/RUN.md, run `orca orchestration run-use --id <the Orca run ID in it>` first, then follow team.md "Resuming a run". Without one it was a fast-lane run: `crew.mjs status`, `git log` and .pods/fast show where it stands. Never ask the user what RUN.md already answers; questions only the user can answer go in the report.';
-// An installed skill that rewrites AI-sounding prose, for the checker to follow.
-function unslopSkill() {
-  for (const dir of ['.agents/skills', '.claude/skills', '.codex/skills', '.gemini/config/skills', '.cursor/skills']) {
-    for (const name of ['unslop', 'avoid-ai-writing', 'unslop-anything', 'deslop']) { const f = path.join(os.homedir(), dir, name, 'SKILL.md'); if (fs.existsSync(f)) return f; }
-  }
-  return null;
-}
+const TAKEOVER = 'Use orca-pods. Keep going: the lead or a worker in this pods run stopped (out of quota, failed, or Orca restarted), and you take over as lead. With a .pods/RUN.md, run `orca orchestration run-use --id <the Orca run ID in it>` first, then follow team.md "Resuming a run". Run `crew.mjs status`, claim every unclaimed failed/unfinished item with an agent that has available tokens via `crew.mjs claim`, and continue the run. Without RUN.md it was a fast-lane run: `crew.mjs status`, `git log` and .pods/fast show where it stands. Never ask the user what RUN.md already answers; questions only the user can answer go in the report.';
+
 const LOOK_ONLY = new Set(['status', 'keep-going']);
+const WORKING_STATES = new Set(['working', 'running', 'active', 'busy', 'starting', 'in_progress']);
 function quietFor(d) {
   let last = 0; const add = (t) => { if (Number.isFinite(t) && t > last) last = t; };
-  add(d.active);
+  add(d.active); add(d.keepGoing?.last);
   for (const f of ['RUN.md', 'PLAN.md']) { try { add(fs.statSync(path.join(PODS, f)).mtimeMs); } catch { /* not there */ } }
   add(Number(git(REPO, 'log', '-1', '--all', '--format=%ct')) * 1000);
   let ws = []; try {
@@ -234,7 +240,7 @@ function quietFor(d) {
   } catch { return 0; } // Orca isn't answering: don't start anyone
   const real = (p) => { try { return fs.realpathSync(p); } catch { return p; } };
   const home = ws.find((w) => real(w.path) === real(REPO)); const mine = ws.filter((w) => w === home || (home && w.parentWorktreeId === home.worktreeId));
-  for (const w of mine) { add(w.lastActivityAt); if ((w.agents || []).some((a) => a.state && !['done', 'idle'].includes(a.state))) return 0; }
+  for (const w of mine) { add(w.lastActivityAt); if ((w.agents || []).some((a) => WORKING_STATES.has(String(a.state || '').toLowerCase()))) return 0; }
   return last ? (NOW - last) / MIN : 0;
 }
 function summary(d) {
@@ -280,21 +286,60 @@ const REASONS = {
   refused: { do: 'It declined the task. Do not pass it to another model to get around that. Read the reason, then correct a misleading spec or ask the user.', stop: true },
 };
 
+function handoffLines(id, it, wt, base) {
+  const out = [`TAKEOVER: ${id} was started by someone else. Continue it; don't start over.`];
+  for (const w of it.work) out.push(`- ${w.role}: ${w.agent}${w.model ? ` ${w.model}` : ''}${w.unfinished ? ', unfinished' : ''}`);
+  for (const f of it.failures.slice(-3)) out.push(`- stopped: ${f.agent}, ${f.reason}${f.note ? `: ${f.note}` : ''}`);
+  const commits = base ? git(wt, 'log', '--oneline', '-10', `${base}..HEAD`) : '';
+  const dirty = gitRaw(wt, '-c', 'core.quotePath=false', 'status', '--short').split('\n').filter((l) => l && !l.includes('.pods/crew.json'));
+  out.push(`- where: ${wt}, branch ${git(wt, 'branch', '--show-current') || 'unknown'}`);
+  if (commits) out.push(`- commits so far:\n${commits.split('\n').map((l) => `  ${l}`).join('\n')}`);
+  if (dirty.length) out.push(`- not committed yet:\n${dirty.slice(0, 20).map((l) => `  ${l}`).join('\n')}${dirty.length > 20 ? `\n  and ${dirty.length - 20} more` : ''}`);
+  if (!commits && !dirty.length) out.push('- nothing was saved; start from the spec.');
+  out.push('First read that diff and run the checks. Keep what is right, fix what is wrong, then finish the rest.');
+  return out;
+}
+
+function branchExists(name) { return Boolean(name && gitRun(REPO, 'show-ref', '--verify', '--quiet', `refs/heads/${name}`).ok); }
+function defaultBranch(d) {
+  const given = opt('--into');
+  if (given) { if (!branchExists(given)) fail(`Target branch "${given}" does not exist locally.`); return given; }
+  const remoteHead = git(REPO, 'symbolic-ref', '--short', 'refs/remotes/origin/HEAD');
+  if (remoteHead) {
+    const name = remoteHead.replace(/^origin\//, '');
+    if (branchExists(name)) return name;
+  }
+  if (d.baseBranch && !d.baseBranch.startsWith('pods/') && branchExists(d.baseBranch)) return d.baseBranch;
+  for (const name of ['main', 'master', 'production', 'trunk']) if (branchExists(name)) return name;
+  fail('Could not detect the default/production branch. Pass --into <branch>.');
+}
+function fastItemAccepted(id, it) {
+  if (it.selfChecked) return true;
+  if (it.work.some((w) => w.role === 'verifier')) return true;
+  const fastDir = path.join(PODS, 'fast');
+  if (!fs.existsSync(fastDir)) return false;
+  const esc = id.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const rx = new RegExp(`^${esc}-report(?:-r(\\d+))?\\.md$`);
+  const reports = fs.readdirSync(fastDir).map((f) => { const m = rx.exec(f); return m ? { file: f, round: Number(m[1] || 1) } : null; }).filter(Boolean).sort((a, b) => b.round - a.round);
+  if (!reports.length) return false;
+  return /^\s*VERDICT:\s*ACCEPT\b/mi.test(fs.readFileSync(path.join(fastDir, reports[0].file), 'utf8'));
+}
+
 const commands = {
   start() {
     const d = load({ fresh: true }); const branch = git(REPO, 'branch', '--show-current');
-    // Another branch is another run: earlier items and failures don't count for it.
+    if (branch && !branch.startsWith('pods/')) d.baseBranch = branch;
     if (d.branch !== undefined && d.branch !== branch) { d.items = {}; d.out = []; news = ''; } d.branch = branch;
     if (JSON_OUT) say(d); else say(summary(d)); end(d);
   },
   pick() { const d = load(); const id = need('--item'); const r = role(); end(d, printPick(d, id, r, gravity(item(d, id)))); },
-  done() { const d = load(); const it = item(d, need('--item')); const w = maker(d); it.work.push({ role: role(), ...w, at: NOW }); delete it.unfinished; say(`Recorded: ${w.agent}, ${w.family}.`); end(d); },
+  done() { const d = load(); const it = item(d, need('--item')); const w = maker(d); it.work.push({ role: role(), ...w, at: NOW }); delete it.unfinished; delete it.claimed; delete it.failedRole; say(`Recorded: ${w.agent}, ${w.family}.`); end(d); },
   check() {
     const d = load(); const id = need('--item'); if (!/^[\w.-]+$/.test(id)) fail('--item is a short name: letters, digits, dots and dashes.');
     const it = item(d, id); let g = gravity(it); const base = need('--base'); const since = opt('--since'); const criteria = need('--criteria'); const tests = opt('--tests') || 'none in this project; run the changed part yourself instead'; const project = opt('--project');
     for (const c of [base, since].filter(Boolean)) if (c.startsWith('-') || !git(REPO, 'rev-parse', '--verify', `${c}^{commit}`)) fail(`${c} isn't a commit here.`);
     const pathsOf = (statusLine) => statusLine.slice(3).split(' -> ').map((f) => f.replace(/^"/, ''));
-    if (git(REPO, 'status', '--porcelain').split('\n').some((l) => l && pathsOf(l).some((f) => !f.startsWith('.pods/')))) fail('Commit your work first: the checker looks at commits.');
+    if (gitRaw(REPO, '-c', 'core.quotePath=false', 'status', '--porcelain').split('\n').some((l) => l && pathsOf(l).some((f) => !f.startsWith('.pods/')))) fail('Commit your work first: the checker looks at commits.');
     const head = git(REPO, 'rev-parse', 'HEAD'); if (head === git(REPO, 'rev-parse', `${since || base}^{commit}`)) fail(`Nothing was committed after ${since || base}.`);
     // Measured from the start of the work, also in a re-check: a fix can break a promise that held before it.
     const gone = changedTests(base, head); const rewritten = filesOf(gone); const given = (n) => { const v = (opt(n) || '').trim(); return v.startsWith('--') ? '' : v; }; const approved = given('--user-approved');
@@ -317,11 +362,15 @@ const commands = {
     const steps = since ? 12 : g === 'normal' ? 15 : 25; const last = Math.round(steps * 1.4);
     const depth = { normal: 'Read the diff, run the tests, then try the two or three ways it is most likely to break, beyond the criteria.',
       serious: 'Spend most of your effort trying to break it: odd input, wrong order, repeats, two at once, failures halfway, who may see or do what, and the code that calls it.' }; depth.critical = depth.serious;
+    const diffRange = `${since || base}..${head}`;
+    const matched = skillsForDiff(REPO, diffRange, { role: 'verifier' });
+    const slopLines = forChecker(REPO, diffRange, matched.skills);
+    const hasCodeSkill = matched.skills.some((s) => s.category === 'code' || s.category === 'project');
     const text = [`[ORCA-PODS] ROLE: verifier  ITEM: ${id}  GRAVITY: ${g}  EFFORT: ${p.depth}  DOOR: ${g === 'critical' ? 'one-way' : 'two-way'}`,
-      'Use the orca-pods-worker skill. One task, in scope, this session only. Change no product code: you may add tests and your report.', `REPORT: ${report}`, `TESTS: ${tests}`, ...(project && !project.startsWith('--') ? [`PROJECT: ${project}`] : []), '',
+      'Use the orca-pods-worker skill. One task, in scope, this session only. Change no product code: you may add tests and your report.', `REPORT: ${report}`, `TESTS: ${tests}`, ...(project && !project.startsWith('--') ? [`PROJECT: ${project}`] : []), ...(matched.skills.length ? ['SKILLS:', ...matched.skills.map((s) => `- ${s.name}: ${s.path}`)] : []), '',
       'Criteria, which are the source of truth:', criteria, '',
-      ...(() => { const s = forChecker(REPO, `${since || base}..${head}`, unslopSkill()); return s.length ? [...s, ''] : []; })(),
-      'Judge the diff against principles.md in the orca-pods-worker skill too: a clear breach is REVISE.', '',
+      ...(slopLines.length ? [...slopLines, ''] : []),
+      ...(hasCodeSkill ? [] : ['Judge the diff against principles.md in the orca-pods-worker skill too: a clear breach is REVISE.', '']),
       since ? `This is a re-check. Look at: git diff ${since}..${head}. Are the findings in the previous report (.pods/fast/${id}-report${it.checks > 2 ? `-r${it.checks - 1}` : ''}.md) really fixed, and did the fixes break anything that worked? Only those two${rewritten.length ? ', and the original tests below,' : ''} can block now. Anything else you notice goes under MINOR.` : `Look at: git diff ${base}..${head}`,
       ...(rewritten.length ? ['', `ORIGINAL TESTS CHANGED: ${rewritten.join(', ')}`, `The maker says: ${why}`, `Judge this first, and don't take the maker's word for it. Compare: git diff ${base}..${head} -- <file>. What the old test proved must still work for the user, unless the criteria clearly ask for the opposite. A test that was only moved, or that checks the same thing in a new way, is fine. Anything else is REVISE, also when the new behavior fixes another finding.`, 'Do not ask for a fix that would break what an original test proves. If a finding cannot be fixed without that, put it under UNPROVEN as a question for the user.', ''] : []),
       since ? '' : depth[g], since ? '' : 'If behavior changed and one command gets you there (a page, request or CLI, or what .pods/VERIFY.md says), also use it the way a user would.',
@@ -343,24 +392,89 @@ const commands = {
     say(`${id}: round ${it.revisions}. Next implementer:`); end(d, printPick(d, id, 'implementer', gravity(it)));
   },
   failed() {
-    const d = load(); const id = need('--item'); const it = item(d, id); const r = role(); const w = maker(d); const why = need('--reason'); const rule = REASONS[why];
+    const d = load({ freshQuota: true }); const id = need('--item'); const it = item(d, id); const r = role(); const w = maker(d); const why = need('--reason'); const rule = REASONS[why];
     if (!rule) fail(`--reason is one of: ${Object.keys(REASONS).join(', ')}. Work that a checker rejected is "revise".`);
     it.failures.push({ role: r, ...w, reason: why, note: opt('--note') || '', at: NOW });
+    delete it.claimed; if (!rule.stop) it.failedRole = r;
     if (has('--unfinished')) { it.work.push({ role: r, ...w, at: NOW, unfinished: true }); it.unfinished = true; }
     if (rule.out) {
       const u = opt('--until'); const given = u && (/^\d+$/.test(u) ? NOW + u * MIN : Date.parse(u)); if (u && !given) fail('--until is an ISO time or a number of minutes.');
       const known = ['quota'].includes(why) ? d.quota[w.agent]?.until : null;
       d.out.push({ agent: w.agent, ...rule.out(w, id), reason: why, until: given || known || rule.until?.() || null });
-      // Two broken starts or crashes on different items: the agent is the problem, not the item.
       const broke = new Set(Object.entries(d.items).filter(([, x]) => x.failures.some((f) => f.agent === w.agent && ['start', 'crash', 'stuck'].includes(f.reason))).map(([k]) => k));
       if (rule.out(w, id).item && broke.size >= 2) { d.out.push({ agent: w.agent, reason: `${why} on ${broke.size} items`, until: null }); say(`${w.agent} failed on ${broke.size} items, so it is out for this run.`); }
     }
     say(rule.do);
-    const starts = it.failures.filter((f) => ['start', 'crash', 'stuck', 'model', 'auth', 'quota', 'rate-limit'].includes(f.reason)).length;
+    const starts = it.failures.filter((f) => ['start', 'crash', 'stuck', 'model'].includes(f.reason)).length;
     if (starts >= 3) { say(`${id} has failed ${starts} times. Orca stops retries after three failed starts: ask the user before you go on.`); end(d, 3); }
     if (rule.stop) end(d, 3);
     const g = gravity(it); if (rule.again) say('Then:'); else say('Next:');
-    const code = printPick(d, id, r, g); if (it.unfinished && !code) say(`Unfinished work exists: put the output of "handoff --item ${id}" in its spec.`); end(d, code);
+    const code = printPick(d, id, r, g); if (it.unfinished && !code) say(`Unfinished work exists: run "claim --item ${id} --role ${r}" or put "handoff --item ${id}" in its spec.`); end(d, code);
+  },
+  claim() {
+    const d = load({ freshQuota: true }); const id = need('--item'); const it = item(d, id); const r = opt('--role') || it.failedRole || need('--role');
+    if (!ROLES[r]) fail(`--role is one of: ${Object.keys(ROLES).join(', ')}.`);
+    const p = pick(d, id, r, gravity(it));
+    if (p.nobody) { if (JSON_OUT) say({ nobody: true, message: nobody(d, p) }); else say(nobody(d, p)); end(d, 3); }
+    const wt = path.resolve(opt('--worktree') || REPO); const base = opt('--base'); const spec = opt('--spec');
+    const takeover = handoffLines(id, it, wt, base);
+    let outSpec = null;
+    if (spec) {
+      const src = path.resolve(REPO, spec); if (!fs.existsSync(src)) fail(`Spec not found: ${spec}`);
+      const dir = path.join(PODS, 'takeover'); fs.mkdirSync(dir, { recursive: true });
+      outSpec = path.join('.pods', 'takeover', `${id}-${r}.md`);
+      fs.writeFileSync(path.join(REPO, outSpec), `${fs.readFileSync(src, 'utf8').trimEnd()}\n\n${takeover.join('\n')}\n`);
+    }
+    it.claimed = { role: r, agent: p.agent, model: p.model, at: NOW }; delete it.failedRole;
+    if (JSON_OUT) { say({ ...p, item: id, role: r, worktree: wt, spec: outSpec, takeover: takeover.join('\n') }); end(d); }
+    say(`Claimed ${id} (${r}) with ${launch(p)}`);
+    for (const f of p.flags) say(`  ${f}`);
+    if (outSpec) say(`${ORCA} orchestration worker-start --worktree ${wt === REPO ? 'current' : wt} --spec-file ${outSpec} --task-title "Takeover ${id}" --agent ${p.agent}${p.model ? ` --model ${p.model}` : ''}${p.effort ? ` --effort ${p.effort}` : ''}`);
+    else say(takeover.join('\n'));
+    end(d);
+  },
+  merge() {
+    const d = load(); const branch = opt('--branch') || git(REPO, 'branch', '--show-current');
+    if (!branch || !branch.startsWith('pods/')) fail('Not on a pods/* branch. Switch to the pods/<slug> branch (or pass --branch pods/<slug>) before merging.');
+    if (!branchExists(branch)) fail(`Branch "${branch}" does not exist locally.`);
+    const target = defaultBranch(d);
+    if (target === branch) fail('Target branch cannot be the pods branch itself.');
+    const pathsOf = (statusLine) => statusLine.slice(3).split(' -> ').map((f) => f.replace(/^"/, ''));
+    const dirty = gitRaw(REPO, '-c', 'core.quotePath=false', 'status', '--porcelain').split('\n').filter((l) => l && pathsOf(l).some((f) => !f.startsWith('.pods/')));
+    if (dirty.length) fail(`Commit or clean all changes before merging into ${target}.`);
+    const blockers = [];
+    const reportPath = path.join(PODS, 'report.json');
+    if (fs.existsSync(reportPath)) {
+      let r; try { r = JSON.parse(fs.readFileSync(reportPath, 'utf8')); } catch (e) { fail(`.pods/report.json isn't valid JSON: ${e.message}`); }
+      if (r.verify?.status !== 'pass' || !r.verify?.output) blockers.push('Final checks did not pass');
+      if (!Array.isArray(r.items) || !r.items.length) blockers.push('No verified items in .pods/report.json');
+      for (const t of r.items || []) {
+        if (t.verdict !== 'ACCEPT') blockers.push(`${t.id} verdict is ${t.verdict || 'missing'}`);
+        if (t.door === 'one-way' && t.approved !== true) blockers.push(`${t.id} is an unapproved one-way door`);
+      }
+      for (const p of r.pipeline || []) if (p.status === 'not-done') blockers.push(`Mandatory pipeline step not done: ${p.step}`);
+    } else {
+      const entries = Object.entries(d.items || {});
+      if (!entries.length) blockers.push('No verified items recorded for this run. Run crew.mjs check first.');
+      for (const [id, it] of entries) {
+        if (it.unfinished || (it.failedRole && !it.claimed)) blockers.push(`${id} has unfinished or unclaimed failed work`);
+        else if (!fastItemAccepted(id, it)) blockers.push(`${id} has no ACCEPT verdict yet`);
+      }
+    }
+    if (blockers.length) fail(`Refusing to merge ${branch} into ${target} until all checks and verdicts pass:\n${blockers.map((b) => `- ${b}`).join('\n')}`, 3);
+    const sw = gitRun(REPO, 'checkout', target);
+    if (!sw.ok) fail(`Could not switch to ${target}: ${sw.err}`);
+    const mg = gitRun(REPO, 'merge', '--no-ff', branch, '-m', `Merge ${branch} into ${target}`);
+    if (!mg.ok) {
+      gitRun(REPO, 'merge', '--abort'); gitRun(REPO, 'checkout', branch);
+      fail(`Merge conflict merging ${branch} into ${target}. Aborted and returned to ${branch}; resolve conflicts or ask the user.`, 3);
+    }
+    const sha = git(REPO, 'rev-parse', '--short', 'HEAD');
+    const del = has('--keep-branch') ? { ok: false } : gitRun(REPO, 'branch', '-d', branch);
+    d.branch = target; d.merged = { from: branch, into: target, sha, deleted: del.ok, at: NOW };
+    if (JSON_OUT) say(d.merged);
+    else say(`Merged ${branch} into ${target} (${sha})${del.ok ? ` and deleted ${branch}` : ''}. (Not pushed to remote.)`);
+    end(d, 0);
   },
   adopt() {
     const d = load(); const id = need('--item'); const it = item(d, id); const found = new Map();
@@ -377,24 +491,27 @@ const commands = {
   },
   handoff() {
     const d = load(); const id = need('--item'); const it = item(d, id); const wt = path.resolve(opt('--worktree') || REPO); const base = opt('--base');
-    say(`TAKEOVER: ${id} was started by someone else. Continue it; don't start over.`);
-    for (const w of it.work) say(`- ${w.role}: ${w.agent}${w.model ? ` ${w.model}` : ''}${w.unfinished ? ', unfinished' : ''}`);
-    for (const f of it.failures.slice(-3)) say(`- stopped: ${f.agent}, ${f.reason}${f.note ? `: ${f.note}` : ''}`);
-    const commits = base ? git(wt, 'log', '--oneline', '-10', `${base}..HEAD`) : ''; const dirty = git(wt, 'status', '--short').split('\n').filter((l) => l && !l.includes('.pods/crew.json'));
-    say(`- where: ${wt}, branch ${git(wt, 'branch', '--show-current') || 'unknown'}`);
-    if (commits) say(`- commits so far:\n${commits.split('\n').map((l) => `  ${l}`).join('\n')}`);
-    if (dirty.length) say(`- not committed yet:\n${dirty.slice(0, 20).map((l) => `  ${l}`).join('\n')}${dirty.length > 20 ? `\n  and ${dirty.length - 20} more` : ''}`);
-    if (!commits && !dirty.length) say('- nothing was saved; start from the spec.');
-    say('First read that diff and run the checks. Keep what is right, fix what is wrong, then finish the rest.'); end(d);
+    for (const line of handoffLines(id, it, wt, base)) say(line); end(d);
   },
   status() {
-    const d = load(); if (JSON_OUT) { say(d); end(d); } say(summary(d)); say('Items:');
-    for (const [id, it] of Object.entries(d.items)) say(`- ${id} (${it.gravity || 'not rated'}): ${it.work.map((w) => `${w.role} ${w.agent}${w.unfinished ? ' (unfinished)' : ''}`).join(', ') || 'nothing done yet'}${it.revisions ? `; ${it.revisions} revise rounds` : ''}${it.failures.length ? `; failed: ${it.failures.map((f) => `${f.agent} ${f.reason}`).join(', ')}` : ''}`);
+    const d = load({ freshQuota: true }); if (JSON_OUT) { say(d); end(d); } say(summary(d)); say('Items:');
+    const unclaimed = [];
+    for (const [id, it] of Object.entries(d.items)) {
+      say(`- ${id} (${it.gravity || 'not rated'}): ${it.work.map((w) => `${w.role} ${w.agent}${w.unfinished ? ' (unfinished)' : ''}`).join(', ') || 'nothing done yet'}${it.revisions ? `; ${it.revisions} revise rounds` : ''}${it.failures.length ? `; failed: ${it.failures.map((f) => `${f.agent} ${f.reason}`).join(', ')}` : ''}${it.claimed ? `; claimed by ${it.claimed.agent}` : ''}`);
+      if (it.failedRole && !it.claimed) unclaimed.push([id, it]);
+    }
     if (!Object.keys(d.items).length) say('- none yet');
+    if (unclaimed.length) {
+      say('Unclaimed failed items (ready to claim by an agent with available tokens):');
+      for (const [id, it] of unclaimed) {
+        const p = pick(d, id, it.failedRole, it.gravity || 'normal');
+        say(`- ${id} (${it.failedRole}): ${p.nobody ? nobody(d, p) : `claim with ${launch(p)} -> crew.mjs claim --item ${id} --role ${it.failedRole}`}`);
+      }
+    }
     const kg = d.keepGoing; if (kg?.id) say(`Keep going: on (${kg.id}, ${kg.agent}${kg.model ? ` ${kg.model}` : ''}, ${kg.takeovers || 0} takeovers)`); end(d);
   },
   'keep-going'() {
-    const d = load(); const kg = d.keepGoing; const sub = args.find((a) => ['on', 'off', 'check'].includes(a));
+    const d = load({ freshQuota: true }); const kg = d.keepGoing; const sub = args.find((a) => ['on', 'off', 'check'].includes(a));
     const orca = (...a) => { const r = runTool(ORCA, a, { encoding: 'utf8', timeout: 60000 }); try { return { ok: r.status === 0, j: JSON.parse(r.stdout) } } catch { return { ok: r.status === 0, j: {}, text: `${r.stdout || ''}${r.stderr || ''}`.trim() }; } };
     const argsFor = (p) => ['--provider', p.agent, ...(p.model ? [`--extra-agent-args=--model ${p.model}${p.effort ? ` --effort ${p.effort}` : ''}`] : [])];
     if (sub === 'off') {

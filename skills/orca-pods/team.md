@@ -38,7 +38,9 @@ skill's folder, always with `--dir <repo>`:
 | a worker finished | `done --item … --role … --agent … --model <the one that ran>` |
 | you built it yourself (fast lane) | `check --item … --gravity … --base <sha> --agent <you> --model <yours> --criteria "…"` |
 | the checker said REVISE or REJECT | `revise --item <id>` → the next implementer, or "ask the user" |
-| a worker failed or stopped | `failed --item … --role … --agent … --model … --reason <reason>` → what to do, and who is next |
+| a worker failed or stopped | `failed --item … --role … --agent … --model … --reason <reason>` → marks it out, refreshes live quota, picks who has tokens |
+| claim a failed/unfinished item | `claim --item <id> --role <role> [--worktree <path>] [--base <sha>] [--spec <path>]` → writes takeover spec + `worker-start` for the best agent with tokens |
+| all items verified, ready to finish | `merge [--into <branch>] [--keep-branch]` → verifies all checks/verdicts, merges `pods/<slug>` into the repo's default/production branch, and deletes `pods/<slug>` |
 | the work came from outside this run | `adopt --item <id> --range <A..B>` → who should check it |
 | an agent that was out works again | `back --agent <agent>` |
 
@@ -58,9 +60,10 @@ skill's folder, always with `--dir <repo>`:
    `start`, `crash`, `stuck`, `context`, `environment` (package, permission, network), `spec` (unclear
    or impossible) or `refused`. Add `--unfinished` if it left any work, and `--until` if it said
    when it can go on.
-3. **The next agent continues the work**, with the best model left, even if only one agent remains.
-   Retry the same Orca task in the worktree that has the unfinished work. Put the output of
-   `crew.mjs handoff --item <id> --worktree <path> --base <sha>` in the spec's TAKEOVER line.
+3. **Claim it immediately with an agent that has available tokens**, even if only one agent remains.
+   Run `crew.mjs claim --item <id> --role <role> --worktree <path> --base <sha> --spec <spec-file>`
+   (it refreshes live quota, picks the best agent with token headroom, appends the `TAKEOVER:` handoff,
+   and prints the `worker-start` command). Never leave a failed worker unclaimed while another agent has tokens.
 4. Independent items go on meanwhile.
 
 ### Work done by others
@@ -75,8 +78,9 @@ from the user. Commit it.
 
 **Resuming a run** ("Resume from .pods/RUN.md", or a HANDOFF.md): run `crew.mjs status`, read RUN.md
 and PLAN.md, and check them against `git log` and Orca's `worker-list`. Adopt workers that still run;
-don't start them again. Then go on with the next step, without asking what is already answered. You may
-be another model than the one before you: the checks it recorded stay valid.
+don't start them again. Claim every failed or unclaimed item shown by `crew.mjs status` immediately with
+`crew.mjs claim` using an agent that has available tokens. Then go on with the next step, without asking
+what is already answered. You may be another model than the one before you: the checks it recorded stay valid.
 
 **Updated during a run?** `crew.mjs` says so. Re-read SKILL.md and this file, keep finished work and the approved
 plan, and use the new rules from the next step on. Running workers finish with the spec they have.
@@ -109,8 +113,9 @@ It searches every skill on this machine and in the project, for all agents.
 - Nothing fits and the item is serious or critical? Name the missing skill in the final report.
   Never install one unasked.
 - **Every verifier spec** gets the output of `node scripts/slop.mjs --dir <repo> --range <start>..<head>`:
-  the comments, lint suppressions and AI tells the item adds. Workers apply `principles.md` from the
-  orca-pods-worker skill by themselves; installed pstack principle skills give its full rules.
+  the comments, lint suppressions, AI tells and UI files the item adds, routed to the best installed skills
+  for the project (`pstack`, `ui-ux-pro-max`, `impeccable`, `unslop`, etc.). When no installed principles
+  skill matches, workers fall back to `principles.md` in the orca-pods-worker skill.
 
 ## 3. Integration (you own git)
 
@@ -181,9 +186,14 @@ Ask the user in chat. `orca orchestration ask` is for workers asking you.
    `node scripts/report.mjs --dir <repo>` from this skill's folder. It writes `.pods/REPORT.md` and
    the page `.pods/report.html`. If it refuses a claim without proof, get the proof or correct the
    claim; never word your way around it.
-3. Commit them, then send the user: ready or not and why, the branch, a 5-line summary, what to
+3. Commit them, then remove the run's remaining finished worktrees (§3). List any you kept, with the reason,
+   in the message to the user.
+4. If the report is ready (all items ACCEPT, final checks pass, all mandatory pipeline steps done, and any
+   one-way doors approved), run `node scripts/crew.mjs merge --dir <repo>` to merge `pods/<slug>` into the
+   repo's default/production branch (`main`, `master`, or `origin/HEAD`) and delete the merged `pods/<slug>`
+   branch (never push without asking). If anything is still open or unapproved, keep `pods/<slug>` unmerged
+   and ask the user.
+5. Send the user: merged target branch and commit (or why it stayed unmerged), a 5-line summary, what to
    sample (`practices.md` §7), open risks, slips ready for a guardrail or rule (`learning.md`), and
-   the path of `report.html`. The user merges.
-4. Remove the run's remaining finished worktrees (§3). List any you kept, with the reason, in the message
-   to the user.
-5. After the first accepted run in a project, offer weekly upkeep once (`modes.md`).
+   the path of `report.html`.
+6. After the first accepted run in a project, offer weekly upkeep once (`modes.md`).

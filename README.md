@@ -140,9 +140,10 @@ Got an error? See [Typed the wrong command?](#typed-the-wrong-command)
   critical changes. See [Two lanes](#two-lanes).
 - **Layered on Orca, not reinventing it.** All orchestration mechanics come from Orca's
   own version-matched orchestration skill.
-- **Safe by default.** Work lands on a `pods/<slug>` branch that you merge, irreversible
-  changes always go to you, and setup backs up every file it touches and
-  uninstalls cleanly.
+- **Safe by default.** Work runs on a `pods/<slug>` branch and merges into your repo's default
+  branch only after all tests, checks, principles, and verdicts pass (deleting the merged
+  `pods/<slug>` branch automatically). Irreversible changes and remote pushes always go to you,
+  and setup backs up every file it touches and uninstalls cleanly.
 
 ## Supported agents
 
@@ -365,7 +366,7 @@ This describes a team run. In the fast lane, only steps 4 and 6 apply, without t
 3. When a team is used, you get a **decision gate** to approve `.pods/PLAN.md`. Answer it in Orca.
 4. The coordinator sleeps between steps; Orca wakes it when a worker finishes, asks or stops.
 5. You get another gate if an item fails verification twice, and for every irreversible change.
-6. Review `pods/<slug>` in Orca's source control (open `.pods/report.html` first), then merge it yourself.
+6. Once all items are ACCEPTED, checks pass, and any one-way doors are approved, `crew.mjs merge` merges `pods/<slug>` into your default/production branch and deletes the merged `pods/<slug>` branch (open `.pods/report.html` to review, and push when ready).
 
 To stop a run, tell the coordinator "stop the run".
 
@@ -554,7 +555,7 @@ up to `maxParallelWorkers`.
 - **Checks have a limit.** A checker gets a number of steps, then reports what it has. It starts no phone simulators
   or app builds unless your `.pods/VERIFY.md` gives the command, and says what it didn't run.
 - **Revision loops are capped.** After 2 REVISE rounds the coordinator asks you.
-- **`main` is never touched.** Everything lands on `pods/<slug>`, and you merge it.
+- **Work happens on `pods/<slug>`, then merges when verified.** Development never touches `main`/`master` directly; once all tests, checks, principles, and verdicts pass (and any one-way doors are approved), `crew.mjs merge` merges `pods/<slug>` into the repo's default/production branch and deletes the merged `pods/<slug>` branch so old branches don't pile up. Pods never pushes without asking.
 
 ### Model and effort by gravity
 
@@ -680,8 +681,7 @@ number) are in [`principles.md`](skills/orca-pods-worker/principles.md), with he
 Every maker builds by them and every checker judges by them; a clear breach is REVISE. If pstack is installed,
 workers can open its full principle skills too.
 
-**Left out on purpose:** agents that merge their own work, or start from chat messages. The talks treat those as the last step, after months of building checks, and with far more tokens
-than most people have. Pods never merges into `main`; you do.
+**Left out on purpose:** unverified merges, automatic remote pushes/deploys, and starting runs from chat messages. Pods merges `pods/<slug>` into your default/production branch (`main`, `master`, etc.) only after deterministic checks, principles, and independent verdicts pass (cleaning up the `pods/<slug>` branch), and leaves remote pushes to you.
 
 ## Benchmarks
 
