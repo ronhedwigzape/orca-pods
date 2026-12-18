@@ -376,3 +376,25 @@ test('merge: team lane checks report.json gates before merging into default bran
   assert.equal(c.git('branch', '--show-current'), 'main');
   assert.doesNotMatch(c.git('branch', '--list'), /pods\/team-1/);
 });
+
+test('keep going: switches the lead with the flags Orca allows for that agent, and moves on when Orca refuses one', { skip: process.platform === 'win32' ? 'uses a stand-in for orca' : false }, () => {
+  const bin = fs.mkdtempSync(path.join(os.tmpdir(), 'pods-orca-')); const calls = path.join(bin, 'calls.txt'); const ps = path.join(bin, 'ps.json');
+  fs.writeFileSync(path.join(bin, 'orca'), `#!/bin/sh
+echo "$*" >> "${calls}"
+case "$*" in
+  *"automations create"*) echo '{"ok":true,"result":{"automation":{"id":"auto-1"}}}' ;;
+  *"--provider antigravity"*) echo '{"ok":false,"error":{"message":"antigravity is not signed in"}}'; exit 1 ;;
+  *"--provider codex"*"--effort"*) echo '{"ok":false,"error":{"message":"--effort is not allowed for Codex"}}'; exit 1 ;;
+  *) echo '{"ok":true}' ;;
+esac
+`, { mode: 0o755 });
+  const c = crew({ env: { PATH: `${bin}:${process.env.PATH}`, ORCA_PODS_PS: ps, ORCA_PODS_QUIET_MINUTES: '20' } });
+  fs.writeFileSync(ps, JSON.stringify({ result: { worktrees: [{ path: fs.realpathSync(c.dir), worktreeId: 'w1', lastActivityAt: 0, agents: [] }] } }));
+  assert.equal(c.run('keep-going', 'on').code, 0);
+  spawnSync('git', ['-c', 'user.name=R', '-c', 'user.email=r@x.invalid', 'commit', '-q', '--amend', '--no-edit', '--allow-empty'], { cwd: c.dir, env: { ...process.env, GIT_COMMITTER_DATE: '2020-01-01T00:00:00' } });
+  c.set({ claude: { session: { usedPercent: 100, resetsAt: Date.now() + 36e5 } } }); const d = c.data(); d.quotaAt = 0; d.active = Date.now() - 36e5; c.write(d);
+  const first = c.run('keep-going', 'check'); assert.equal(first.code, 1); assert.match(first.out, /couldn't switch the next lead to antigravity.*not signed in/);
+  const second = c.run('keep-going', 'check'); assert.equal(second.code, 1); assert.match(second.out, /Switched the next lead to codex/);
+  assert.match(fs.readFileSync(calls, 'utf8'), /--provider codex --extra-agent-args=--model \S+ -c model_reasoning_effort=\w+/);
+  assert.equal(c.run('keep-going', 'check').code, 0);
+});

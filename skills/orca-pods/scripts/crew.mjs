@@ -228,6 +228,13 @@ const QUIET = Number(process.env.ORCA_PODS_QUIET_MINUTES) || 20;
 const TAKEOVER = 'Use orca-pods. Keep going: the lead or a worker in this pods run stopped (out of quota, failed, or Orca restarted), and you take over as lead. With a .pods/RUN.md, run `orca orchestration run-use --id <the Orca run ID in it>` first, then follow team.md "Resuming a run". Run `crew.mjs status`, claim every unclaimed failed/unfinished item with an agent that has available tokens via `crew.mjs claim`, and continue the run. Without RUN.md it was a fast-lane run: `crew.mjs status`, `git log` and .pods/fast show where it stands. Never ask the user what RUN.md already answers; questions only the user can answer go in the report.';
 
 const LOOK_ONLY = new Set(['status', 'keep-going']);
+// The extra flags Orca's automations accept for each agent (Orca 1.4.312); others get none.
+const LEAD_FLAGS = {
+  claude: (p) => [...(p.model ? ['--model', p.model] : []), ...(p.effort ? ['--effort', p.effort] : [])],
+  antigravity: (p) => [...(p.model ? ['--model', p.model] : []), ...(p.effort ? ['--effort', p.effort] : [])],
+  codex: (p) => [...(p.model ? ['--model', p.model] : []), ...(p.effort ? ['-c', `model_reasoning_effort=${p.effort}`] : [])],
+  cursor: (p) => (p.model ? ['--model', p.model] : []),
+};
 const WORKING_STATES = new Set(['working', 'running', 'active', 'busy', 'starting', 'in_progress']);
 function quietFor(d) {
   let last = 0; const add = (t) => { if (Number.isFinite(t) && t > last) last = t; };
@@ -364,7 +371,7 @@ const commands = {
       serious: 'Spend most of your effort trying to break it: odd input, wrong order, repeats, two at once, failures halfway, who may see or do what, and the code that calls it.' }; depth.critical = depth.serious;
     const diffRange = `${since || base}..${head}`;
     const matched = skillsForDiff(REPO, diffRange, { role: 'verifier' });
-    const slopLines = forChecker(REPO, diffRange, matched.skills);
+    const slopLines = forChecker(REPO, diffRange, matched.skills, { from: since ? base : undefined });
     const hasCodeSkill = matched.skills.some((s) => s.category === 'code' || s.category === 'project');
     const text = [`[ORCA-PODS] ROLE: verifier  ITEM: ${id}  GRAVITY: ${g}  EFFORT: ${p.depth}  DOOR: ${g === 'critical' ? 'one-way' : 'two-way'}`,
       'Use the orca-pods-worker skill. One task, in scope, this session only. Change no product code: you may add tests and your report.', `REPORT: ${report}`, `TESTS: ${tests}`, ...(project && !project.startsWith('--') ? [`PROJECT: ${project}`] : []), ...(matched.skills.length ? ['SKILLS:', ...matched.skills.map((s) => `- ${s.name}: ${s.path}`)] : []), '',
@@ -512,8 +519,11 @@ const commands = {
   },
   'keep-going'() {
     const d = load({ freshQuota: true }); const kg = d.keepGoing; const sub = args.find((a) => ['on', 'off', 'check'].includes(a));
-    const orca = (...a) => { const r = runTool(ORCA, a, { encoding: 'utf8', timeout: 60000 }); try { return { ok: r.status === 0, j: JSON.parse(r.stdout) } } catch { return { ok: r.status === 0, j: {}, text: `${r.stdout || ''}${r.stderr || ''}`.trim() }; } };
-    const argsFor = (p) => ['--provider', p.agent, ...(p.model ? [`--extra-agent-args=--model ${p.model}${p.effort ? ` --effort ${p.effort}` : ''}`] : [])];
+    const orca = (...a) => {
+      const r = runTool(ORCA, a, { encoding: 'utf8', timeout: 60000 }); let j = {}; try { j = JSON.parse(r.stdout); } catch { /* plain text */ }
+      return { ok: r.status === 0 && j.ok !== false, j, text: j.error?.message || `${r.stdout || ''}${r.stderr || ''}`.trim() };
+    };
+    const argsFor = (p) => { const extra = (LEAD_FLAGS[p.agent] || (() => []))(p); return ['--provider', p.agent, ...(extra.length ? [`--extra-agent-args=${extra.join(' ')}`] : [])]; };
     if (sub === 'off') {
       if (kg?.id) { const r = orca('automations', 'remove', '--id', kg.id, '--json'); if (!r.ok) { say(`Orca couldn't remove the keep-going automation ${kg.id}${r.text ? ` (${r.text.split('\n')[0]})` : ''}. Remove it in Orca's automations, then run this again.`); end(d, 1); } }
       delete d.keepGoing; say(kg?.id ? 'Keep going is off: its automation is removed.' : 'Keep going was off.'); end(d);
@@ -539,7 +549,10 @@ const commands = {
     if (lead.agent !== kg.agent || lead.model !== kg.model) {
       // The lead it would start is out: switch the automation now, and start on the next tick.
       const r = orca('automations', 'edit', '--id', kg.id, ...argsFor(lead), '--json');
-      if (!r.ok) { say(`Orca couldn't switch the next lead to ${lead.agent}${r.text ? ` (${r.text.split('\n')[0]})` : ''}; trying again next tick.`); end(d, 1); }
+      if (!r.ok) {
+        d.out.push({ agent: lead.agent, reason: 'keep going: Orca refused it as lead', until: NOW + 60 * MIN });
+        say(`Orca couldn't switch the next lead to ${lead.agent}${r.text ? ` (${r.text.split('\n')[0]})` : ''}; the next tick tries another agent.`); end(d, 1);
+      }
       Object.assign(kg, { agent: lead.agent, model: lead.model, effort: lead.effort }); say(`Switched the next lead to ${lead.agent}${lead.model ? ` ${lead.model}` : ''}.`); end(d, 1);
     }
     kg.takeovers++; kg.last = NOW; say(`Quiet for ${Math.round(quiet)} min: ${lead.agent} takes over.`); end(d, 0);

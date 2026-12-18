@@ -65,8 +65,12 @@ export function scan(dir, range) {
   return out;
 }
 
-export function forChecker(dir, range, skills) {
+export function forChecker(dir, range, skills, { from } = {}) {
   const s = scan(dir, range); const lines = [];
+  if (from) {
+    const newSinceStart = scan(dir, `${from}..${range.split('..')[1]}`); const key = (x) => `${x.where.split(':')[0]}\n${x.text}`;
+    for (const kind of ['comments', 'suppressions', 'prose']) { const keep = new Set(newSinceStart[kind].map(key)); s[kind] = s[kind].filter((x) => x.where.startsWith('commit ') || keep.has(key(x))); }
+  }
   const list = Array.isArray(skills) ? skills : skills ? [{ name: 'unslop', path: skills, category: 'prose' }] : [];
   const skillFor = (cat) => list.find((x) => x.category === cat);
   const codeSkill = skillFor('code'); const proseSkill = skillFor('prose'); const uiSkill = skillFor('ui');

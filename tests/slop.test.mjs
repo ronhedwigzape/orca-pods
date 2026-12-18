@@ -62,3 +62,11 @@ test('routes comments, prose and UI files to the matched installed skills', () =
   assert.match(lines, /AI TELLS IN NEW PROSE \(1\)[\s\S]*following \/skills\/unslop\/SKILL\.md/);
   assert.match(lines, /UI FILES CHANGED \(1\)[\s\S]*using \/skills\/impeccable\/SKILL\.md[\s\S]*src\/Button\.tsx/);
 });
+
+test('a re-check does not list a comment the work only put back as it was', () => {
+  const r = repo(); const original = '// an old comment stays out of it\nexport const a = 1;\n';
+  put(r.dir, 'old.js', 'export const a = 1;\n'); r.git('commit', '-qam', 'drop it'); const checked = r.git('rev-parse', 'HEAD');
+  put(r.dir, 'old.js', original); put(r.dir, 'new.js', '// a new one\nexport const b = 2;\n'); r.git('add', '-A'); r.git('commit', '-qm', 'put it back');
+  assert.equal(scan(r.dir, `${checked}..HEAD`).comments.length, 2);
+  assert.deepEqual(forChecker(r.dir, `${checked}..HEAD`, null, { from: r.base }).join('\n').match(/CUT [^:]+:\d+/g), ['CUT new.js:1']);
+});
