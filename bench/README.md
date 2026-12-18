@@ -33,6 +33,10 @@ all three ways, and at least three runs of each before you draw a conclusion. Th
 they say little about large projects. The script doesn't count tokens for pods, because its agents run in
 several apps. Add them up from each app's session logs.
 
+Each run's `result.json` records the pods version, the Orca version, and a fingerprint of Orca's orchestration
+guide (`orca skills get orchestration --full`), which pods builds on. When the guide changed since the last run,
+`start` says so: check whether pods now repeats or contradicts it, before you compare the results.
+
 ## First results (December 17, 2026)
 
 One run each with Claude Opus 5.5: plain and placebo both passed every hidden check and project rule,

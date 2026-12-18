@@ -18,13 +18,13 @@ const ALL = {
 const doctor = (names, more = {}) => ({ available: Object.fromEntries(names.map((n) => [n, true])), families: Object.fromEntries(names.map((n) => [n, ALL[n]?.[0] || 'unknown'])),
   tiers: Object.fromEntries(names.filter((n) => ALL[n]).map((n) => [n, tiers(...ALL[n])])), modelChoices: {}, models: {}, warnings: [], orca: { orchestration: true }, ...more });
 const HOUR = 36e5; const win = (usedPercent, h = 1) => ({ usedPercent, resetsAt: Date.now() + h * HOUR });
-function crew({ agents = ['claude', 'codex', 'antigravity'], more, limits = {}, free = 1e12 } = {}) {
+function crew({ agents = ['claude', 'codex', 'antigravity'], more, limits = {}, free = 1e12, env = {} } = {}) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'pods-crew-')); const conf = fs.mkdtempSync(path.join(os.tmpdir(), 'pods-crew-conf-'));
   const git = (...a) => { const r = spawnSync('git', ['-c', 'user.name=Rider', '-c', 'user.email=r@example.invalid', ...a], { cwd: dir, encoding: 'utf8' }); assert.equal(r.status, 0, r.stderr); return r.stdout.trim(); };
   git('init', '-q', '-b', 'pods/x'); fs.writeFileSync(path.join(dir, 'a.txt'), 'a'); git('add', '-A'); git('commit', '-q', '-m', 'start');
   const set = (l) => fs.writeFileSync(path.join(conf, 'acc.json'), JSON.stringify({ result: { rateLimits: l } })); set(limits);
   fs.writeFileSync(path.join(conf, 'doc.json'), JSON.stringify(doctor(agents, more)));
-  const run = (...a) => { const r = spawnSync(process.execPath, [path.join(SCRIPTS, 'crew.mjs'), ...a, '--dir', dir], { encoding: 'utf8', env: { ...process.env, ORCA_PODS_FREE: String(free), ORCA_PODS_DOCTOR: path.join(conf, 'doc.json'), ORCA_PODS_ACCOUNTS: path.join(conf, 'acc.json') } }); return { code: r.status, out: r.stdout, err: r.stderr }; };
+  const run = (...a) => { const r = spawnSync(process.execPath, [path.join(SCRIPTS, 'crew.mjs'), ...a, '--dir', dir], { encoding: 'utf8', env: { ...process.env, ORCA_PODS_FREE: String(free), ORCA_PODS_DOCTOR: path.join(conf, 'doc.json'), ORCA_PODS_ACCOUNTS: path.join(conf, 'acc.json'), ...env } }); return { code: r.status, out: r.stdout, err: r.stderr }; };
   const pick = (item, role, gravity) => { const r = run('pick', '--item', item, '--role', role, ...(gravity ? ['--gravity', gravity] : []), '--json'); return { ...JSON.parse(r.out), code: r.code }; };
   const work = (verb, item, role, agent, model, ...rest) => run(verb, '--item', item, '--role', role, '--agent', agent, '--model', model, ...rest);
   const file = path.join(dir, '.pods/crew.json');
@@ -206,4 +206,23 @@ test('check: an original test that was changed, removed or switched off stops th
 
   put('__tests__/retry.test.ts', old['__tests__/retry.test.ts'].replace('4', '5')); commit(); const light = (...more) => c.run('check', '--item', 'small', '--gravity', 'light', '--base', base, '--agent', 'claude', '--criteria', 'x', ...more);
   assert.equal(light().code, 1); assert.match(light('--tests-changed', 'new number in the request').out, /no second agent[\s\S]*which original tests you changed and why: __tests__\/retry/);
+});
+
+test('keep going: a quiet run gets a new lead with quota, and nothing happens while agents work', { skip: process.platform === 'win32' ? 'uses a stand-in for orca' : false }, () => {
+  const bin = fs.mkdtempSync(path.join(os.tmpdir(), 'pods-orca-')); const calls = path.join(bin, 'calls.txt'); const ps = path.join(bin, 'ps.json');
+  fs.writeFileSync(path.join(bin, 'orca'), `#!/bin/sh\necho "$*" >> "${calls}"\nif [ "$2" = create ]; then echo '{"result":{"automation":{"id":"auto-1"}}}'; else echo '{}'; fi\n`, { mode: 0o755 });
+  const c = crew({ env: { PATH: `${bin}:${process.env.PATH}`, ORCA_PODS_PS: ps, ORCA_PODS_QUIET_MINUTES: '20' } });
+  const place = (agents, minutesAgo) => fs.writeFileSync(ps, JSON.stringify({ result: { worktrees: [{ path: fs.realpathSync(c.dir), worktreeId: 'w1', lastActivityAt: Date.now() - minutesAgo * 6e4, agents }, { path: '/elsewhere', parentWorktreeId: 'w1', lastActivityAt: 0, agents: [] }] } }));
+  place([], 0); assert.match(c.run('keep-going', 'on').out, /Keep going is on \(auto-1\).*claude claude-opus-5/);
+  const made = fs.readFileSync(calls, 'utf8'); assert.match(made, /automations create .*--workspace path:.*--provider claude --extra-agent-args=--model claude-opus-5 --effort high .*--precheck .*keep-going.*check/);
+  assert.equal(c.run('keep-going', 'check').code, 1); // it just started
+  const quiet = () => { const old = new Date(Date.now() - 3 * 36e5); fs.utimesSync(path.join(c.dir, '.pods', 'crew.json'), old, old); };
+  spawnSync('git', ['-c', 'user.name=R', '-c', 'user.email=r@x.invalid', 'commit', '-q', '--amend', '--no-edit', '--allow-empty'], { cwd: c.dir, env: { ...process.env, GIT_COMMITTER_DATE: '2020-01-01T00:00:00' } });
+  place([{ state: 'working' }], 60); quiet(); assert.equal(c.run('keep-going', 'check').code, 1); // a worker is busy
+  place([], 60); quiet(); const r = c.run('keep-going', 'check'); assert.equal(r.code, 0, r.out + r.err); assert.match(r.out, /claude takes over/);
+  c.set({ claude: { session: { usedPercent: 100, resetsAt: Date.now() + 36e5 } } }); let d = c.data(); d.quotaAt = 0; c.write(d); place([], 60); quiet();
+  const s = c.run('keep-going', 'check'); assert.equal(s.code, 1); assert.match(s.out, /Switched the next lead to antigravity gemini-4-neon/);
+  assert.match(fs.readFileSync(calls, 'utf8'), /automations edit --id auto-1 --provider antigravity --extra-agent-args=--model gemini-4-neon/);
+  quiet(); assert.equal(c.run('keep-going', 'check').code, 0); // the next tick starts it
+  assert.match(c.run('keep-going', 'off').out, /its automation is removed/); assert.match(fs.readFileSync(calls, 'utf8'), /automations remove --id auto-1/); assert.equal(c.run('keep-going', 'check').code, 1);
 });

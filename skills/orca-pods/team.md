@@ -21,6 +21,7 @@ Your run ends with the final report, not when workers start. Started as one comm
    lead this run.
 4. If `.pods/VERIFY.md` is missing, write a minimal one from the project's own commands, with its known
    failures. Offer the `setup` mode at the end instead of running it first.
+5. `crew.mjs keep-going on`: if you stop (quota, Orca restarted), another agent takes over from RUN.md.
 
 **Interactive skills** (brainstorming, grilling) belong only in your brief, with the
 user present. Workers must not run them; the spec header says so.
@@ -148,11 +149,9 @@ risk out loud hasn't solved it.
 **Changed expectations:** when a worker reverses what a test expects, compare it with PLAN.md. If the plan
 doesn't say so, ask the user; you can't approve that yourself.
 
-Orca unblocks a dependent task as soon as the earlier one *succeeds*, even if its report
-lists problems. So start each next step (tests → implementer → verifier) yourself, after
-you have read the result and merged it (failing tests stay on their branch, `modes.md`).
+Start each next step (tests → implementer → verifier) yourself, after you have read the result and
+merged it (failing tests stay on their branch, `modes.md`), never through task dependencies.
 
-- **question** → answer from the plan; otherwise ask the user first.
 - **escalation** → "When a worker fails" (§2).
 - **permission prompts** → approve in-scope actions (files in the worktree, tests, lint,
   build, declared dev deps). Deny secrets, push, deploy, deleting outside the worktree
@@ -172,7 +171,7 @@ Ask the user in chat. `orca orchestration ask` is for workers asking you.
 
 ## 5. Finish
 
-1. Close the project pipeline table (`pipeline.md` §5).
+1. Close the project pipeline table (`pipeline.md` §5), and run `crew.mjs keep-going off`.
 2. Write `.pods/report.json` (the format is at the top of `scripts/report.mjs`), then run
    `node scripts/report.mjs --dir <repo>` from this skill's folder. It writes `.pods/REPORT.md` and
    the page `.pods/report.html`. If it refuses a claim without proof, get the proof or correct the

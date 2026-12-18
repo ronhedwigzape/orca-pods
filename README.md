@@ -2,25 +2,32 @@
 
 # Orca Pods
 
-**Agent work you can trust, for [Orca](https://github.com/stablyai/orca). One agent builds, one from another model family tries to break it, and repeated mistakes become guardrails or tested rules.**
+**Prompt once, go to sleep, wake up to finished work. Orca Pods runs the development skills you already use through the whole pipeline in [Orca](https://github.com/stablyai/orca): the best skill for each step, a model from another family that tries to break every change, and a run that keeps going when an agent runs out.**
 
 [![skills.sh](https://skills.sh/b/ronhedwigzape/orca-pods)](https://skills.sh/ronhedwigzape/orca-pods)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
-[![Version](https://img.shields.io/badge/version-1.23.0-green.svg)](https://github.com/ronhedwigzape/orca-pods/releases)
+[![Version](https://img.shields.io/badge/version-1.24.0-green.svg)](https://github.com/ronhedwigzape/orca-pods/releases)
 ![Node](https://img.shields.io/badge/node-%E2%89%A518-339933.svg)
 ![Platforms](https://img.shields.io/badge/platform-macOS%20%7C%20Windows%20%7C%20Linux-lightgrey.svg)
 
 </div>
 
-You can only hand work to agents when you can trust the result. Orca Pods adds that trust to Orca's
-built-in orchestration in two ways:
+You can only leave agents alone with your project when you can trust what they hand back. Orca Pods is
+built for that, on top of Orca's own orchestration:
 
-1. **Every change is checked, as much as it needs.** One agent builds it and tries it out. Unless the change
+1. **It conducts your skills.** Superpowers, Matt Pocock's skills, Addy Osmani's agent-skills, pstack, UI UX
+   Pro Max, the unslop skills and any other pack you install stay yours. For each step of the work (brief,
+   plan, tests, build, review, UI, cleanup) pods picks the skills that fit, and the ones your project names
+   come first. It installs none by itself. [How it compares](#how-it-compares)
+2. **Every change is checked, as much as it needs.** One agent builds it and tries it out. Unless the change
    is light, another, ideally from a different **model family**, then tries to break it, using your project's
-   own checks.
-2. **Learns from its mistakes.** Repeated slips and your corrections become lint rules, types,
-   tests or scripts. When only a written rule will do, it stays only if a before/after test shows
-   it helps.
+   own checks. Nothing reaches you as done on a claim alone.
+3. **It keeps going while you sleep.** An agent that runs out of quota, signs out or crashes hands its
+   unfinished work to the next. If the lead itself stops, or Orca restarts, Orca starts a new lead that picks
+   the run up where it was.
+4. **It learns from its mistakes.** Repeated slips and your corrections become lint rules, types, tests or
+   scripts, the way Lauren Tan's principles say. When only a written rule will do, it stays only if a
+   before/after test shows it helps.
 
 Most work takes two agents at most. A bigger team joins for work that can be split up, or for critical
 changes. The model and effort are chosen per task, and the work goes on when an agent is missing, logged
@@ -93,6 +100,7 @@ Got an error? See [Typed the wrong command?](#typed-the-wrong-command)
 - [Configuration](#configuration)
 - [What installation changes](#what-installation-changes)
 - [Troubleshooting](#troubleshooting)
+- [How it compares](#how-it-compares)
 - [Limitations](#limitations)
 - [Working with other agents and skills](#working-with-other-agents-and-skills)
 - [Updating and uninstalling](#updating-and-uninstalling)
@@ -483,6 +491,10 @@ your Orca version. Pods is a policy layer on top of it:
 | Effort per task, model tiers | – | ✅ |
 | Verification recipe, feature map, guardrails, gardening, retro | – | ✅ |
 | Fallback when an agent or family is missing | – | ✅ |
+| A worker that stops: retry the same task, stop after three failed starts, flag a lost worker | ✅ owns it | names the cause, and picks who continues |
+| An agent out of quota | – (the lead names the agent) | ✅ reads Orca's quota and skips it until it resets |
+| The lead stops, or Orca restarts | keeps its records; a new lead can take the run over (`run-use`) | ✅ keep going starts that new lead |
+| Which skills each step uses | – | ✅ |
 
 Ask for a plain split or hand-off and Orca's skill works on its own. For project work, the
 pods coordinator loads Orca's guide first, then runs the pods pipeline through it. If the two disagree on *how* to run a command, Orca's guide wins.
@@ -615,7 +627,11 @@ family each runs, and which ones Orca has enabled. It then fills each role from 
 - **Nothing starts over.** The next agent gets the unfinished work, what was done, why it stopped and what
   is left. The checker must differ from everyone who worked on it.
 - **Work from other models or tools** is welcome: pods checks an existing branch before it builds on it.
-- **The lead agent can run out too.** Start a chat with any other agent in the same worktree and type
+- **The lead can run out too.** Above light work, the lead turns on **keep going**: an Orca automation that
+  looks every 15 minutes. When nothing in the run has moved for 20 minutes and no agent of it is working
+  (the lead ran out of quota, or Orca restarted), it starts the best lead that still has quota, and that lead
+  resumes from `.pods/RUN.md`. It takes over at most five times, and the lead removes it when the run ends.
+  You can always resume by hand: start a chat with any agent in the same worktree and type
   "Use orca-pods. Resume from .pods/RUN.md".
 - **After an update,** a run that is already going keeps its finished work and uses the new rules from
   its next step.
@@ -780,6 +796,35 @@ Every modified file is backed up first as `<file>.bak-orca-pods-<timestamp>`.
 | `orca-pods` isn't found, or a command does something unexpected | See [Typed the wrong command?](#typed-the-wrong-command) |
 | Skill not found | Run the `npx skills add` command again, then the doctor, and restart the session |
 
+## How it compares
+
+The most used projects in this space, as of December 18, 2026. Stars are from GitHub. Each ✅ is something
+that project's own README describes; – means its README doesn't describe it, not that it can't be done.
+
+| Project | Stars | What it is | Runs other packs' skills | Another model checks the work | Separate agents work in parallel | Goes on after a quota limit | Published benchmark |
+|---|---|---|---|---|---|---|---|
+| [mattpocock/skills](https://github.com/mattpocock/skills) | 351K | single skills for real engineering | – | – | – | – | – |
+| [obra/superpowers](https://github.com/obra/superpowers) | 340K | a full method: brainstorm, plan, TDD, review | – | – | subagents in one session | – | – |
+| [ui-ux-pro-max-skill](https://github.com/nextlevelbuilder/ui-ux-pro-max-skill) | 165K | design knowledge for UI work | – | – | – | – | – |
+| [garrytan/gstack](https://github.com/garrytan/gstack) | 145K | roles as slash commands: review, QA, ship | – | – | – | – | ✅ review panel: 78.9% of planted bugs vs 42.2% |
+| [addyosmani/agent-skills](https://github.com/addyosmani/agent-skills) | 126K | skills for each stage of the lifecycle | – | – (fresh-context review) | – | – | – |
+| [BMAD-METHOD](https://github.com/bmad-code-org/BMAD-METHOD) | 57K | an agile method with personas | – | – | – | – | – |
+| [oh-my-claudecode](https://github.com/Yeachan-Heo/oh-my-claudecode) | 41K | teams of agents for Claude Code | – | – | ✅ with Codex and Gemini | ✅ waits for the reset | – |
+| [compound-engineering](https://github.com/EveryInc/compound-engineering-plugin) | 26K | plan, work, review, and keep the lessons | – | ✅ optional cross-model work | – | – | – |
+| [pstack](https://github.com/cursor/plugins/tree/main/pstack) (Lauren Tan) | 8K (mirror) | principles and playbooks, routed by `/poteto-mode` | its own skills | – | – | – (resume by hand) | – |
+| **Orca Pods** | new | conducts all of the above, in Orca | ✅ any installed pack | ✅ always, from another family | ✅ Orca workers, any agent | ✅ the next agent goes on; a new lead takes over | ✅ [hidden checks](#benchmarks), losses included |
+
+**What this means:**
+
+- **Pods doesn't replace these; it runs them.** Install the packs you like. Pods picks from them for each
+  step, and a checker from another model family judges the result. The others mostly route only their own
+  skills, and most run on one model.
+- **Where pods is ahead:** an independent checker on every change above light, a hand-off to the next agent
+  when one runs out, a lead that takes over by itself, and benchmarks that also report where pods loses.
+- **Where pods is behind:** it needs Orca, few people use it yet, and in [our benchmarks](#benchmarks) one
+  good agent alone is still faster and cheaper on small tasks. gstack has a published benchmark with a bigger
+  measured win.
+
 ## Limitations
 
 - Orca's orchestration is still evolving. Pods takes every command from Orca's
@@ -800,7 +845,8 @@ to its global rules file, if it has one). Add its Orca agent ID and model family
 tables in `skills/orca-pods/SKILL.md`, and to `skills/orca-pods/kit/bin/agents.mjs` if you want setup
 and the doctor to handle it.
 
-**Other skill packs** (for example superpowers or mattpocock-skills) stay installed and active:
+**Other skill packs** (superpowers, mattpocock skills, addyosmani agent-skills, pstack, UI UX Pro Max, unslop
+and others) stay installed and active, and pods conducts them:
 
 - The **coordinator** may use them freely, especially brainstorming and grilling during the brief.
 - **Workers** get up to two matching ones named in their task (see [Finding your skills](#finding-your-skills))

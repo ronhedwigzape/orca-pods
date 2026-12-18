@@ -16,6 +16,9 @@
 //   node crew.mjs handoff --item A1 [--worktree <path>] [--base <sha>]      the next worker's TAKEOVER
 //   node crew.mjs status                                   where the run stands; also to resume it
 //   node crew.mjs back   --agent codex                     it works again (signed in, quota added)
+//   node crew.mjs keep-going on|off                        an Orca automation that starts a new lead when this
+//                        run goes quiet (lead out of quota, Orca restarted); off at the end of the run
+//   node crew.mjs keep-going check                         the automation's precheck: exit 0 = take over now
 //
 // Reasons: quota, rate-limit, auth, model, start, crash, stuck, context, environment, spec, refused.
 // Options: --dir <repo> (default: current folder), --json, --fresh (with start: don't reuse the last look). Data: .pods/crew.json.
@@ -43,6 +46,8 @@ const ORDER = {
   explore: ['antigravity', 'codex', 'claude', 'opencode', 'cursor', 'gemini'], plan: ['claude', 'codex', 'antigravity', 'cursor', 'opencode', 'gemini'],
   critic: ['codex', 'antigravity', 'cursor', 'opencode', 'claude', 'gemini'], tests: ['claude', 'antigravity', 'cursor', 'opencode', 'codex', 'gemini'],
   build: ['codex', 'claude', 'antigravity', 'cursor', 'opencode', 'gemini'],
+  // Leads that finished the benchmarks first; Codex didn't finish as lead, so it comes last.
+  lead: ['claude', 'antigravity', 'cursor', 'opencode', 'codex', 'gemini'],
 };
 const same = (v) => [v, v, v, v];
 // Order, then tier/effort for light, normal, serious and critical work. Start with the least that can do the
@@ -53,6 +58,7 @@ const ROLES = {
   'test-writer': ['tests', ['fast/low', 'fast/medium', 'fast/medium', 'strong/high']], implementer: ['build', ['cheap/low', 'fast/medium', 'strong/medium', 'strong/high']],
   verifier: ['plan', ['fast/low', 'fast/medium', 'strong/high', 'strong/high']], judge: ['plan', ['fast/low', 'fast/medium', 'strong/medium', 'strong/high']],
   'verification-smith': ['plan', same('strong/medium')], 'guardrail-smith': ['build', same('strong/medium')],
+  lead: ['lead', same('strong/high')],
 };
 // Paths where a small diff can still do real harm.
 const SENSITIVE = /(^|[/_.-])(auth|authn|authz|oauth|authentication|authorization|login|signin|session|password|passwd|secret|credential|token|permission|role|payment|billing|checkout|invoice|migration|crypto)s?([/_.-]|$)|^\.github\/workflows\/|(^|\/)(dockerfile|\.env)/i;
@@ -189,7 +195,7 @@ function pick(d, id, role, gravity, recheck = false) {
 const launch = (p) => `${p.agent} (${p.family}, ${p.tier}): --agent ${p.agent}${p.model ? ` --model ${p.model}` : ''}${p.effort ? ` --effort ${p.effort}` : ''}${p.model && p.effort ? '' : `  [state EFFORT: ${p.depth} in the spec]`}`;
 function nobody(d, p) {
   const times = [...Object.entries(d.quota).filter(([a, q]) => d.agents[a] && q.until > NOW).map(([a, q]) => [a, q.until]), ...d.out.filter((o) => o.until && !o.item).map((o) => [o.agent, o.until])].sort((a, b) => a[1] - b[1]);
-  return `NOBODY can do this now${p.weaker ? ', except models too weak for critical work' : ''}. Commit what is done, update RUN.md, and tell the user.${times.length ? ` First back: ${times[0][0]}, ${clock(times[0][1])}.` : ''} They can sign in, add quota, or wait, then type "Use orca-pods. Resume from .pods/RUN.md".`;
+  return `NOBODY can do this now${p.weaker ? ', except models too weak for critical work' : ''}. Commit what is done, update RUN.md, and tell the user.${times.length ? ` First back: ${times[0][0]}, ${clock(times[0][1])}.` : ''} They can sign in, add quota, or wait, then type "Use orca-pods. Resume from .pods/RUN.md".${d.keepGoing?.id ? ' Keep going is on, so the run goes on by itself once an agent has quota again.' : ''}`;
 }
 function printPick(d, id, role, gravity) {
   const p = pick(d, id, role, gravity);
@@ -205,6 +211,22 @@ const maker = (d) => {
   const family = known?.family || (model && familyOf(model) !== 'unknown' ? familyOf(model) : d.agents[agent]?.family || familyOf(agent));
   return { agent, model, family, tier: known?.tier || (model ? tierOf(model) : null) };
 };
+// Keep going: a run counts as quiet when nothing in it moved for this long and no agent of it is working.
+const QUIET = Number(process.env.ORCA_PODS_QUIET_MINUTES) || 20;
+const TAKEOVER = 'Use orca-pods. Keep going: the lead of the pods run in this project stopped (out of quota, or Orca restarted), and you take over as lead. With a .pods/RUN.md, run `orca orchestration run-use --id <the Orca run ID in it>` first, then follow team.md "Resuming a run". Without one it was a fast-lane run: `crew.mjs status`, `git log` and .pods/fast show where it stands. Never ask the user what RUN.md already answers; questions only the user can answer go in the report.';
+function quietFor() {
+  let last = 0; const add = (t) => { if (Number.isFinite(t) && t > last) last = t; };
+  for (const f of ['RUN.md', 'crew.json', 'PLAN.md']) { try { add(fs.statSync(path.join(PODS, f)).mtimeMs); } catch { /* not there */ } }
+  add(Number(git(REPO, 'log', '-1', '--all', '--format=%ct')) * 1000);
+  let ws = []; try {
+    const raw = process.env.ORCA_PODS_PS ? fs.readFileSync(process.env.ORCA_PODS_PS, 'utf8') : runTool(ORCA, ['worktree', 'ps', '--json'], { encoding: 'utf8', timeout: 30000 }).stdout;
+    ws = JSON.parse(raw).result?.worktrees || [];
+  } catch { return 0; } // Orca isn't answering: don't start anyone
+  const real = (p) => { try { return fs.realpathSync(p); } catch { return p; } };
+  const home = ws.find((w) => real(w.path) === real(REPO)); const mine = ws.filter((w) => w === home || (home && w.parentWorktreeId === home.worktreeId));
+  for (const w of mine) { add(w.lastActivityAt); if ((w.agents || []).some((a) => a.state && !['done', 'idle'].includes(a.state))) return 0; }
+  return last ? (NOW - last) / MIN : 0;
+}
 function summary(d) {
   const out = [`Agents (max ${d.limits.parallel} at once, ${d.limits.revise} revise rounds):`];
   for (const [name, a] of Object.entries(d.agents)) {
@@ -355,6 +377,39 @@ const commands = {
     const d = load(); if (JSON_OUT) { say(d); end(d); } say(summary(d)); say('Items:');
     for (const [id, it] of Object.entries(d.items)) say(`- ${id} (${it.gravity || 'not rated'}): ${it.work.map((w) => `${w.role} ${w.agent}${w.unfinished ? ' (unfinished)' : ''}`).join(', ') || 'nothing done yet'}${it.revisions ? `; ${it.revisions} revise rounds` : ''}${it.failures.length ? `; failed: ${it.failures.map((f) => `${f.agent} ${f.reason}`).join(', ')}` : ''}`);
     if (!Object.keys(d.items).length) say('- none yet'); end(d);
+  },
+  'keep-going'() {
+    const d = load(); const kg = d.keepGoing; const sub = args[0];
+    const orca = (...a) => { const r = runTool(ORCA, a, { encoding: 'utf8', timeout: 60000 }); try { return { ok: r.status === 0, j: JSON.parse(r.stdout) } } catch { return { ok: r.status === 0, j: {}, text: `${r.stdout || ''}${r.stderr || ''}`.trim() }; } };
+    const argsFor = (p) => ['--provider', p.agent, ...(p.model ? [`--extra-agent-args=--model ${p.model}${p.effort ? ` --effort ${p.effort}` : ''}`] : [])];
+    if (sub === 'off') {
+      if (kg?.id) orca('automations', 'remove', '--id', kg.id, '--json');
+      delete d.keepGoing; say(kg?.id ? 'Keep going is off: its automation is removed.' : 'Keep going was off.'); end(d);
+    }
+    const lead = pick(d, '(lead)', 'lead', 'serious');
+    if (sub === 'on') {
+      if (kg?.id) { say(`Keep going is already on (${kg.id}).`); end(d); }
+      if (lead.nobody) { say('Keep going is off: no agent can lead now.'); end(d); }
+      const precheck = [process.execPath, fileURLToPath(import.meta.url), 'keep-going', 'check', '--dir', REPO].map((x) => JSON.stringify(x)).join(' ');
+      const r = orca('automations', 'create', '--name', `pods keep going: ${path.basename(REPO)}`, '--trigger', '*/15 * * * *', '--workspace', `path:${REPO}`,
+        ...argsFor(lead), '--precheck', precheck, '--precheck-timeout', '300', '--fresh-session', '--prompt', TAKEOVER, '--json');
+      const id = r.j?.result?.automation?.id || r.j?.result?.id || r.j?.id;
+      if (!r.ok || !id) { say(`Keep going is off: Orca couldn't create the automation${r.text ? ` (${r.text.split('\n')[0]})` : ''}. Say so in the report.`); end(d); }
+      d.keepGoing = { id, agent: lead.agent, model: lead.model, effort: lead.effort, takeovers: 0, at: NOW };
+      say(`Keep going is on (${id}): if this run goes quiet for ${QUIET} minutes, Orca starts ${lead.agent}${lead.model ? ` ${lead.model}` : ''} as the new lead. Turn it off at the end: crew.mjs keep-going off.`); end(d);
+    }
+    if (sub !== 'check') fail('Use: keep-going on, off or check.');
+    // The precheck. Exit 0 starts the takeover; anything else waits for the next tick.
+    const quiet = quietFor();
+    if (!kg?.id || quiet < QUIET) { say(kg?.id ? `Not quiet: last activity ${Math.round(quiet)} min ago.` : 'Keep going is off.'); end(d, 1); }
+    if (kg.takeovers >= 5) { say('Five takeovers already: waiting for the user.'); end(d, 1); }
+    if (lead.nobody) { say(nobody(d, lead)); end(d, 1); }
+    if (lead.agent !== kg.agent || lead.model !== kg.model) {
+      // The lead it would start is out: switch the automation now, and start on the next tick.
+      if (orca('automations', 'edit', '--id', kg.id, ...argsFor(lead), '--json').ok) Object.assign(kg, { agent: lead.agent, model: lead.model, effort: lead.effort });
+      say(`Switched the next lead to ${lead.agent}${lead.model ? ` ${lead.model}` : ''}.`); end(d, 1);
+    }
+    kg.takeovers++; kg.last = NOW; say(`Quiet for ${Math.round(quiet)} min: ${lead.agent} takes over.`); end(d, 0);
   },
   back() { const d = load({ fresh: true }); const a = need('--agent'); d.out = d.out.filter((o) => o.agent !== a); delete d.quota[a]?.until; say(`${a} is back.`); end(d); },
 };

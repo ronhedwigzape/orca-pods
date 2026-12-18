@@ -16,6 +16,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import { familyOf } from '../skills/orca-pods/kit/bin/agents.mjs';
 
@@ -87,9 +88,21 @@ function prepare(s) {
   git(s.repo, 'init', '-q', '-b', 'main'); git(s.repo, 'add', '-A');
   git(s.repo, '-c', 'user.name=bench', '-c', 'user.email=bench@example.invalid', 'commit', '-q', '-m', 'chore: start');
   addModules(s.t, s.repo);
-  const meta = { arm: s.arm, task: s.t.id, rep: s.rep, model: opt('--model'), base: git(s.repo, 'rev-parse', 'HEAD'), startedAt: new Date().toISOString() };
+  const meta = { arm: s.arm, task: s.t.id, rep: s.rep, model: opt('--model'), base: git(s.repo, 'rev-parse', 'HEAD'), startedAt: new Date().toISOString(), ...versions() };
   write(s.meta, meta);
+  if (meta.orcaGuide) {
+    const before = (fs.existsSync(OUT) ? fs.readdirSync(OUT) : []).map((d) => path.join(OUT, d, 'result.json')).filter((f) => f !== s.meta && fs.existsSync(f)).map(read)
+      .filter((r) => r.orcaGuide).sort((a, b) => Date.parse(a.startedAt) - Date.parse(b.startedAt)).at(-1);
+    if (before && before.orcaGuide !== meta.orcaGuide) console.log(`Orca's orchestration guide changed since the last run (Orca ${before.orca || '?'} → ${meta.orca || '?'}). Check whether pods now repeats or contradicts it.`);
+  }
   return meta;
+}
+// What this run is measured on: pods, Orca and Orca's orchestration guide, which pods builds on.
+function versions() {
+  const out = (cmd, ...a) => { const r = spawnSync(cmd, a, { encoding: 'utf8', timeout: 30000, shell: process.platform === 'win32' }); return r.status === 0 ? r.stdout.trim() : null; };
+  const guide = out(process.platform === 'linux' ? 'orca-ide' : 'orca', 'skills', 'get', 'orchestration', '--full');
+  return { pods: fs.readFileSync(path.join(HERE, '..', 'VERSION'), 'utf8').trim(), orca: out(process.platform === 'linux' ? 'orca-ide' : 'orca', '--version'),
+    orcaGuide: guide ? createHash('sha256').update(guide).digest('hex').slice(0, 12) : null };
 }
 
 // Copies made for grading are deleted at the end: with packages they can take gigabytes.

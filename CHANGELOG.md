@@ -4,6 +4,23 @@ All notable changes to this project are documented here. The format is based on
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project follows
 [Semantic Versioning](https://semver.org/).
 
+## [1.24.0] - 2026-12-18
+
+### Added
+- **Keep going.** Above light work the lead turns on an Orca automation (`crew.mjs keep-going on`). When nothing
+  in the run has moved for 20 minutes and no agent of it is working, because the lead ran out of quota or Orca
+  restarted, it starts the best lead that still has quota, and that lead resumes from `.pods/RUN.md`. If the lead
+  it would start is out too, it switches to the next one first. At most five takeovers; `keep-going off` at the end.
+- Each benchmark run records the pods version, the Orca version and a fingerprint of Orca's orchestration guide,
+  and says when the guide changed since the last run.
+
+### Changed
+- The objective: prompt once, sleep, and wake to finished work. Pods conducts the skill packs you use
+  (superpowers, mattpocock skills, agent-skills, pstack, UI UX Pro Max, unslop, …) step by step. The README,
+  package and GitHub descriptions say so, and a new "How it compares" section compares pods with the most used
+  projects.
+- Removed lines in `team.md` that repeated Orca's orchestration guide (task dependencies, answering questions).
+
 ## [1.23.0] - 2026-12-18
 
 ### Changed
@@ -366,6 +383,7 @@ Lessons from the reports of a real five-item run.
 - First release: coordinator and worker skills, maker–checker pipeline, per-task effort,
   vendor fallback, cross-platform installer with backup and uninstall, and the doctor.
 
+[1.24.0]: https://github.com/ronhedwigzape/orca-pods/releases/tag/v1.24.0
 [1.23.0]: https://github.com/ronhedwigzape/orca-pods/releases/tag/v1.23.0
 [1.22.0]: https://github.com/ronhedwigzape/orca-pods/releases/tag/v1.22.0
 [1.21.0]: https://github.com/ronhedwigzape/orca-pods/releases/tag/v1.21.0
