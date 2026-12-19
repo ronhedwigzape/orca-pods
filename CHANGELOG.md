@@ -4,6 +4,21 @@ All notable changes to this project are documented here. The format is based on
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project follows
 [Semantic Versioning](https://semver.org/).
 
+## [1.27.0] - 2026-12-19
+
+### Added
+- `crew.mjs merge` runs the whole test suite before it merges, and refuses while it fails. It finds the suite
+  in `--full-tests "<cmd>"`, a `FULL:` line in `.pods/VERIFY.md`, or the project's own files (the package
+  test script, Cargo, Go, Make, pytest, Composer). Only the user's words in `--user-approved` merge past a
+  failing suite. With no suite, it says so, so that the user is told nothing ran the rest of the project.
+- `crew.mjs check --scope "<folders and files>"`: every file the work changes outside its scope is listed
+  for the checker, and a change to another feature that the criteria don't need is REVISE. Light work that
+  strays outside its scope gets a checker. New test files don't count.
+- Every checker also gets the whole suite to run once: a test that passed at the start and fails now is REVISE.
+
+### Changed
+- Workers run the whole suite once before they finish, and the team lane's specs carry a SCOPE line.
+
 ## [1.26.2] - 2026-12-19
 
 ### Fixed
@@ -442,6 +457,7 @@ Lessons from the reports of a real five-item run.
 - First release: coordinator and worker skills, maker–checker pipeline, per-task effort,
   vendor fallback, cross-platform installer with backup and uninstall, and the doctor.
 
+[1.27.0]: https://github.com/ronhedwigzape/orca-pods/releases/tag/v1.27.0
 [1.26.2]: https://github.com/ronhedwigzape/orca-pods/releases/tag/v1.26.2
 [1.26.1]: https://github.com/ronhedwigzape/orca-pods/releases/tag/v1.26.1
 [1.26.0]: https://github.com/ronhedwigzape/orca-pods/releases/tag/v1.26.0

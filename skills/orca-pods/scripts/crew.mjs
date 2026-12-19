@@ -5,7 +5,7 @@
 //   node crew.mjs start                                    once per run, on its branch: who is available
 //   node crew.mjs check  --item A1 --gravity normal --base <sha> --agent claude --model <id>
 //                        --tests "npm test -- cart" --criteria "…" [--since <sha>] [--project "<rules>"]
-//                        [--tests-changed "<why>"] [--user-approved "<what the user said>"]
+//                        [--scope "src/cart, lib/*.ts"] [--tests-changed "<why>"] [--user-approved "<what the user said>"]
 //                        you built it yourself: picks the checker and writes its task, ready to start
 //   node crew.mjs pick   --item A1 --role implementer --gravity serious
 //   node crew.mjs done   --item A1 --role implementer --agent codex --model <id>
@@ -14,9 +14,9 @@
 //                        [--until <ISO time or minutes>] [--note "<what happened>"] [--unfinished]
 //   node crew.mjs claim  --item A1 --role implementer [--worktree <path>] [--base <sha>] [--spec <path>]
 //                        hand a failed/unfinished item to the best agent with available tokens
-//   node crew.mjs merge  [--into <branch>] [--branch <pods/...>] [--keep-branch]
-//                        when all items are tested and verified, merge pods/<slug> into the repo's
-//                        default/production branch and delete the merged pods/<slug> branch
+//   node crew.mjs merge  [--into <branch>] [--branch <pods/...>] [--keep-branch] [--full-tests "<cmd>"]
+//                        when all items are verified and the whole test suite passes, merge pods/<slug> into
+//                        the repo's default/production branch and delete the merged pods/<slug> branch
 //   node crew.mjs adopt  --item A1 [--range A..B | --by <agent or model>]   work that pods didn't do
 //   node crew.mjs handoff --item A1 [--worktree <path>] [--base <sha>]      the next worker's TAKEOVER
 //   node crew.mjs status                                   where the run stands; also to resume it
@@ -308,6 +308,34 @@ function handoffLines(id, it, wt, base) {
   return out;
 }
 
+// The command that runs the whole project's tests: --full-tests, a `FULL:` line in .pods/VERIFY.md, or the project's own files.
+function fullSuite() {
+  const given = (opt('--full-tests') || '').trim(); if (given && !given.startsWith('--')) return given;
+  const read = (f) => { try { return fs.readFileSync(path.join(REPO, f), 'utf8'); } catch { return ''; } };
+  const line = read('.pods/VERIFY.md').match(/^FULL:\s*`?([^`\n]+?)`?\s*$/m); if (line) return line[1];
+  const is = (f) => fs.existsSync(path.join(REPO, f));
+  let pkg = {}; try { pkg = JSON.parse(read('package.json') || '{}'); } catch {}
+  const script = pkg.scripts?.test; if (script && !/no test specified/.test(script)) return is('pnpm-lock.yaml') ? 'pnpm test' : is('yarn.lock') ? 'yarn test' : is('bun.lockb') || is('bun.lock') ? 'bun run test' : 'npm test';
+  if (is('Cargo.toml')) return 'cargo test';
+  if (is('go.mod')) return 'go test ./...';
+  if (/^test:/m.test(read('Makefile'))) return 'make test';
+  if (is('pytest.ini') || /\[tool\.pytest/.test(read('pyproject.toml')) || (is('pyproject.toml') || is('setup.py')) && (is('tests') || is('test'))) return 'python -m pytest';
+  if (is('composer.json') && JSON.parse(read('composer.json') || '{}').scripts?.test) return 'composer test';
+  return '';
+}
+function runSuite(cmd) {
+  const r = spawnSync(cmd, { cwd: REPO, shell: true, encoding: 'utf8', maxBuffer: 1e8, timeout: 45 * MIN, env: { ...process.env, CI: '1' } });
+  const out = `${r.stdout || ''}${r.stderr || ''}`.trimEnd().split('\n');
+  return { ok: r.status === 0, tail: out.slice(-30).join('\n'), why: r.error ? r.error.message : r.signal ? `stopped by ${r.signal}` : `exit code ${r.status}` };
+}
+// Files this work changed outside the paths it was given (`src/cart, lib/*.ts`). New test files never count.
+function outOfScope(range, scope) {
+  const parts = scope.split(',').map((s) => s.trim().replace(/^\.\//, '')).filter(Boolean); if (!parts.length) return [];
+  const rx = parts.map((p) => new RegExp(`^${p.replace(/[.+^${}()|[\]\\]/g, '\\$&').replace(/\*\*\/?/g, '\0').replace(/\*/g, '[^/]*').replace(/\?/g, '[^/]').replace(/\0/g, '.*')}(/|$)`));
+  const lines = git(REPO, '-c', 'core.quotePath=false', 'diff', '--name-status', '--no-renames', range).split('\n').filter(Boolean).map((l) => l.split('\t'));
+  return lines.filter(([s, f]) => f && !f.startsWith('.pods/') && !(s === 'A' && TEST_FILE.test(f)) && !rx.some((r) => r.test(f))).map(([s, f]) => `${f}${s === 'D' ? ' (deleted)' : ''}`);
+}
+
 function branchExists(name) { return Boolean(name && gitRun(REPO, 'show-ref', '--verify', '--quiet', `refs/heads/${name}`).ok); }
 function defaultBranch(d) {
   const given = opt('--into');
@@ -359,8 +387,10 @@ const commands = {
     const why = [said, note && !said.includes(note) && note].filter(Boolean).join(' ');
     if (rewritten.length && !why) fail(`This work changes or removes tests that were there before it:\n${listed(rewritten)}Put them back, and fix the code so that they pass. Only if the user's request makes one wrong, run this again with --tests-changed "<test: the words of the request that make it wrong>", and tell the user at the end.`);
     it.oldTests = gone.map(key); it.testsWhy = why || undefined;
+    const scope = given('--scope'); if (scope) it.scope = scope; const stray = it.scope ? outOfScope(`${base}..${head}`, it.scope) : [];
+    const full = fullSuite();
     if (g === 'light') {
-      const more = notLight([`${base}..${head}`]);
+      const more = stray.length ? { gravity: 'normal', why: `it changes files outside its scope (${stray.slice(0, 3).join(', ')})` } : notLight([`${base}..${head}`]);
       if (!more) { it.selfChecked = true; say(`${id}: light, so no second agent. Finish if the project's checks pass and you used the change yourself; otherwise fix that first. Tell the user: "checked by tests, not by a second agent"${rewritten.length ? `, and which original tests you changed and why: ${rewritten.join(', ')}` : ''}.`); end(d); }
       g = it.gravity = more.gravity; say(`Rated ${g}, not light: ${more.why}.`);
     }
@@ -380,6 +410,8 @@ const commands = {
       ...(slopLines.length ? [...slopLines, ''] : []),
       ...(hasCodeSkill ? [] : ['Judge the diff against principles.md in the orca-pods-worker skill too: a clear breach is REVISE.', '']),
       since ? `This is a re-check. Look at: git diff ${since}..${head}. Are the findings in the previous report (.pods/fast/${id}-report${it.checks > 2 ? `-r${it.checks - 1}` : ''}.md) really fixed, and did the fixes break anything that worked? Only those two${rewritten.length ? ', and the original tests below,' : ''} can block now. Anything else you notice goes under MINOR.` : `Look at: git diff ${base}..${head}`,
+      '', stray.length ? `OUT OF SCOPE: this work may change only ${it.scope}, but it also changes:\n${stray.map((f) => `- ${f}`).join('\n')}\nFor each, ask whether the criteria need it. A change to another feature that they don't need is REVISE: undo it.` : `Every changed file must serve the criteria${it.scope ? ` (scope: ${it.scope})` : ''}. A change to another feature that they don't need is REVISE: undo it.`,
+      full ? `FULL SUITE: ${full}. Run it once, at the end. A test that fails here and passes at ${base.slice(0, 12)} means this work broke something else: REVISE.` : 'FULL SUITE: none found. Run the checks for the code that calls what changed.',
       ...(rewritten.length ? ['', `ORIGINAL TESTS CHANGED: ${rewritten.join(', ')}`, `The maker says: ${why}`, `Judge this first, and don't take the maker's word for it. Compare: git diff ${base}..${head} -- <file>. What the old test proved must still work for the user, unless the criteria clearly ask for the opposite. A test that was only moved, or that checks the same thing in a new way, is fine. Anything else is REVISE, also when the new behavior fixes another finding.`, 'Do not ask for a fix that would break what an original test proves. If a finding cannot be fixed without that, put it under UNPROVEN as a question for the user.', ''] : []),
       since ? '' : depth[g], since ? '' : 'If behavior changed and one command gets you there (a page, request or CLI, or what .pods/VERIFY.md says), also use it the way a user would.',
       'Do not start simulators, emulators, devices or app builds, unless .pods/VERIFY.md gives the command. Trying the app there is not your job, whatever the project says about releases: write it down as not run.', 'Start with the diff. Open other files only to settle a question, and do several reads or commands in one step. Stop when the criteria and these attempts are settled.',
@@ -469,7 +501,14 @@ const commands = {
         else if (!fastItemAccepted(id, it)) blockers.push(`${id} has no ACCEPT verdict yet`);
       }
     }
-    if (blockers.length) fail(`Refusing to merge ${branch} into ${target} until all checks and verdicts pass:\n${blockers.map((b) => `- ${b}`).join('\n')}`, 3);
+    const full = fullSuite(); const allowed = (opt('--user-approved') || '').trim();
+    if (full && !blockers.length) {
+      const head = git(REPO, 'rev-parse', '--short', 'HEAD'); const r = runSuite(full);
+      d.fullSuite = { cmd: full, head, ok: r.ok, at: NOW };
+      if (!r.ok && !allowed) blockers.push(`The whole test suite fails on ${branch} (${full}, ${r.why}). Fix what broke, without touching the tests that were there before. Only if the user says to merge anyway, run this again with --user-approved "<what the user said>". Last lines:\n${r.tail}`);
+      else if (!r.ok) d.fullSuite.approved = allowed;
+    } else if (!full) d.fullSuite = { cmd: null, at: NOW };
+    if (blockers.length) { save(d); fail(`Refusing to merge ${branch} into ${target} until all checks and verdicts pass:\n${blockers.map((b) => `- ${b}`).join('\n')}`, 3); }
     const sw = gitRun(REPO, 'checkout', target);
     if (!sw.ok) fail(`Could not switch to ${target}: ${sw.err}`);
     const mg = gitRun(REPO, 'merge', '--no-ff', branch, '-m', `Merge ${branch} into ${target}`);
@@ -479,9 +518,9 @@ const commands = {
     }
     const sha = git(REPO, 'rev-parse', '--short', 'HEAD');
     const del = has('--keep-branch') ? { ok: false } : gitRun(REPO, 'branch', '-d', branch);
-    d.branch = target; d.merged = { from: branch, into: target, sha, deleted: del.ok, at: NOW };
+    d.branch = target; d.merged = { from: branch, into: target, sha, deleted: del.ok, fullSuite: d.fullSuite, at: NOW };
     if (JSON_OUT) say(d.merged);
-    else say(`Merged ${branch} into ${target} (${sha})${del.ok ? ` and deleted ${branch}` : ''}. (Not pushed to remote.)`);
+    else say(`Merged ${branch} into ${target} (${sha})${del.ok ? ` and deleted ${branch}` : ''}. ${full ? `Whole test suite: ${d.fullSuite.ok ? 'passed' : `FAILED, merged because the user said: ${allowed}`} (${full}).` : 'No whole test suite found: tell the user nothing ran the rest of the project.'} (Not pushed to remote.)`);
     end(d, 0);
   },
   adopt() {

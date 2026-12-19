@@ -2,7 +2,7 @@
 name: orca-pods
 description: Build software in Orca with a checked team of agents. Use inside Orca when the user's prompt asks to change a project in a way that deserves planning or an independent check - build or add a feature, fix a bug that isn't a tiny edit, refactor, migrate, anything touching auth, payments, data or releases - or asks to clean up the codebase, set up checks, or learn from past runs. The user does not need to say "pods", a mode or an objective; read them from the prompt. Also use for "orca-pods", "pods", "/orca-pods". Not for questions, explanations, tiny edits, a plain hand-off or "split this across agents" (Orca's orchestration skill), prompts naming another skill, "no pods", or a task spec headed [ORCA-PODS] (that is orca-pods-worker).
 ---
-<!-- orca-pods-version: 1.26.2 -->
+<!-- orca-pods-version: 1.27.0 -->
 
 # Orca Pods — Coordinator
 
@@ -117,9 +117,11 @@ You build it yourself, because you already know what the user wants.
    a time, so that each can be undone alone.
 4. **Check.** One command records you as the maker, picks the checker and writes its task:
    `node scripts/crew.mjs check --dir <repo> --item <id> --gravity <gravity> --base <BASE> --agent <you>
-   --model <yours> --tests "<command, if there is one>" --criteria "<what must be true, and what must not change>"`
-   and `--project "<review steps or skills the project's instructions require>"` when there are any.
-   It reads the diff. Light work needs no second agent, so it says you can finish; if the diff is bigger or
+   --model <yours> --tests "<command, if there is one>" --criteria "<what must be true, and what must not change>"
+   --scope "<the folders and files this work may change>"` and `--project "<review steps or skills the project's instructions require>"` when there are any.
+   It reads the diff, and lists for the checker every file changed outside the scope: a change to another
+   feature that the criteria don't need is REVISE. Change only what the task needs, so that what worked keeps working. It also gives the checker the
+   whole test suite to run once. Light work needs no second agent, so it says you can finish; if the diff is bigger or
    touches something sensitive, it rates it higher and picks a checker. The user asked for a check? Rate it
    normal. Then load Orca's guide (`orca skills get orchestration`), run the `worker-start` line it printed,
    and end your turn: Orca wakes you. Started as one command, with no next turn? Wait with `check --wait`, as
@@ -128,7 +130,9 @@ You build it yourself, because you already know what the user wants.
 5. **Act on the verdict** in its report. ACCEPT → finish. REVISE → `crew.mjs revise --item <id>`; fix it
    yourself, commit, then run `check` again with `--since <the commit that was checked>`, so that it looks
    only at the fixes. A finding you can't fix without changing an original test stays open: tell the user. MINOR findings don't need a round: list them at the end. A checker that fails or stops → `team.md` "When a worker fails".
-6. **Finish**: `crew.mjs keep-going off`. Once verified (an ACCEPT verdict, or light work with passing checks and no open blockers), run `node scripts/crew.mjs merge --dir <repo>` to merge `pods/<slug>` into the repo's default/production branch (`main`, `master`, or `origin/HEAD`) and delete the merged `pods/<slug>` branch (never pushes to remote without asking). Merge only through that command: if it refuses, leave `pods/<slug>` unmerged and give its reasons in your report. Then send a short message: what the user can now do, the merged commit and target branch, who checked it and the
+6. **Finish**: `crew.mjs keep-going off`. Once verified (an ACCEPT verdict, or light work with passing checks and no open blockers), run `node scripts/crew.mjs merge --dir <repo>` to merge `pods/<slug>` into the repo's default/production branch (`main`, `master`, or `origin/HEAD`) and delete the merged `pods/<slug>` branch (never pushes to remote without asking). It runs the whole
+   test suite first (`--full-tests "<cmd>"`, a `FULL:` line in `.pods/VERIFY.md`, or the project's own test
+   script) and refuses while it fails. Merge only through that command: if it refuses, leave `pods/<slug>` unmerged and give its reasons in your report. Then send a short message: what the user can now do, the merged commit and target branch, who checked it and the
    deciding evidence, original tests you changed and why, what nobody could run, open risks, and older bugs found. No RUN.md and no report page.
    Log a cause the checker found, or a correction from the user, when it could happen again (`learning.md`).
    Nothing in the project runs the app for agents? Offer `setup` once: it pays back in every later run.

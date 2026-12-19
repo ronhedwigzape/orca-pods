@@ -40,7 +40,7 @@ skill's folder, always with `--dir <repo>`:
 | the checker said REVISE or REJECT | `revise --item <id>` → the next implementer, or "ask the user" |
 | a worker failed or stopped | `failed --item … --role … --agent … --model … --reason <reason>` → marks it out, refreshes live quota, picks who has tokens |
 | claim a failed/unfinished item | `claim --item <id> --role <role> [--worktree <path>] [--base <sha>] [--spec <path>]` → writes takeover spec + `worker-start` for the best agent with tokens |
-| all items verified, ready to finish | `merge [--into <branch>] [--keep-branch]` → verifies all checks/verdicts, merges `pods/<slug>` into the repo's default/production branch, and deletes `pods/<slug>` |
+| all items verified, ready to finish | `merge [--into <branch>] [--keep-branch] [--full-tests "<cmd>"]` → verifies all checks/verdicts, runs the whole test suite, merges `pods/<slug>` into the repo's default/production branch, and deletes `pods/<slug>` |
 | the work came from outside this run | `adopt --item <id> --range <A..B>` → who should check it |
 | an agent that was out works again | `back --agent <agent>` |
 
@@ -116,6 +116,8 @@ It searches every skill on this machine and in the project, for all agents.
   the comments, lint suppressions, AI tells and UI files the item adds, routed to the best installed skills
   for the project (`pstack`, `ui-ux-pro-max`, `impeccable`, `unslop`, etc.). When no installed principles
   skill matches, workers fall back to `principles.md` in the orca-pods-worker skill.
+- **Every spec** names the item's scope: the folders and files it may change. The verifier lists each
+  changed file outside it; one that the criteria don't need is REVISE.
 
 ## 3. Integration (you own git)
 

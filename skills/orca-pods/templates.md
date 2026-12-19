@@ -13,7 +13,8 @@ local prompts. One task, in scope, this session only. You may use your own subag
 Write REPORT (first line RESULT: or VERDICT:, last section SLIPS:), then worker_done exactly once, even
 on failure: three sentences at most, plus --report-path. REVISE and REJECT are --outcome succeeded.
 REPORT: .pods/reports/<item-id>-<role>[-<a|b>][-r<round>].md
-TESTS: <command for this item's tests only; the full suite runs once, at the end>
+TESTS: <command for this item's tests only; the whole suite runs at the check and before the merge>
+SCOPE: <the folders and files this item may change; nothing else>
 Read: .pods/VERIFY.md <and only the files this worker needs: its PLAN.md section, 2–3 exemplars>
 RULES: <lines for this role from .pods/RULES.md>
 PROJECT: <this worker's rows from the project pipeline: steps, commands, limits, commit format>
@@ -75,10 +76,11 @@ RESULT: DONE | BLOCKED — commands run plus output summary.
 ```
 <header>
 Item <id>. Criteria are the source of truth: <paste>. Range: git diff <start-sha>..HEAD
-1. Run the .pods/VERIFY.md checks for this item (not the full test suite, unless told to), plus any runtime check for changed behavior.
+1. Run the .pods/VERIFY.md checks for this item, plus any runtime check for changed behavior. Then run the
+   whole test suite once (the FULL line in VERIFY.md): a test that passes at <start-sha> and fails now is REVISE.
 2. Read every line of the diff: criteria met; tests real (not tautological, not
    weakened); root cause fixed; skills on SKILLS (or principles.md when none is listed) kept; boundaries respected;
-   no side effects outside scope; nothing allowed or shown that the plan doesn't name; no test
+   no file changed outside SCOPE that the criteria don't need (list each one; it is REVISE); nothing allowed or shown that the plan doesn't name; no test
    expectation reversed without the plan saying so.
    <the output of scripts/slop.mjs for this range, pasted by the coordinator>: settle every line.
 3. Add a missing test or verify script if needed. Don't fix the implementation.
@@ -104,7 +106,7 @@ results for both, and what's worth porting from the loser.
 <header>
 Give agents hands and eyes for this repo. Write .pods/VERIFY.md (deterministic
 pass/fail commands: typecheck, lint, tests, and one runtime check suited to the app
-type), scripts/verify/* (each exits non-zero on failure), and .pods/FEATURES.md
+type, plus a line `FULL: <one command that runs the whole test suite>`), scripts/verify/* (each exits non-zero on failure), and .pods/FEATURES.md
 (for each feature: its names, how to reach it, shortcuts, a stable selector or command, its folder). Run all of it. RESULT: DONE — the files
 plus a pass/fail table.
 ```

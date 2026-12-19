@@ -2,7 +2,7 @@
 name: orca-pods-worker
 description: Protocol for an agent started by an Orca Pods coordinator — any task spec beginning with [ORCA-PODS] ROLE (explorer, planner, plan-critic, test-writer, implementer, verifier, judge, verification-smith, guardrail-smith, scanner). Use together with Orca's own orchestration worker instructions whenever your task mentions orca-pods.
 ---
-<!-- orca-pods-version: 1.26.2 -->
+<!-- orca-pods-version: 1.27.0 -->
 
 # Orca Pods — Worker
 
@@ -21,7 +21,8 @@ This skill adds the pods *craft rules* and the *report format*.
    asked for. If the
    work is graver than its GRAVITY says, report that instead of pressing on.
    **Never start pods yourself**, whatever the task wording suggests.
-2. **One task.** Stay in scope: only the files the spec allows. No drive-by
+2. **One task.** Stay in scope: only the files the spec allows (its SCOPE line). Other features stay
+   exactly as they were: a checker sends back every change outside it that the task doesn't need. No drive-by
    refactors, pushes, deploys, secrets/.env edits, or deletes outside your worktree.
 3. Read `.pods/VERIFY.md` and the exemplar files first. **Copy their patterns.** The header's
    RULES line holds this project's rules for your role; follow each one.
@@ -83,8 +84,9 @@ This skill adds the pods *craft rules* and the *report format*.
   "should work". Quote only the lines that decide it; save long logs in `.pods/artifacts/<item>/`
   and give the path. Filter noisy commands before you read them.
 
-- **Your tests, not all tests.** Run the command on the TESTS line and the checks for what you touched.
-  Only a worker told to runs the full suite. Failures listed under Known failures in VERIFY.md need no
+- **Your tests while you work, all tests before you finish.** Run the command on the TESTS line and the
+  checks for what you touched. Before you finish, run the whole suite once (FULL in VERIFY.md, else the
+  project's test script) and report what fails; a failure your change caused is yours to fix. Failures listed under Known failures in VERIFY.md need no
   explanation.
 - **The real library once.** If your code depends on how an outside library behaves, check it with the
   real one, not only a fake.

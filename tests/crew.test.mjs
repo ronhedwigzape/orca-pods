@@ -405,3 +405,70 @@ test('a run saved by 1.26.0 loses the empty lead item that blocked merging', () 
   const c = crew(); c.run('status'); const d = c.data(); d.items['(lead)'] = { work: [], revisions: 0, failures: [] }; c.write(d);
   c.run('status'); assert.equal(c.data().items['(lead)'], undefined);
 });
+
+test('merge: the whole test suite must pass, and a failing one blocks until the user says otherwise', () => {
+  const c = crew();
+  c.git('branch', '-m', 'main');
+  c.run('start');
+  c.git('switch', '-q', '-c', 'pods/suite-1');
+  const base = c.git('rev-parse', 'HEAD');
+  fs.writeFileSync(path.join(c.dir, 'package.json'), JSON.stringify({ scripts: { test: 'node -e "process.exit(require(\'fs\').existsSync(\'broken\') ? 1 : 0)"' } }));
+  fs.writeFileSync(path.join(c.dir, 'broken'), 'another feature broke\n');
+  c.git('add', '-A'); c.git('commit', '-qm', 'feat: suite');
+  c.run('check', '--item', 'S1', '--gravity', 'normal', '--base', base, '--agent', 'claude', '--model', 'claude-fable-5', '--criteria', 'works');
+  fs.writeFileSync(path.join(c.dir, '.pods/fast/S1-report.md'), 'VERDICT: ACCEPT\n');
+  const denied = c.run('merge');
+  assert.equal(denied.code, 3);
+  assert.match(denied.err, /whole test suite fails on pods\/suite-1 \(npm test/);
+  assert.equal(c.git('branch', '--show-current'), 'pods/suite-1');
+  assert.equal(c.data().fullSuite.ok, false);
+  const approved = c.run('merge', '--user-approved', 'merge it, that test is flaky');
+  assert.equal(approved.code, 0, approved.err);
+  assert.match(approved.out, /FAILED, merged because the user said: merge it, that test is flaky/);
+});
+
+test('merge: runs the suite it finds, or the one given, and says when there is none', () => {
+  const c = crew();
+  c.git('branch', '-m', 'main');
+  c.run('start');
+  c.git('switch', '-q', '-c', 'pods/suite-2');
+  const base = c.git('rev-parse', 'HEAD');
+  fs.writeFileSync(path.join(c.dir, 'b.txt'), 'b');
+  c.git('add', '-A'); c.git('commit', '-qm', 'feat: b');
+  c.run('check', '--item', 'S2', '--gravity', 'normal', '--base', base, '--agent', 'claude', '--model', 'claude-fable-5', '--criteria', 'works');
+  fs.writeFileSync(path.join(c.dir, '.pods/fast/S2-report.md'), 'VERDICT: ACCEPT\n');
+  assert.equal(c.run('merge', '--full-tests', 'node -e "process.exit(1)"').code, 3);
+  const ok = c.run('merge', '--full-tests', 'node -e "process.exit(0)"');
+  assert.equal(ok.code, 0, ok.err);
+  assert.match(ok.out, /Whole test suite: passed \(node -e/);
+  assert.equal(c.data().merged.fullSuite.ok, true);
+
+  const n = crew(); n.git('branch', '-m', 'main'); n.run('start'); n.git('switch', '-q', '-c', 'pods/none');
+  const nb = n.git('rev-parse', 'HEAD'); fs.writeFileSync(path.join(n.dir, 'c.txt'), 'c'); n.git('add', '-A'); n.git('commit', '-qm', 'feat: c');
+  n.run('check', '--item', 'N', '--gravity', 'normal', '--base', nb, '--agent', 'claude', '--model', 'claude-fable-5', '--criteria', 'works');
+  fs.writeFileSync(path.join(n.dir, '.pods/fast/N-report.md'), 'VERDICT: ACCEPT\n');
+  assert.match(n.run('merge').out, /No whole test suite found: tell the user/);
+});
+
+test('check: files outside the scope go to the checker, and light work outside its scope gets a checker', () => {
+  const c = crew(); c.run('start');
+  const base = c.git('rev-parse', 'HEAD');
+  fs.mkdirSync(path.join(c.dir, 'src/cart'), { recursive: true }); fs.mkdirSync(path.join(c.dir, 'src/auth'), { recursive: true }); fs.mkdirSync(path.join(c.dir, 'tests'), { recursive: true });
+  fs.writeFileSync(path.join(c.dir, 'src/cart/total.js'), 'export const total = 1;\n');
+  fs.writeFileSync(path.join(c.dir, 'src/auth/login.js'), 'export const login = 1;\n');
+  fs.writeFileSync(path.join(c.dir, 'tests/total.test.js'), 'test\n');
+  fs.writeFileSync(path.join(c.dir, 'package.json'), JSON.stringify({ scripts: { test: 'node --test' } }));
+  c.git('add', '-A'); c.git('commit', '-qm', 'feat: total');
+  const r = c.run('check', '--item', 'C1', '--gravity', 'light', '--base', base, '--agent', 'claude', '--model', 'claude-fable-5', '--criteria', 'total works', '--scope', 'src/cart, package.json');
+  assert.equal(r.code, 0, r.err);
+  assert.match(r.out, /Rated normal, not light: it changes files outside its scope \(src\/auth\/login\.js\)/);
+  const spec = fs.readFileSync(path.join(c.dir, '.pods/fast/C1-check.md'), 'utf8');
+  assert.match(spec, /OUT OF SCOPE: this work may change only src\/cart, package\.json, but it also changes:\n- src\/auth\/login\.js\n/);
+  assert.doesNotMatch(spec, /- tests\/total\.test\.js/);
+  assert.match(spec, /FULL SUITE: npm test\. Run it once, at the end\./);
+  c.git('rm', '-q', 'src/auth/login.js'); c.git('commit', '-qm', 'fix: undo auth');
+  const since = c.git('rev-parse', 'HEAD~1');
+  c.run('check', '--item', 'C1', '--base', base, '--since', since, '--agent', 'claude', '--model', 'claude-fable-5', '--criteria', 'total works');
+  const again = fs.readFileSync(path.join(c.dir, '.pods/fast/C1-check-r2.md'), 'utf8');
+  assert.match(again, /Every changed file must serve the criteria \(scope: src\/cart, package\.json\)/);
+});

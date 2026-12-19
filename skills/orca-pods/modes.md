@@ -42,8 +42,8 @@ Work that fits one session goes through the fast lane (`SKILL.md` §4). For the 
    **Never merge tests that still fail** into `pods/<slug>`: every other worker would have to sort
    through them.
    **Settle risks before the verifier starts** (`team.md` §4).
-7. **Final check.** Run the full test suite yourself, once, after the last merge; workers run only the tests
-   for their item. Add a final verifier for `git diff BASE..HEAD` (a family that built none of it) only when
+7. **Final check.** Run the whole test suite yourself, once, after the last merge; `crew.mjs merge` runs it
+   again and refuses while it fails. Add a final verifier for `git diff BASE..HEAD` (a family that built none of it) only when
    items touch the same files or data, or one is critical. It looks at where they meet, not at every item again.
 8. **Learn** (`practices.md` §5) → **Report**.
 
