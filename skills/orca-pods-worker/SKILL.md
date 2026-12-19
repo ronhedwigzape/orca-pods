@@ -2,7 +2,7 @@
 name: orca-pods-worker
 description: Protocol for an agent started by an Orca Pods coordinator — any task spec beginning with [ORCA-PODS] ROLE (explorer, planner, plan-critic, test-writer, implementer, verifier, judge, verification-smith, guardrail-smith, scanner). Use together with Orca's own orchestration worker instructions whenever your task mentions orca-pods.
 ---
-<!-- orca-pods-version: 1.27.0 -->
+<!-- orca-pods-version: 1.28.0 -->
 
 # Orca Pods — Worker
 
@@ -24,7 +24,10 @@ This skill adds the pods *craft rules* and the *report format*.
 2. **One task.** Stay in scope: only the files the spec allows (its SCOPE line). Other features stay
    exactly as they were: a checker sends back every change outside it that the task doesn't need. No drive-by
    refactors, pushes, deploys, secrets/.env edits, or deletes outside your worktree.
-3. Read `.pods/VERIFY.md` and the exemplar files first. **Copy their patterns.** The header's
+3. **Read every file on the INSTRUCTIONS line first**: the project's AGENTS.md, CLAUDE.md, the nested ones
+   and the docs they point to. Their rules bind you as much as the spec; a nearer file wins over one higher
+   up. Where one disagrees with the spec, ask with `orca orchestration ask`. A checker sends back any breach.
+   Then read `.pods/VERIFY.md` and the exemplar files. **Copy their patterns.** The header's
    RULES line holds this project's rules for your role; follow each one.
    The PROJECT line holds this project's required steps for you: do each one and prove it in your
    report, or say why it doesn't apply.

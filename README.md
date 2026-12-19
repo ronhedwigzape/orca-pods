@@ -6,7 +6,7 @@
 
 [![skills.sh](https://skills.sh/b/ronhedwigzape/orca-pods)](https://skills.sh/ronhedwigzape/orca-pods)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
-[![Version](https://img.shields.io/badge/version-1.27.0-green.svg)](https://github.com/ronhedwigzape/orca-pods/releases)
+[![Version](https://img.shields.io/badge/version-1.28.0-green.svg)](https://github.com/ronhedwigzape/orca-pods/releases)
 ![Node](https://img.shields.io/badge/node-%E2%89%A518-339933.svg)
 ![Platforms](https://img.shields.io/badge/platform-macOS%20%7C%20Windows%20%7C%20Linux-lightgrey.svg)
 
@@ -681,6 +681,7 @@ Lauren Tan (pstack, and the GrokBot team's 11,000 PRs a month):
 | One-way vs two-way doors | only reversible, machine-checkable changes are accepted on a verifier's verdict |
 | Settle access first | a table of who may do what, approved by you before its tests are written; a reported risk must be fixed, checked or brought to you |
 | Keep noise away from workers | unfinished tests stay on their own branch |
+| The project's rules come first | every worker and checker gets the project's `AGENTS.md`, `CLAUDE.md`, the nested ones above the files it touches, and the docs they link; breaking one of their rules is sent back like a broken requirement |
 | Touch only what the task needs | each check lists every file changed outside the task's scope; a change to another feature that the task doesn't need is sent back |
 | The whole project's tests, every time | the checker runs the whole test suite, and `crew.mjs merge` runs it again and refuses to merge while it fails |
 | Test with the real thing | code that depends on an outside library is checked with that library, not only a fake |

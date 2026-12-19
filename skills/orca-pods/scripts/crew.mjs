@@ -36,7 +36,7 @@ import { fileURLToPath } from 'node:url';
 import { freeSpace, gb, GB, RESERVE, room } from './disk.mjs';
 import { ORCA, runTool, familyOf, tierOf } from '../kit/bin/agents.mjs';
 import { forChecker } from './slop.mjs';
-import { skillsForDiff } from './skills.mjs';
+import { skillsForDiff, rulesFor } from './skills.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const [command, ...args] = process.argv.slice(2);
@@ -389,9 +389,11 @@ const commands = {
     it.oldTests = gone.map(key); it.testsWhy = why || undefined;
     const scope = given('--scope'); if (scope) it.scope = scope; const stray = it.scope ? outOfScope(`${base}..${head}`, it.scope) : [];
     const full = fullSuite();
+    const touched = git(REPO, '-c', 'core.quotePath=false', 'diff', '--name-only', `${base}..${head}`).split('\n').filter((f) => f && !f.startsWith('.pods/'));
+    const rules = rulesFor(REPO, touched); const ruleList = rules.map((r) => `- ${r.path}${r.via ? ` (from ${r.via})` : ''}`).join('\n');
     if (g === 'light') {
       const more = stray.length ? { gravity: 'normal', why: `it changes files outside its scope (${stray.slice(0, 3).join(', ')})` } : notLight([`${base}..${head}`]);
-      if (!more) { it.selfChecked = true; say(`${id}: light, so no second agent. Finish if the project's checks pass and you used the change yourself; otherwise fix that first. Tell the user: "checked by tests, not by a second agent"${rewritten.length ? `, and which original tests you changed and why: ${rewritten.join(', ')}` : ''}.`); end(d); }
+      if (!more) { it.selfChecked = true; say(`${id}: light, so no second agent. Finish if the project's checks pass, the diff keeps every rule in the project's instruction files${rules.length ? `:\n${ruleList}\n` : ' '}and you used the change yourself; otherwise fix that first. Tell the user: "checked by tests, not by a second agent"${rewritten.length ? `, and which original tests you changed and why: ${rewritten.join(', ')}` : ''}.`); end(d); }
       g = it.gravity = more.gravity; say(`Rated ${g}, not light: ${more.why}.`);
     }
     const w = maker(d); if (!it.work.some((x) => x.role === 'implementer' && x.agent === w.agent && x.model === w.model)) it.work.push({ role: 'implementer', ...w, lead: true, at: NOW });
@@ -407,6 +409,8 @@ const commands = {
     const text = [`[ORCA-PODS] ROLE: verifier  ITEM: ${id}  GRAVITY: ${g}  EFFORT: ${p.depth}  DOOR: ${g === 'critical' ? 'one-way' : 'two-way'}`,
       'Use the orca-pods-worker skill. One task, in scope, this session only. Change no product code: you may add tests and your report.', `REPORT: ${report}`, `TESTS: ${tests}`, ...(project && !project.startsWith('--') ? [`PROJECT: ${project}`] : []), ...(matched.skills.length ? ['SKILLS:', ...matched.skills.map((s) => `- ${s.name}: ${s.path}`)] : []), '',
       'Criteria, which are the source of truth:', criteria, '',
+      ...(rules.length ? ['PROJECT RULES: the instruction files that bind this diff. They count as much as the criteria. Read each one before you judge; a nearer file wins over one higher up:', ruleList,
+        'A change that breaks one of their rules is REVISE: quote the rule with its file:line. Where a rule and the criteria disagree, say so under UNPROVEN, as a question for the user.', ''] : []),
       ...(slopLines.length ? [...slopLines, ''] : []),
       ...(hasCodeSkill ? [] : ['Judge the diff against principles.md in the orca-pods-worker skill too: a clear breach is REVISE.', '']),
       since ? `This is a re-check. Look at: git diff ${since}..${head}. Are the findings in the previous report (.pods/fast/${id}-report${it.checks > 2 ? `-r${it.checks - 1}` : ''}.md) really fixed, and did the fixes break anything that worked? Only those two${rewritten.length ? ', and the original tests below,' : ''} can block now. Anything else you notice goes under MINOR.` : `Look at: git diff ${base}..${head}`,

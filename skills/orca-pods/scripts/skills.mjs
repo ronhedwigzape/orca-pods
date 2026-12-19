@@ -6,6 +6,7 @@
 //   node skills.mjs find --range <base>..<head> [--role verifier] [--limit 4]
 //   node skills.mjs log --name <skill> --run <id> --item <id> --helped yes|no
 //   node skills.mjs path --name <skill>
+//   node skills.mjs rules [--range <base>..<head> | --files a,b]   the project's instruction files that bind that work
 //
 // Options: --dir <repo> (default: current folder), --home <folder>, --json. Data: .pods/skills.json.
 import fs from 'node:fs';
@@ -99,7 +100,33 @@ function instructions(repo) {
       return own.test(e.name) || /^(\.github\/copilot-instructions\.md|(\.github\/|docs\/)?CONTRIBUTING\.md|\.cursorrules|\.cursor\/rules\/.+\.mdc?)$/i.test(p) ? [p] : [];
     });
   };
-  return walk('', 4).sort((a, b) => a.split('/').length - b.split('/').length || a.localeCompare(b));
+  return walk('', 6).sort((a, b) => a.split('/').length - b.split('/').length || a.localeCompare(b));
+}
+// The project's instruction files that bind work on `files`: the global ones, each AGENTS.md (CLAUDE.md, GEMINI.md)
+// in a folder above a changed file, and the docs they point to (links, @imports, `paths`), two levels deep
+// (the second only from docs that hold rules). Changelogs, licenses and code are context, not rules, so they are left out.
+// Nearest last, so that a nearer file reads as the one that wins.
+const RULE_DOC = /(^|\/)(docs?|\.github|\.cursor)\/|conventions?|guidelines?|style|standards?|rules?|architecture|contributing|testing/i;
+export function rulesFor(dir, files = []) {
+  const repo = path.resolve(dir); const own = /^(AGENTS|CLAUDE|GEMINI)(\.local)?\.md$/i;
+  const applies = (p) => { const d = path.posix.dirname(p); return !own.test(path.posix.basename(p)) || d === '.' || !files.length || files.some((f) => f.startsWith(`${d}/`)); };
+  const out = new Map(instructions(repo).filter(applies).map((p) => [p, { path: p }]));
+  const inRepo = (rel) => { const abs = path.resolve(repo, rel); if (!abs.startsWith(repo + path.sep)) return null; const r = path.relative(repo, abs).split(path.sep).join('/');
+    if (/(^|\/)(node_modules|\.git|\.pods)\//.test(r) || !/\.(md|mdc|mdx|txt|rst)$/i.test(r) || /(^|\/)(CHANGELOG|LICENSE|CHANGES|HISTORY)[^/]*$/i.test(r)) return null; try { const st = fs.statSync(abs); return st.isFile() && st.size < 300000 ? r : null; } catch { return null; } };
+  let wave = [...out.keys()];
+  for (let depth = 0; depth < 2 && wave.length; depth++) {
+    const next = [];
+    for (const from of depth ? wave.filter((f) => RULE_DOC.test(f)) : wave) {
+      let text = ''; try { text = fs.readFileSync(path.join(repo, from), 'utf8'); } catch { continue; }
+      const refs = [...text.matchAll(/\]\(\s*<?([^)\s>#]+)/g), ...text.matchAll(/(?:^|\s)@([\w./-]+\.\w+)/gm), ...text.matchAll(/`([\w./-]+\/[\w.-]+\.\w+|[\w.-]+\.(?:md|mdc|txt))`/g)].map((m) => m[1]).filter((r) => !/^[a-z]+:/i.test(r));
+      for (const ref of refs) {
+        const hit = inRepo(path.join(path.dirname(from), ref)) || inRepo(ref);
+        if (hit && !out.has(hit) && !files.includes(hit)) { out.set(hit, { path: hit, via: from }); next.push(hit); }
+      }
+    }
+    wave = next;
+  }
+  return [...out.values()];
 }
 function namedIn(name, files) {
   const n = name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
@@ -209,6 +236,11 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
       if (range && !forText) return skillsForDiff(REPO, range, { home: HOME, role: role || 'verifier', limit: Number(opt('--limit')) || 4 });
       return findSkills({ dir: REPO, home: HOME, query: forText, role, limit: Number(opt('--limit')) || 8, manual: args.includes('--manual') });
     },
+    rules() {
+      const range = opt('--range'); const list = opt('--files');
+      const files = range ? git(REPO, '-c', 'core.quotePath=false', 'diff', '--name-only', range).split('\n').filter(Boolean) : list && !list.startsWith('--') ? list.split(',').map((f) => f.trim()).filter(Boolean) : [];
+      return rulesFor(REPO, files);
+    },
     log() {
       const helped = need('--helped'); if (!['yes', 'no'].includes(helped)) fail('--helped is yes or no.');
       const d = history(REPO, { forWriting: true, onError: fail }); const name = need('--name');
@@ -219,10 +251,11 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
     },
   };
 
-  if (!Object.hasOwn(commands, command || '')) fail('Use find, path or log. See the top of this file.');
+  if (!Object.hasOwn(commands, command || '')) fail('Use find, rules, path or log. See the top of this file.');
   const out = commands[command]();
   if (args.includes('--json')) console.log(JSON.stringify(out));
   else if (command === 'path') console.log(out);
+  else if (command === 'rules') console.log(out.length ? out.map((r) => `- ${r.path}${r.via ? ` (from ${r.via})` : ''}`).join('\n') : 'No project instruction files.');
   else if (command === 'find' && out.categories) {
     const short = (t, n) => (t.length > n ? `${t.slice(0, n - 3)}...` : t); const home = (p) => p.replace(HOME, '~');
     console.log(out.skills.length ? out.skills.map((s) => `- ${s.name} (${s.category}): ${short(s.description, 110)}\n  ${home(s.path)}`).join('\n') : 'No matching skills installed.');

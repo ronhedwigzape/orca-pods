@@ -2,7 +2,7 @@
 name: orca-pods
 description: Build software in Orca with a checked team of agents. Use inside Orca when the user's prompt asks to change a project in a way that deserves planning or an independent check - build or add a feature, fix a bug that isn't a tiny edit, refactor, migrate, anything touching auth, payments, data or releases - or asks to clean up the codebase, set up checks, or learn from past runs. The user does not need to say "pods", a mode or an objective; read them from the prompt. Also use for "orca-pods", "pods", "/orca-pods". Not for questions, explanations, tiny edits, a plain hand-off or "split this across agents" (Orca's orchestration skill), prompts naming another skill, "no pods", or a task spec headed [ORCA-PODS] (that is orca-pods-worker).
 ---
-<!-- orca-pods-version: 1.27.0 -->
+<!-- orca-pods-version: 1.28.0 -->
 
 # Orca Pods — Coordinator
 
@@ -90,8 +90,11 @@ You build it yourself, because you already know what the user wants.
 
 1. **Start**, in one step: `node scripts/check-update.mjs` (if it prints a line, mention it at the end, not
    now), `node scripts/crew.mjs start --dir <repo>`, `node scripts/skills.mjs find --dir <repo> --for "<stack
-   and task>"`, `git status`, and the files you need. Read each instruction file it lists that covers what you
-   touch, nested `AGENTS.md` files too, and the skills it says the project names for your stage. Uncommitted changes
+   and task>"`, `node scripts/skills.mjs rules --dir <repo> --files "<what you will touch>"`, `git status`, and
+   the files you need. **Read every file `rules` lists**: the project's `AGENTS.md` and `CLAUDE.md`, the nested ones
+   above what you touch, and the docs they point to. They bind your work as much as the user's request; a
+   nearer file wins, and where one disagrees with the request, ask the user. Also the skills `find` says the
+   project names for your stage. Uncommitted changes
    that aren't yours? Ask the user what to do with them. Then `git switch -c pods/<slug>` and note the commit
    you start from (`BASE`). The setup notes in §6 apply. Above light, also run
    `node scripts/crew.mjs keep-going on --dir <repo>`: if you stop (quota, Orca restarted), another agent

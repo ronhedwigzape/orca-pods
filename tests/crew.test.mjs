@@ -472,3 +472,27 @@ test('check: files outside the scope go to the checker, and light work outside i
   const again = fs.readFileSync(path.join(c.dir, '.pods/fast/C1-check-r2.md'), 'utf8');
   assert.match(again, /Every changed file must serve the criteria \(scope: src\/cart, package\.json\)/);
 });
+
+test('check: the checker gets the instruction files that bind the diff, and the files they point to', () => {
+  const c = crew(); c.run('start');
+  const base = c.git('rev-parse', 'HEAD');
+  const put = (f, t) => { fs.mkdirSync(path.dirname(path.join(c.dir, f)), { recursive: true }); fs.writeFileSync(path.join(c.dir, f), t); };
+  put('AGENTS.md', 'Read [the conventions](docs/conventions.md) first.\nSee @docs/testing.md too, and https://example.invalid/x.md\n');
+  put('docs/conventions.md', 'Money is integer cents. Details in `docs/money/rounding.md`.\n');
+  put('docs/testing.md', 'Tests sit next to the code.\n');
+  put('docs/money/rounding.md', 'Round half to even.\n');
+  put('src/api/AGENTS.md', 'Every handler validates its input.\n');
+  put('src/web/AGENTS.md', 'Use the design tokens.\n');
+  c.git('add', '-A'); c.git('commit', '-qm', 'docs: rules');
+  const start = c.git('rev-parse', 'HEAD');
+  put('src/api/cart.js', 'export const cart = 1;\n');
+  c.git('add', '-A'); c.git('commit', '-qm', 'feat: cart');
+  const r = c.run('check', '--item', 'R1', '--gravity', 'normal', '--base', start, '--agent', 'claude', '--model', 'claude-fable-5', '--criteria', 'cart works');
+  assert.equal(r.code, 0, r.err);
+  const spec = fs.readFileSync(path.join(c.dir, '.pods/fast/R1-check.md'), 'utf8');
+  assert.match(spec, /PROJECT RULES: the instruction files that bind this diff/);
+  for (const line of ['- AGENTS.md', '- src/api/AGENTS.md', '- docs/conventions.md (from AGENTS.md)', '- docs/testing.md (from AGENTS.md)', '- docs/money/rounding.md (from docs/conventions.md)']) assert.ok(spec.includes(`${line}\n`), line);
+  assert.doesNotMatch(spec, /src\/web\/AGENTS\.md/);
+  assert.match(spec, /breaks one of their rules is REVISE: quote the rule with its file:line/);
+  assert.ok(base);
+});

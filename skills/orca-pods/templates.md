@@ -15,6 +15,7 @@ on failure: three sentences at most, plus --report-path. REVISE and REJECT are -
 REPORT: .pods/reports/<item-id>-<role>[-<a|b>][-r<round>].md
 TESTS: <command for this item's tests only; the whole suite runs at the check and before the merge>
 SCOPE: <the folders and files this item may change; nothing else>
+INSTRUCTIONS: <every file `skills.mjs rules` lists for the scope: AGENTS.md, CLAUDE.md, nested ones, docs they link>
 Read: .pods/VERIFY.md <and only the files this worker needs: its PLAN.md section, 2–3 exemplars>
 RULES: <lines for this role from .pods/RULES.md>
 PROJECT: <this worker's rows from the project pipeline: steps, commands, limits, commit format>
@@ -80,6 +81,7 @@ Item <id>. Criteria are the source of truth: <paste>. Range: git diff <start-sha
    whole test suite once (the FULL line in VERIFY.md): a test that passes at <start-sha> and fails now is REVISE.
 2. Read every line of the diff: criteria met; tests real (not tautological, not
    weakened); root cause fixed; skills on SKILLS (or principles.md when none is listed) kept; boundaries respected;
+   every rule in the INSTRUCTIONS files kept (a breach is REVISE: quote the rule with file:line);
    no file changed outside SCOPE that the criteria don't need (list each one; it is REVISE); nothing allowed or shown that the plan doesn't name; no test
    expectation reversed without the plan saying so.
    <the output of scripts/slop.mjs for this range, pasted by the coordinator>: settle every line.

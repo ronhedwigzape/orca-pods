@@ -4,6 +4,21 @@ All notable changes to this project are documented here. The format is based on
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project follows
 [Semantic Versioning](https://semver.org/).
 
+## [1.28.0] - 2026-12-19
+
+### Added
+- `skills.mjs rules [--files a,b | --range A..B]` lists the project's instruction files that bind that work:
+  the root `AGENTS.md`, `CLAUDE.md`, `GEMINI.md` and other global ones, each nested one in a folder above a
+  touched file, and the docs they point to (links, `@imports`, `paths`). Changelogs, licenses and code are
+  left out. Nested files are found up to six folders down.
+- `crew.mjs check` gives the checker those files as PROJECT RULES: breaking one is REVISE, with the rule
+  quoted at file:line, and a rule that disagrees with the criteria becomes a question for the user. Light
+  work is told to keep them too.
+
+### Changed
+- The lead reads every file `rules` lists before it starts. Team specs carry an INSTRUCTIONS line, and
+  workers read every file on it first, with a nearer file winning and a conflict with the spec asked about.
+
 ## [1.27.0] - 2026-12-19
 
 ### Added
@@ -457,6 +472,7 @@ Lessons from the reports of a real five-item run.
 - First release: coordinator and worker skills, maker–checker pipeline, per-task effort,
   vendor fallback, cross-platform installer with backup and uninstall, and the doctor.
 
+[1.28.0]: https://github.com/ronhedwigzape/orca-pods/releases/tag/v1.28.0
 [1.27.0]: https://github.com/ronhedwigzape/orca-pods/releases/tag/v1.27.0
 [1.26.2]: https://github.com/ronhedwigzape/orca-pods/releases/tag/v1.26.2
 [1.26.1]: https://github.com/ronhedwigzape/orca-pods/releases/tag/v1.26.1
