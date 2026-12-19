@@ -573,3 +573,27 @@ test('failed: quota takes the whole agent out, so a Cursor plan limit on GPT doe
   assert.equal(next.agent, 'antigravity', JSON.stringify(next));
   assert.ok(c.data().out.some((o) => o.agent === 'cursor' && !o.family && o.reason === 'quota'));
 });
+
+test('keep going ends with its run: a merge removes it, and so does a tick after the folder is gone', { skip: process.platform !== 'darwin' ? 'uses a stand-in for orca' : false }, () => {
+  const bin = fs.mkdtempSync(path.join(os.tmpdir(), 'pods-orca-')); const calls = path.join(bin, 'calls.txt');
+  const list = path.join(bin, 'list.json');
+  fs.writeFileSync(path.join(bin, 'orca'), `#!/bin/sh\necho "$*" >> "${calls}"\nif [ "$2" = create ]; then echo '{"result":{"automation":{"id":"auto-1"}}}'; elif [ "$2" = list ]; then cat "${list}"; else echo '{}'; fi\n`, { mode: 0o755 });
+  const c = crew({ env: { PATH: `${bin}:${process.env.PATH}`, ORCA_PODS_PS: path.join(bin, 'none.json') } });
+  c.git('branch', '-m', 'main'); c.run('start'); c.git('switch', '-q', '-c', 'pods/x'); const base = c.git('rev-parse', 'HEAD');
+  assert.match(c.run('keep-going', 'on').out, /Keep going is on \(auto-1\)/);
+  fs.writeFileSync(path.join(c.dir, 'b.js'), 'export const b = 1;\n'); c.git('add', 'b.js'); c.git('commit', '-qm', 'feat: b');
+  assert.equal(c.run('check', '--item', 'B1', '--gravity', 'normal', '--base', base, '--agent', 'claude', '--model', 'claude-fable-5', '--criteria', 'b is 1').code, 0);
+  fs.writeFileSync(path.join(c.dir, '.pods/fast/B1-report.md'), 'VERDICT: ACCEPT\nAll checks passed.\n');
+  const m = c.run('merge'); assert.equal(m.code, 0, m.out + m.err);
+  assert.match(m.out, /Keep going is off/); assert.match(fs.readFileSync(calls, 'utf8'), /automations remove --id auto-1/);
+  assert.equal(c.data().keepGoing, undefined);
+
+  const gone = path.join(os.tmpdir(), 'pods-moved-away');
+  fs.writeFileSync(list, JSON.stringify({ ok: true, result: { automations: [
+    { id: 'auto-old', name: 'pods keep going: x', precheck: `"node" "crew.mjs" "keep-going" "check" "--dir" "${gone}"` },
+    { id: 'auto-other', name: 'pods keep going: y', precheck: `"--dir" "/somewhere/else"` }] } }));
+  const r = spawnSync(process.execPath, [path.join(SCRIPTS, 'crew.mjs'), 'keep-going', 'check', '--dir', gone], { encoding: 'utf8', env: { ...process.env, PATH: `${bin}:${process.env.PATH}` } });
+  assert.equal(r.status, 1); assert.match(r.stdout, /folder is gone: keep going removed itself/);
+  const sent = fs.readFileSync(calls, 'utf8'); assert.match(sent, /automations remove --id auto-old/); assert.doesNotMatch(sent, /auto-other/);
+  assert.ok(!fs.existsSync(gone));
+});

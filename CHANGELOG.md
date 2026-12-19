@@ -4,6 +4,16 @@ All notable changes to this project are documented here. The format is based on
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project follows
 [Semantic Versioning](https://semver.org/).
 
+## [1.32.3] - 2026-12-19
+
+### Fixed
+- **Keep going ends with its run.** `crew.mjs merge` removes the run's keep-going automation, a tick after the
+  merge removes it too, and a tick whose project folder is gone (moved or deleted) removes itself. Before, a run
+  the lead ended without `keep-going off` left an automation firing every 2 minutes.
+
+### Changed
+- Benchmarks: the 1.31.0 runs have every test detail, each hidden check by run, and every checker tried.
+
 ## [1.32.2] - 2026-12-19
 
 ### Fixed
@@ -550,6 +560,7 @@ Lessons from the reports of a real five-item run.
 - First release: coordinator and worker skills, maker–checker pipeline, per-task effort,
   vendor fallback, cross-platform installer with backup and uninstall, and the doctor.
 
+[1.32.3]: https://github.com/ronhedwigzape/orca-pods/releases/tag/v1.32.3
 [1.32.2]: https://github.com/ronhedwigzape/orca-pods/releases/tag/v1.32.2
 [1.32.1]: https://github.com/ronhedwigzape/orca-pods/releases/tag/v1.32.1
 [1.32.0]: https://github.com/ronhedwigzape/orca-pods/releases/tag/v1.32.0

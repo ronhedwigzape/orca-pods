@@ -255,6 +255,18 @@ const ROLE_OF = { check: 'verifier', implementer: 'implementer', verifier: 'veri
 function orcaJson(...a) {
   try { const r = runTool(ORCA, [...a, '--json'], { encoding: 'utf8', timeout: 30000 }); const j = JSON.parse(r.stdout); return j.ok === false ? null : j.result ?? j; } catch { return null; }
 }
+// Keep going ends with its run: after a merge, or when the project folder is gone (moved or deleted).
+function dropKeepGoing(d) {
+  if (!d.keepGoing?.id) return false;
+  const r = runTool(ORCA, ['automations', 'remove', '--id', d.keepGoing.id, '--json'], { encoding: 'utf8', timeout: 60000 });
+  if (r.status !== 0) return false; delete d.keepGoing; return true;
+}
+function dropOrphanKeepGoing() {
+  const list = orcaJson('automations', 'list'); const all = list?.automations || (Array.isArray(list) ? list : []);
+  const mine = all.filter((a) => /pods keep going/.test(a.name || '') && JSON.stringify(a).includes(REPO));
+  for (const a of mine) runTool(ORCA, ['automations', 'remove', '--id', a.id, '--json'], { encoding: 'utf8', timeout: 60000 });
+  return mine.length;
+}
 function orcaAgents() {
   try { const raw = process.env.ORCA_PODS_PS ? fs.readFileSync(process.env.ORCA_PODS_PS, 'utf8') : runTool(ORCA, ['worktree', 'ps', '--json'], { encoding: 'utf8', timeout: 30000 }).stdout;
     return (JSON.parse(raw).result?.worktrees || []).flatMap((w) => w.agents || []); } catch { return null; }
@@ -593,8 +605,9 @@ const commands = {
     const sha = git(REPO, 'rev-parse', '--short', 'HEAD');
     const del = has('--keep-branch') ? { ok: false } : gitRun(REPO, 'branch', '-d', branch);
     d.branch = target; d.merged = { from: branch, into: target, sha, deleted: del.ok, fullSuite: d.fullSuite, at: NOW };
+    const stopped = dropKeepGoing(d); if (stopped) d.merged.keepGoingOff = true;
     if (JSON_OUT) say(d.merged);
-    else say(`Merged ${branch} into ${target} (${sha})${del.ok ? ` and deleted ${branch}` : ''}. ${full ? `Whole test suite: ${d.fullSuite.ok ? 'passed' : `FAILED, merged because the user said: ${allowed}`} (${full}).` : 'No whole test suite found: tell the user nothing ran the rest of the project.'} (Not pushed to remote.)`);
+    else say(`Merged ${branch} into ${target} (${sha})${del.ok ? ` and deleted ${branch}` : ''}. ${full ? `Whole test suite: ${d.fullSuite.ok ? 'passed' : `FAILED, merged because the user said: ${allowed}`} (${full}).` : 'No whole test suite found: tell the user nothing ran the rest of the project.'}${stopped ? ' Keep going is off.' : ''} (Not pushed to remote.)`);
     end(d, 0);
   },
   adopt() {
@@ -632,6 +645,7 @@ const commands = {
     const kg = d.keepGoing; if (kg?.id) say(`Keep going: on (${kg.id}, ${kg.agent}${kg.model ? ` ${kg.model}` : ''}, ${kg.takeovers || 0} takeovers)`); end(d);
   },
   'keep-going'() {
+    if (args.includes('check') && !fs.existsSync(FILE)) { const n = dropOrphanKeepGoing(); console.log(n ? `The run's folder is gone: keep going removed itself.` : 'The run\'s folder is gone.'); process.exit(1); }
     const d = load({ freshQuota: true }); const kg = d.keepGoing; const sub = args.find((a) => ['on', 'off', 'check'].includes(a));
     const orca = (...a) => {
       const r = runTool(ORCA, a, { encoding: 'utf8', timeout: 60000 }); let j = {}; try { j = JSON.parse(r.stdout); } catch { /* plain text */ }
@@ -658,6 +672,7 @@ const commands = {
     // The precheck. Exit 0 starts the takeover; anything else waits for the next tick. Stuck workers first.
     for (const t of watchWorkers(d)) say(`Stuck worker ${t}`);
     const quiet = quietFor(d);
+    if (kg?.id && d.merged) { say(dropKeepGoing(d) ? 'The run is merged: keep going removed itself.' : 'The run is merged.'); end(d, 1); }
     if (!kg?.id || quiet < QUIET) { say(kg?.id ? `Not quiet: last activity ${Math.round(quiet)} min ago.` : 'Keep going is off.'); end(d, 1); }
     if (kg.takeovers >= 5) { say('Five takeovers already: waiting for the user.'); end(d, 1); }
     if (lead.nobody) { say(nobody(d, lead)); end(d, 1); }
