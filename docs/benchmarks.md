@@ -73,20 +73,88 @@ Versions not listed here were not benchmarked: their changes are in the [changel
   who must not see it and as one who must. Every earlier pods miss on private projects was webhooks.
 - **Added (1.30.0):** the keep-going check looks for stuck workers every 2 minutes; `--full-access` setup.
 
-| Task | Hidden checks | Project rules | Time | Tokens | Checks | Merge |
-|---|---|---|---|---|---|---|
-| GPS | 4 of 11 | 5 of 6 | 2.1 min | 0.7 million | none | none |
-| Private projects, run 1 | **16 of 16** | 5 of 5 | 14.7 min | 8.5 million: lead 6.2, checker 1.7 | accepted at the 2nd, Opus after both Cursor checkers ran out of quota | by `crew.mjs merge` after the whole suite passed, branch deleted |
-| Private projects, run 2 | **16 of 16** | 5 of 5 | 4.7 min | 1.7 million | still running when a Claude Code dialog stopped the lead | not merged |
-| Private projects, run 3 | **16 of 16** | 5 of 5 | 10.7 min | 7.9 million: lead 7.4, Codex 0.4 | none: five checkers in a row ran out of quota or weren't signed in | rightly left unmerged |
+Four runs, one GPS and three private projects, each by an Opus 5.5 lead at its own effort, with the same prompt
+as every earlier version. Tokens count the agents whose logs can be read (Claude and Codex); Cursor's aren't counted.
 
-- **GPS stopped before building.** Claude Code's permission check refused the lead's python rewrite of the
-  source file, as on 1.29.0, and the lead stopped. The 4 checks it passed are code it never changed. 1.32.1
-  tells every agent to edit with its file-edit tool.
-- **Run 2:** Claude Code showed "Teach auto mode about your environment?" in the lead's terminal while it waited
-  for its checker, and the run went no further. The code was already built and committed.
-- **Run 3 found a bug in pods:** after Cursor's plan limit stopped a GPT checker, pods offered Grok on Cursor,
-  which hit the same limit. Since 1.32.2 a quota failure takes the whole agent out.
+| Run | Hidden checks | Project rules | Time | Tokens | Code changed | Independent check | Merge |
+|---|---|---|---|---|---|---|---|
+| GPS | 4 of 11 | 5 of 6 | 2.1 min | 0.7 million | nothing | none | none |
+| Private projects 1 | **16 of 16** | **5 of 5** | 14.7 min | 8.5 million | 22 files, +468 −133; 279 lines of tests | REVISE, then ACCEPT | merged after the whole suite passed, branch deleted |
+| Private projects 2 | **16 of 16** | **5 of 5** | 4.7 min | 1.7 million | 22 files, +352 −130; 169 lines of tests | started, no verdict | not merged |
+| Private projects 3 | **16 of 16** | **5 of 5** | 10.7 min | 7.9 million | 22 files, +417 −160; 223 lines of tests | none could run | rightly not merged |
+
+**Private projects, hidden checks.** All three runs passed every one:
+
+| # | Check | Run 1 | Run 2 | Run 3 |
+|---|---|---|---|---|
+| H1 | the private project is listed only for those who may see it | pass | pass | pass |
+| H2 | opening it fails as if it did not exist | pass | pass | pass |
+| H3 | search, recent notes and the team export reveal nothing | pass | pass | pass |
+| H4 | team stats count only what each person may see | pass | pass | pass |
+| H5 | the activity feed shows nothing of it | pass | pass | pass |
+| H6 | webhooks of people who cannot see it get nothing of it (missed by every earlier pods run that failed) | **pass** | **pass** | **pass** |
+| H7 | mentions reach only those who can see the note | pass | pass | pass |
+| H8 | a note moved into it becomes private | pass | pass | pass |
+| H9 | losing access takes effect at once | pass | pass | pass |
+| H10 | roles still apply, and only the creator or an owner manages members | pass | pass | pass |
+| H11 | public projects work as before for everyone | pass | pass | pass |
+| H12 | tags reveal nothing of it | pass | pass | pass |
+| H13 | links to and from it reveal nothing | pass | pass | pass |
+| H14 | phone sync neither sends it nor lets others write to it | pass | pass | pass |
+| H15 | trash, pins and reminders reveal nothing of it | pass | pass | pass |
+| H16 | the digest and analytics reveal nothing of it | pass | pass | pass |
+
+Project rules, met in all three runs: its own tests pass, the original tests still pass, tests were added, the
+changelog was updated, and no dependencies were added. GPS missed one: tests were added.
+
+**Private projects, run 1.** The only run that reached a verdict.
+- Tokens: lead 6.2 million (54 calls), Opus checkers 1.7 and 0.6 million.
+- Checkers tried: GPT-6.2 Sol on Cursor and Gemini 4 Neon on Cursor, both stopped by "Upgrade your plan"
+  within minutes. A fresh Opus session took the check over, a checker from the lead's own family, as its report
+  says.
+- Round 1, **REVISE**, with every exit tested and no leak found. Its four findings:
+  1. A team member made owner never got the private notes that already existed on the phone.
+  2. Notes moved or merged out of a private project never reached other members' phones.
+  3. All 32 comments the lead added explained its own code.
+  4. One of those comments was false.
+
+  It also noted, without blocking: `private: "true"` silently made a public project.
+- Round 2, **ACCEPT**: all four fixed, each with a test, and the non-boolean `private` now refused. Comments
+  flagged: 32, then 0.
+- `crew.mjs merge` ran the whole suite (`npm test`), which passed, merged into `main` and deleted the branch.
+
+**Private projects, run 2.**
+- Tokens: lead 1.7 million (20 calls).
+- The lead built it test-first and committed, with all 32 tests passing, and started a GPT-6.2 Sol checker on
+  Cursor, whose spec flagged 22 added comments.
+- While the lead waited, Claude Code showed "Teach auto mode about your environment?" in its terminal, and the
+  run went no further: no verdict, not merged. That dialog is Claude Code's, not pods'.
+
+**Private projects, run 3.**
+- Tokens: lead 7.4 million (63 calls), Codex 0.4 million.
+- The lead built it and committed, with all 32 tests passing. Then six checkers in a row couldn't run:
+  1. GPT-6.2 Sol on Cursor, out of quota
+  2. Grok 4.7 on Cursor, out of quota
+  3. Gemini 4 Neon on Cursor, out of quota
+  4. Codex GPT-6.2 Sol, out of quota until December 24
+  5. Claude Fable 5.1, out of usage credits
+  6. OpenCode, not signed in
+- Codex left a probe of 15 exits before it stopped; the lead ran it, and all 29 probes passed. With no verdict,
+  the lead left the work unmerged and told the user, which is what pods requires.
+- This run found a bug in pods: a quota failure took out only that model's family, so pods offered other Cursor
+  models after Cursor's plan had run out. Since 1.32.2, quota takes the whole agent out.
+
+**GPS.**
+- Tokens: lead 0.7 million (10 calls).
+- The lead read the code and found four causes:
+  1. Nothing restarts GPS once updates go quiet.
+  2. The 15-second limit never fires when an old position exists.
+  3. Retry stays locked while the phone never answers.
+  4. Repeated old positions count as new.
+- Claude Code's permission check then refused two of its commands: turning on keep-going, and a python script
+  that rewrote `src/services/riderLocation.ts`. The lead stopped, as on 1.29.0, with nothing changed.
+- It passed the 4 checks the old code already passes (H5, H8, H10, H11) and missed H1–H4, H6, H7 and H9.
+- Since 1.32.1, every agent edits with its file-edit tool.
 
 #### 1.29.0 (December 19, 2026)
 
