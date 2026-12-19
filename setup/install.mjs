@@ -29,7 +29,7 @@ import { capture, createUi } from '../skills/orca-pods/kit/bin/ui.mjs';
 const KIT = path.dirname(fileURLToPath(import.meta.url));
 const SKILL = path.join(KIT, '..', 'skills', 'orca-pods'); // the copy of the skill that came with this command
 const BIN = path.join(SKILL, 'kit', 'bin');
-const VERSION = '1.32.0';
+const VERSION = '1.32.1';
 const ADD_CMD = 'npx skills add ronhedwigzape/orca-pods -g -y';
 const REMOVE_CMD = 'npx skills remove orca-pods orca-pods-worker -g';
 const args = process.argv.slice(2);

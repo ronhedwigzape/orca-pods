@@ -2,7 +2,7 @@
 name: orca-pods
 description: Build software in Orca with a checked team of agents, for heavy work only. Use inside Orca when the user's prompt asks for a change one agent is likely to get wrong - one rule or feature that must hold across many modules, a bug one agent already failed to fix, a project grown complex over many requests, anything touching auth, payments, data loss or releases - or asks to clean up the codebase, set up checks, or learn from past runs. A change one agent can do well (one feature or area, a clear fix, even a tricky one) goes without pods. The user does not need to say "pods", a mode or an objective; read them from the prompt. Also use for "orca-pods", "pods", "/orca-pods". Not for questions, explanations, tiny edits, a plain hand-off or "split this across agents" (Orca's orchestration skill), prompts naming another skill, "no pods", or a task spec headed [ORCA-PODS] (that is orca-pods-worker).
 ---
-<!-- orca-pods-version: 1.32.0 -->
+<!-- orca-pods-version: 1.32.1 -->
 
 # Orca Pods — Coordinator
 
@@ -164,6 +164,10 @@ A one-way door found on the way → stop and ask, then treat that part as critic
 6. **Guardrails beat prose.** Repeated mistakes become lint, types, tests or scripts (`learning.md`).
 7. **Orca's own guide owns the mechanics:** every command, waiting and recovery. Where it and this skill
    differ on a command, follow Orca.
+8. **Edit files with your file-edit tool**, one readable change at a time, never with a shell script that
+   rewrites them (heredocs, `sed -i`, python). Agents' permission checks refuse such scripts, and in two
+   benchmark runs the lead stopped there. A step a permission check refuses stays refused: go on with the
+   work that doesn't need it (keep-going is optional), and name the refused step in your report.
 
 ## 6. Setup and resuming
 

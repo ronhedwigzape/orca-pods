@@ -4,6 +4,14 @@ All notable changes to this project are documented here. The format is based on
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project follows
 [Semantic Versioning](https://semver.org/).
 
+## [1.32.1] - 2026-12-19
+
+### Fixed
+- **Leads and workers edit files with their file-edit tool**, never with a shell script that rewrites them.
+  In the GPS benchmark on 1.29.0 and again on 1.31.0, Claude Code's permission check refused the lead's
+  python rewrite of the source file, and the lead stopped with nothing built. A step a permission check
+  refuses now stays refused: the agent finishes what doesn't need it and names the refused step in its report.
+
 ## [1.32.0] - 2026-12-19
 
 ### Added
@@ -532,6 +540,7 @@ Lessons from the reports of a real five-item run.
 - First release: coordinator and worker skills, maker–checker pipeline, per-task effort,
   vendor fallback, cross-platform installer with backup and uninstall, and the doctor.
 
+[1.32.1]: https://github.com/ronhedwigzape/orca-pods/releases/tag/v1.32.1
 [1.32.0]: https://github.com/ronhedwigzape/orca-pods/releases/tag/v1.32.0
 [1.31.0]: https://github.com/ronhedwigzape/orca-pods/releases/tag/v1.31.0
 [1.30.0]: https://github.com/ronhedwigzape/orca-pods/releases/tag/v1.30.0
