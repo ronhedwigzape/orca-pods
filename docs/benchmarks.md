@@ -66,6 +66,18 @@ Tokens count every agent in the run (the lead, its checkers and any takeover), w
 "Comments flagged" is the checker's list of new comments, one number per check (measured from 1.25.0 on).
 Versions not listed here were not benchmarked: their changes are in the [changelog](CHANGELOG.md).
 
+#### Routing test, 1.32.3 (December 19, 2026)
+
+Does a prompt bring pods in by itself? Every benchmark prompt starts with "Use orca-pods", so this test leaves
+those words out. Each prompt went to a fresh Claude Opus 5.5 session in an Orca terminal, with 1.32.3 installed,
+stopped after 4 turns. Only the choice counts here, not the result.
+
+| Task | Expected | What the agent did |
+|---|---|---|
+| A refused location (one of the five smaller tasks) | one agent | read the code and started the fix alone |
+| GPS that goes silent (a hard bug in one module) | one agent | checked it was in Orca, then worked alone |
+| Private projects (one rule across 23 modules) | pods | started pods: "a visibility rule that has to hold across many modules" |
+
 #### 1.31.0 (December 19, 2026)
 
 - **Changed:** for a rule about who may see what, the checker lists every place in the code where the data

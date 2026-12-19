@@ -31,7 +31,8 @@ area, in less than half the time and tokens:
 **Bring the team in when the work gets heavy:** a project that has grown complex over many requests, a rule that
 must hold in many places at once, a bug one agent already failed to fix, or anything touching login, payments,
 data loss or releases. Pods decides this from your prompt: it does light work solo and says so, and you can always
-say "use pods" or "no pods".
+say "use pods" or "no pods". In a [routing test](docs/benchmarks.md#routing-test-1323-december-19-2026) without those words,
+the refused location and GPS prompts stayed with one agent, and private projects brought pods in.
 
 ## How a request flows
 
