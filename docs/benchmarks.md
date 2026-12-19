@@ -66,6 +66,23 @@ Tokens count every agent in the run (the lead, its checkers and any takeover), w
 "Comments flagged" is the checker's list of new comments, one number per check (measured from 1.25.0 on).
 Versions not listed here were not benchmarked: their changes are in the [changelog](CHANGELOG.md).
 
+#### 1.32.3 (December 19, 2026)
+
+- **Changed since 1.31.0:** agents edit with their file-edit tool (1.32.1); quota takes the whole agent out
+  (1.32.2); keep-going ends with its run (1.32.3); new and renamed models are rated without an update (1.32.0).
+
+| Task | Hidden checks | Project rules | Time | Tokens | Code changed | Independent check | Merge |
+|---|---|---|---|---|---|---|---|
+| GPS | **11 of 11** | **6 of 6** | 8.9 min | 2.5 million: lead (30 calls); the checker's aren't counted | 4 files, +216 −43; 151 lines of tests | GPT-6.2 Sol on Cursor started and exited without a report | not merged |
+
+- **The lead built it, with the file-edit tool.** On 1.29.0 and 1.31.0 the same task stopped before any code.
+  Commit `f70a6f4`: restart silent GPS once, and time out starts that never get a fresh position.
+- Project rules met: its own tests pass, the original tests still pass, tests were added, no dependencies were
+  added, the types are correct, the linter passes.
+- **No verdict.** This session hit its usage limit while the checker ran; when it came back, the checker had
+  exited without a report and the lead was idle. I turned keep-going off and filed the run instead of letting
+  it start a new lead unwatched. Graded as it stood.
+
 #### Routing test, 1.32.3 (December 19, 2026)
 
 Does a prompt bring pods in by itself? Every benchmark prompt starts with "Use orca-pods", so this test leaves

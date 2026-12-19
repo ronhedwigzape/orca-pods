@@ -22,10 +22,10 @@ suite as the bar, and a run that keeps going when an agent runs out. Work one ag
 [benchmarks](docs/benchmarks.md), one Claude Opus 5.5 agent was as good as pods on every task that stays in one
 area, in less than half the time and tokens:
 
-| Task | One Opus 5.5 agent | Orca Pods (1.21.0 to 1.31.0) |
+| Task | One Opus 5.5 agent | Orca Pods (1.21.0 to 1.32.3) |
 |---|---|---|
 | Five smaller tasks: a rounding bug, CSV import, session tokens, a hidden error, a refused location | **all passed**, 0.8 to 2 min, 0.2 to 1.3 million tokens | not needed, so not run |
-| A hard bug in one module: GPS that goes silent (timers, retries, races) | **3 of 3 passed**, 5.2 min, 2.4 million tokens | 7 of 10 runs passed; those took 12 to 22 min, 3.9 to 8.1 million tokens. In the last 2, Claude Code's permission check stopped the lead before it built anything (fixed in 1.32.1) |
+| A hard bug in one module: GPS that goes silent (timers, retries, races) | **3 of 3 passed**, 5.2 min, 2.4 million tokens | 8 of 11 runs passed; those took 8.9 to 22 min, 2.5 to 8.1 million tokens. In 2 runs before 1.32.1, Claude Code's permission check stopped the lead before it built anything |
 | One rule across 23 modules: private projects that must stay hidden in lists, search, exports, feeds, webhooks… | 0 of 2 passed, 6.2 min, 2.5 million tokens | **6 of 9 passed; all 3 on 1.31.0**, since checkers test every way data leaves the app. 4.7 to 17.7 min, 1.7 to 8.5 million tokens |
 
 **Bring the team in when the work gets heavy:** a project that has grown complex over many requests, a rule that
