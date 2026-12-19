@@ -36,7 +36,7 @@ import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { freeSpace, gb, GB, RESERVE, room } from './disk.mjs';
-import { ORCA, runTool, familyOf, tierOf } from '../kit/bin/agents.mjs';
+import { ORCA, runTool, familyOf, tierOf, lineOf, newerFirst } from '../kit/bin/agents.mjs';
 import { forChecker } from './slop.mjs';
 import { skillsForDiff, rulesFor } from './skills.mjs';
 
@@ -128,9 +128,9 @@ function look(d) {
     for (const tier of TIERS) { const m = r.tiers?.[name]?.[tier]; if (m) add(m.id, tier, m); }
     const primary = options.length; const perLine = {};
     // Older models and other families on the same agent stand in when the first choice is out.
-    for (const m of r.modelChoices?.[name] || []) {
-      const tier = tierOf(m.id, m.description); const line = `${tier}/${familyOf(m.id)}`;
-      if (!tier || !/\d/.test(m.id) || familyOf(m.id) === 'unknown' || (perLine[line] = (perLine[line] || 0) + 1) > 2) continue;
+    for (const m of [...(r.modelChoices?.[name] || [])].sort(newerFirst)) {
+      const tier = m.tier ?? tierOf(m.id, m.description); const line = `${tier}/${familyOf(m.id)}`;
+      if (!tier || !(/\d/.test(m.id) || m.replaces || lineOf(m.id)) || familyOf(m.id) === 'unknown' || (perLine[line] = (perLine[line] || 0) + 1) > 2) continue;
       add(m.id, tier, { efforts: m.efforts });
     }
     const alt = r.models?.[name]?.altFamily; if (alt) add(alt, tierOf(alt) || 'strong', {});

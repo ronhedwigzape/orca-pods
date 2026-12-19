@@ -107,7 +107,7 @@ your machine and sorts them into tiers, taking the newest of each line:
 | Tier | Claude | Codex | Gemini (Antigravity) |
 |---|---|---|---|
 | cheap | Haiku | Luna (at least `high` effort, as OpenAI suggests) | – |
-| fast | Sonnet | Terra | Hydrogen |
+| fast | Sonnet | Terra | Helium, then Hydrogen |
 | strong | Opus | Sol | Neon |
 | top (only when strong wasn't enough) | Fable | Astra | Carbon |
 
@@ -115,8 +115,18 @@ An agent with no model in the needed tier is skipped for that role. The sorting 
 guidance as of December 2026 ([Claude](https://code.claude.com/docs/en/model-config),
 [OpenAI](https://learn.chatgpt.com/docs/models),
 [Gemini](https://blog.google/innovation-and-ai/models-and-research/gemini-models/introducing-gemini-4-neon/));
-placing Sol in strong and Astra in top is this kit's reading. Cursor's tiers aren't verified, so
-pin them. OpenCode uses its own configured model.
+placing Sol in strong and Astra in top is this kit's reading. In Cursor, Grok counts as strong and Composer as
+fast; pin them if you disagree. OpenCode uses its own configured model.
+
+**New and renamed models need no update.** Vendors add and retire models often. On each look the doctor:
+
+1. Keeps a known line's tier in any new version: Opus 7 is still strong, GPT-7 Luna still cheap.
+2. Rates a model it has never heard of from the vendor's own description ("most capable", "fast and
+   affordable"), then from its name (mini, flash, pro).
+3. Gives a model that still can't be rated the tier of the one it replaced: a Gemini model that appears as a
+   Carbon model leaves the list takes Carbon's tier, and the newer model is picked first. It remembers what
+   each agent listed in `~/.orca-pods/models-seen.json`.
+4. Names any model left unrated in one warning, once, so you can pin it in `models.json` if you want it now.
 
 ## Resilience: when an agent is missing
 

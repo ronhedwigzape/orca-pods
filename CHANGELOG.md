@@ -4,6 +4,19 @@ All notable changes to this project are documented here. The format is based on
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project follows
 [Semantic Versioning](https://semver.org/).
 
+## [1.32.0] - 2026-12-19
+
+### Added
+- **New and renamed models need no update**, for every vendor. A known line keeps its tier in any new version
+  (Opus 7, GPT-7 Luna). A model pods has never heard of is rated from the vendor's description, then its name
+  (mini, flash, pro). One that still can't be rated takes the tier of the model of its family that has just
+  left the list, and is picked before older ones. The doctor remembers each agent's list in
+  `~/.orca-pods/models-seen.json`, and names a model it still can't rate once, so you can pin it.
+- Gemini Helium is rated fast and picked before Hydrogen. In Cursor, Grok is rated strong and Composer fast.
+
+### Fixed
+- A model whose name has no version number, such as `gemini-helium`, was never offered as a fallback.
+
 ## [1.31.0] - 2026-12-19
 
 ### Added
@@ -519,6 +532,7 @@ Lessons from the reports of a real five-item run.
 - First release: coordinator and worker skills, maker–checker pipeline, per-task effort,
   vendor fallback, cross-platform installer with backup and uninstall, and the doctor.
 
+[1.32.0]: https://github.com/ronhedwigzape/orca-pods/releases/tag/v1.32.0
 [1.31.0]: https://github.com/ronhedwigzape/orca-pods/releases/tag/v1.31.0
 [1.30.0]: https://github.com/ronhedwigzape/orca-pods/releases/tag/v1.30.0
 [1.29.0]: https://github.com/ronhedwigzape/orca-pods/releases/tag/v1.29.0

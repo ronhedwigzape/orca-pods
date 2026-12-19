@@ -7,7 +7,7 @@ import path from 'node:path';
 import os from 'node:os';
 import { fileURLToPath } from 'node:url';
 import { spawnSync } from 'node:child_process';
-import { AGENTS, SKILLS, MARK_START, orcaAgents, runTool, ORCA, familyOf, tierOf } from './agents.mjs';
+import { AGENTS, SKILLS, MARK_START, orcaAgents, runTool, ORCA, familyOf, adapt, newerFirst } from './agents.mjs';
 import { capture, createUi } from './ui.mjs';
 
 const args = process.argv.slice(2);
@@ -63,8 +63,6 @@ function run(cmd, cmdArgs, timeout = 8000) {
 }
 const hasSkills = (rel) => SKILLS.every((s) => fs.existsSync(path.join(H(rel), s, 'SKILL.md')));
 
-const version = (id) => (id.match(/\d+/g) || []).slice(0, 2).map(Number);
-const newer = (a, b) => { const x = version(a.id), y = version(b.id); return (y[0] || 0) - (x[0] || 0) || (y[1] || 0) - (x[1] || 0); };
 
 function modelsOf(name) {
   const r = run(ORCA, ['agent', 'models', '--agent', name, '--json'], 60000);
@@ -78,7 +76,7 @@ function tiersOf(name, choices, pins = {}) {
   const home = { claude: 'anthropic', codex: 'openai', antigravity: 'google' }[name];
   const out = {};
   for (const tier of ['cheap', 'fast', 'strong', 'top']) {
-    const listed = choices.filter((m) => tierOf(m.id, m.description) === tier && (!home || familyOf(m.id) === home)).sort(newer);
+    const listed = choices.filter((m) => m.tier === tier && (!home || m.family === home)).sort(newerFirst);
     const id = pins[tier] || listed[0]?.id;
     if (id) out[tier] = { id, family: familyOf(id) === 'unknown' && home ? home : familyOf(id), efforts: choices.find((m) => m.id === id)?.efforts || [], pinned: Boolean(pins[tier]), ...(/luna/i.test(id) ? { minEffort: 'high' } : {}) }; // OpenAI suggests High for Luna
   }
@@ -135,6 +133,9 @@ for (const [name, a] of Object.entries(AGENTS)) {
   if (installed) report.families[name] = family;
   if (installed && inOrca && ['claude', 'codex', 'antigravity', 'cursor'].includes(name)) {
     const choices = modelsOf(name);
+    // New and renamed models: rated from what the vendor says, or from the model they replaced.
+    const unrated = adapt(name, choices, path.join(HOME, '.orca-pods', 'models-seen.json'));
+    if (unrated.length) warnings.push(`${name}: new model${unrated.length > 1 ? 's' : ''} ${unrated.join(', ')} not rated yet, so pods doesn't pick ${unrated.length > 1 ? 'them' : 'it'}. To use one now, pin it in ~/.orca-pods/models.json.`);
     report.modelChoices[name] = choices;
     report.tiers[name] = tiersOf(name, choices, models[name]);
     if (!choices.length) warnings.push(`${name}: Orca returned no model list, so it only gets light and normal work unless you pin models in models.json.`);
