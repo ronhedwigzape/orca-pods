@@ -2,7 +2,7 @@
 name: orca-pods-worker
 description: Protocol for an agent started by an Orca Pods coordinator — any task spec beginning with [ORCA-PODS] ROLE (explorer, planner, plan-critic, test-writer, implementer, verifier, judge, verification-smith, guardrail-smith, scanner). Use together with Orca's own orchestration worker instructions whenever your task mentions orca-pods.
 ---
-<!-- orca-pods-version: 1.30.0 -->
+<!-- orca-pods-version: 1.31.0 -->
 
 # Orca Pods — Worker
 

@@ -52,8 +52,9 @@ webhooks, mentions, tags, links, sync, trash and digests. 16 hidden checks and 5
 | Pods 1.26.0, Opus 5.5 lead | 1 | 0 of 1: 15 of 16, the same webhook check | 17.7 min | 6.6 million |
 | Pods 1.26.2, Opus 5.5 lead | 1 | **1 of 1** | 14.7 min | 5.4 million |
 | Pods 1.28.0, Opus 5.5 lead | 1 | 0 of 1: 15 of 16, H6 again | 16.5 min | 6.8 million |
+| Pods 1.29.0, Opus 5.5 lead | 1 | **1 of 1** | 14.2 min | 7.0 million |
 
-- **Pods scores higher than one agent alone here**, in 2 of 5 runs so far, at about 2.4 times the time and 2 times
+- **Pods scores higher than one agent alone here**, in 3 of 6 runs so far, at about 2.4 times the time and 2 times
   the tokens. The check it misses when it misses is always the same one, H6: people who can't see a private project
   must get nothing of it through webhooks. One run per version can't tell a change in pods from the spread between runs.
 
@@ -63,6 +64,23 @@ Every benchmarked version, newest first, in the same shape: what changed, what w
 Tokens count every agent in the run (the lead, its checkers and any takeover), with the cache reads.
 "Comments flagged" is the checker's list of new comments, one number per check (measured from 1.25.0 on).
 Versions not listed here were not benchmarked: their changes are in the [changelog](CHANGELOG.md).
+
+#### 1.29.0 (December 19, 2026)
+
+- **Changed:** solo first: pods runs only for heavy work, and a change one agent can do well stays with one agent.
+  The README is short, with a flow diagram, and the rest moved to `docs/`.
+- **Added:** nothing new in a run. Fixed: a scope written with spaces is read right.
+
+| Task | Hidden checks | Project rules | Time | Tokens | Checks | Merge | Comments flagged |
+|---|---|---|---|---|---|---|---|
+| GPS | not graded | | | | | | |
+| Private projects | **16 of 16** | 5 of 5 | 14.2 min | 7.0 million: lead 5.2, checkers 1.8 | accepted at the 2nd, by a second Opus session | by `crew.mjs merge` after the whole suite passed, branch deleted | 17, then 2 |
+
+- **GPS doesn't count.** Claude Code's own permission check stopped the lead when it edited the source file with
+  a script, and the lead asked the user. Nothing of pods was involved; it is run again on 1.30.0.
+- **Every other agent was out.** Both Cursor checkers stopped at "Upgrade your plan", and Codex and Antigravity
+  had no quota left, so pods checked with a fresh Opus session, the same family as the lead, and said so in the
+  report. That is the fallback working; an independent family would be better.
 
 #### 1.28.0 (December 19, 2026), with 1.27.0
 

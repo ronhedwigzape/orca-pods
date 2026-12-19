@@ -4,6 +4,19 @@ All notable changes to this project are documented here. The format is based on
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project follows
 [Semantic Versioning](https://semver.org/).
 
+## [1.31.0] - 2026-12-19
+
+### Added
+- **Every exit, for rules about who may see what.** When the criteria say who may see or do something, the
+  checker must first list every place in the code where that data leaves or shows (reads, lists, search, counts,
+  exports, feeds, notifications, emails, webhooks, sync, caches, links, errors), test each as a user who must not
+  see it and as one who must, and report the list with each result. An untested exit is UNPROVEN, a leak is
+  REVISE. The lead lists and tests the same exits before the first check. In every private-projects benchmark
+  pods missed, the miss was the same exit: webhooks.
+
+### Changed
+- The README's evidence table counts the 1.29.0 run: pods passed private projects in 3 of 6 runs.
+
 ## [1.30.0] - 2026-12-19
 
 ### Added
@@ -506,6 +519,7 @@ Lessons from the reports of a real five-item run.
 - First release: coordinator and worker skills, maker–checker pipeline, per-task effort,
   vendor fallback, cross-platform installer with backup and uninstall, and the doctor.
 
+[1.31.0]: https://github.com/ronhedwigzape/orca-pods/releases/tag/v1.31.0
 [1.30.0]: https://github.com/ronhedwigzape/orca-pods/releases/tag/v1.30.0
 [1.29.0]: https://github.com/ronhedwigzape/orca-pods/releases/tag/v1.29.0
 [1.28.0]: https://github.com/ronhedwigzape/orca-pods/releases/tag/v1.28.0

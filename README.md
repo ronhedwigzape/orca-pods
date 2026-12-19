@@ -6,7 +6,7 @@
 
 [![skills.sh](https://skills.sh/b/ronhedwigzape/orca-pods)](https://skills.sh/ronhedwigzape/orca-pods)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
-[![Version](https://img.shields.io/badge/version-1.30.0-green.svg)](https://github.com/ronhedwigzape/orca-pods/releases)
+[![Version](https://img.shields.io/badge/version-1.31.0-green.svg)](https://github.com/ronhedwigzape/orca-pods/releases)
 ![Node](https://img.shields.io/badge/node-%E2%89%A518-339933.svg)
 ![Platforms](https://img.shields.io/badge/platform-macOS%20%7C%20Windows%20%7C%20Linux-lightgrey.svg)
 
@@ -22,11 +22,11 @@ suite as the bar, and a run that keeps going when an agent runs out. Work one ag
 [benchmarks](docs/benchmarks.md), one Claude Opus 5.5 agent was as good as pods on every task that stays in one
 area, in less than half the time and tokens:
 
-| Task | One Opus 5.5 agent | Orca Pods (1.21.0 to 1.28.0) |
+| Task | One Opus 5.5 agent | Orca Pods (1.21.0 to 1.29.0) |
 |---|---|---|
 | Five smaller tasks: a rounding bug, CSV import, session tokens, a hidden error, a refused location | **all passed**, 0.8 to 2 min, 0.2 to 1.3 million tokens | not needed, so not run |
 | A hard bug in one module: GPS that goes silent (timers, retries, races) | **3 of 3 passed**, 5.2 min, 2.4 million tokens | 7 of 8 runs passed; those took 12 to 22 min, 3.9 to 8.1 million tokens |
-| One rule across 23 modules: private projects that must stay hidden in lists, search, exports, feeds, webhooks… | 0 of 2 passed, 6.2 min, 2.5 million tokens | **2 of 5 passed**, 14.6 to 17.7 min, 4.7 to 6.8 million tokens |
+| One rule across 23 modules: private projects that must stay hidden in lists, search, exports, feeds, webhooks… | 0 of 2 passed, 6.2 min, 2.5 million tokens | **3 of 6 passed**, 14.2 to 17.7 min, 4.7 to 7.0 million tokens |
 
 **Bring the team in when the work gets heavy:** a project that has grown complex over many requests, a rule that
 must hold in many places at once, a bug one agent already failed to fix, or anything touching login, payments,

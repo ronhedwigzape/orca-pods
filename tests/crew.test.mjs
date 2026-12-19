@@ -553,3 +553,12 @@ test('watch: the lead is told in its own terminal when one ran crew', { skip: pr
   const fresh = Date.now(); fs.writeFileSync(ps, JSON.stringify({ result: { worktrees: [{ path: here, agents: [{ address: 'term_w', state: 'needs-input', stateStartedAt: fresh }] }] } }));
   assert.match(c.run('watch').out, /No stuck workers/); // not yet two minutes at rest
 });
+
+test('check: a rule about who may see what makes the checker test every exit, and other work does not', () => {
+  const c = crew(); c.run('start'); const base = c.git('rev-parse', 'HEAD');
+  fs.writeFileSync(path.join(c.dir, 'p.js'), 'export const p = 1;\n'); c.git('add', '-A'); c.git('commit', '-qm', 'feat: p');
+  c.run('check', '--item', 'V1', '--gravity', 'normal', '--base', base, '--agent', 'claude', '--model', 'claude-fable-5', '--criteria', 'Only members may see a private project.');
+  assert.match(fs.readFileSync(path.join(c.dir, '.pods/fast/V1-check.md'), 'utf8'), /EVERY EXIT: [\s\S]*webhooks[\s\S]*as a user who must not see it/);
+  c.run('check', '--item', 'V2', '--gravity', 'normal', '--base', base, '--agent', 'claude', '--model', 'claude-fable-5', '--criteria', 'Totals round half to even.');
+  assert.doesNotMatch(fs.readFileSync(path.join(c.dir, '.pods/fast/V2-check.md'), 'utf8'), /EVERY EXIT/);
+});

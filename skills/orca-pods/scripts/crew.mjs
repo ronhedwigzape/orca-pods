@@ -469,6 +469,8 @@ const commands = {
     const depth = { normal: 'Read the diff, run the tests, then try the two or three ways it is most likely to break, beyond the criteria.',
       serious: 'Spend most of your effort trying to break it: odd input, wrong order, repeats, two at once, failures halfway, who may see or do what, and the code that calls it.' }; depth.critical = depth.serious;
     const diffRange = `${since || base}..${head}`;
+    // Access rules fail at the one exit nobody tried: make the checker try every one.
+    const access = /\b(private|visib\w*|hidden|hide|see|sees|seen|access|permission\w*|allowed|forbidden|who may|only (?:the )?\w+ (?:may|can)|leak\w*|tenant|role|owner|member)\b/i.test(criteria);
     const matched = skillsForDiff(REPO, diffRange, { role: 'verifier' });
     const slopLines = forChecker(REPO, diffRange, matched.skills, { from: since ? base : undefined });
     const hasCodeSkill = matched.skills.some((s) => s.category === 'code' || s.category === 'project');
@@ -478,6 +480,7 @@ const commands = {
       ...(rules.length ? ['PROJECT RULES: the instruction files that bind this diff. They count as much as the criteria. Read each one before you judge; a nearer file wins over one higher up:', ruleList,
         'A change that breaks one of their rules is REVISE: quote the rule with its file:line. Where a rule and the criteria disagree, say so under UNPROVEN, as a question for the user.', ''] : []),
       ...(slopLines.length ? [...slopLines, ''] : []),
+      ...(access && !since ? ['EVERY EXIT: the criteria say who may see or do what. Before your verdict, list every place in this code where that data leaves or shows: reads, lists, search, counts and stats, exports, feeds and digests, notifications, emails, webhooks and other outgoing calls, sync, caches, links and mentions, logs and errors. Find them in the code (search for words such as webhook, emit, send, notify, export, sync, digest, feed, cache, search, count), not only in the diff. Test each one as a user who must not see it, as one who must, and for the public case as before. Put the list in your report, each with its result. A leak is REVISE; an exit you did not test goes under UNPROVEN.', ''] : []),
       ...(hasCodeSkill ? [] : ['Judge the diff against principles.md in the orca-pods-worker skill too: a clear breach is REVISE.', '']),
       since ? `This is a re-check. Look at: git diff ${since}..${head}. Are the findings in the previous report (.pods/fast/${id}-report${it.checks > 2 ? `-r${it.checks - 1}` : ''}.md) really fixed, and did the fixes break anything that worked? Only those two${rewritten.length ? ', and the original tests below,' : ''} can block now. Anything else you notice goes under MINOR.` : `Look at: git diff ${base}..${head}`,
       '', stray.length ? `OUT OF SCOPE: this work may change only ${it.scope}, but it also changes:\n${stray.map((f) => `- ${f}`).join('\n')}\nFor each, ask whether the criteria need it. A change to another feature that they don't need is REVISE: undo it.` : `Every changed file must serve the criteria${it.scope ? ` (scope: ${it.scope})` : ''}. A change to another feature that they don't need is REVISE: undo it.`,

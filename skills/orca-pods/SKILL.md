@@ -2,7 +2,7 @@
 name: orca-pods
 description: Build software in Orca with a checked team of agents, for heavy work only. Use inside Orca when the user's prompt asks for a change one agent is likely to get wrong - one rule or feature that must hold across many modules, a bug one agent already failed to fix, a project grown complex over many requests, anything touching auth, payments, data loss or releases - or asks to clean up the codebase, set up checks, or learn from past runs. A change one agent can do well (one feature or area, a clear fix, even a tricky one) goes without pods. The user does not need to say "pods", a mode or an objective; read them from the prompt. Also use for "orca-pods", "pods", "/orca-pods". Not for questions, explanations, tiny edits, a plain hand-off or "split this across agents" (Orca's orchestration skill), prompts naming another skill, "no pods", or a task spec headed [ORCA-PODS] (that is orca-pods-worker).
 ---
-<!-- orca-pods-version: 1.30.0 -->
+<!-- orca-pods-version: 1.31.0 -->
 
 # Orca Pods — Coordinator
 
@@ -120,7 +120,9 @@ You build it yourself, because you already know what the user wants.
    Several reports? Look for one shared cause before you fix any. Slow? Measure, change one thing, measure
    again the same way. The same edit in many places? Write a script that makes it, not each edit by hand. Follow the project's own instructions, as you would without pods: its steps, skills
    and commit format. Open at most two other skills, and only if they clearly fit. For a behavior change, write
-   the failing test first. **Tests that were there before you are promises:** never change or remove one to get
+   the failing test first. A rule about who may see or do what: first list every place that data leaves or
+   shows (reads, lists, search, counts, exports, feeds, notifications, emails, webhooks, sync, caches, links,
+   errors), found in the code, and give each one a test as someone who must not see it and as someone who must. **Tests that were there before you are promises:** never change or remove one to get
    your work through, also when it blocks a fix for the checker. Then the fix is wrong, so find one that keeps both. Run the tests for what you touch while you work, then once the project's checks
    (`.pods/VERIFY.md` if it exists, else what its instructions, CI and package scripts name). **Then use the
    change yourself** the way a user would: the app, page, command or request, not only its tests
