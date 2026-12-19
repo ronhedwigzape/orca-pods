@@ -166,7 +166,9 @@ doesn't say so, ask the user; you can't approve that yourself.
 Start each next step (tests → implementer → verifier) yourself, after you have read the result and
 merged it (failing tests stay on their branch, `modes.md`), never through task dependencies.
 
-- **escalation** → "When a worker fails" (§2).
+- **escalation** → "When a worker fails" (§2). A `Worker stuck` one comes from pods' keep-going check: the
+  worker is alive but at a quota, sign-in or permission prompt, or silent without a report. Its steps are the
+  ones in §2, already filled in.
 - **permission prompts** → approve in-scope actions (files in the worktree, tests, lint,
   build, declared dev deps). Deny secrets, push, deploy, deleting outside the worktree
   and unneeded network calls.

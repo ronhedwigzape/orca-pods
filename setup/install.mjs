@@ -12,6 +12,7 @@
 //   node install.mjs --with opencode,cursor   include extra agents even if their CLI isn't on PATH
 //   node install.mjs --with gemini        also set up legacy Gemini CLI
 //   node install.mjs --force              replace Codex agent files you already have
+//   node install.mjs --full-access        Codex runs with no sandbox and asks for nothing, for runs nobody watches
 //   node install.mjs --reminders          opt in: a weekly reminder when there's a newer version
 //   node install.mjs --no-reminders       turn the reminder off again
 //   node install.mjs --uninstall          remove everything this script added (not the skills)
@@ -28,7 +29,7 @@ import { capture, createUi } from '../skills/orca-pods/kit/bin/ui.mjs';
 const KIT = path.dirname(fileURLToPath(import.meta.url));
 const SKILL = path.join(KIT, '..', 'skills', 'orca-pods'); // the copy of the skill that came with this command
 const BIN = path.join(SKILL, 'kit', 'bin');
-const VERSION = '1.29.0';
+const VERSION = '1.30.0';
 const ADD_CMD = 'npx skills add ronhedwigzape/orca-pods -g -y';
 const REMOVE_CMD = 'npx skills remove orca-pods orca-pods-worker -g';
 const args = process.argv.slice(2);
@@ -38,6 +39,7 @@ const opt = (n) => { const i = args.indexOf(n); return i >= 0 ? args[i + 1] : un
 const HOME = path.resolve(opt('--home') || os.homedir());
 const DRY = has('--dry-run');
 const FORCE = has('--force');
+const FULL = has('--full-access');
 // The old names still work, and give the reminder.
 const AUTO_ON = has('--reminders') || has('--auto-update');
 const AUTO_OFF = has('--no-reminders') || has('--no-auto-update');
@@ -162,6 +164,10 @@ function editCodexToml() {
   const top = [];
   if (!topHas('model_reasoning_effort')) top.push(`model_reasoning_effort = "medium" ${TOML_TAG}`);
   if (!topHas('plan_mode_reasoning_effort')) top.push(`plan_mode_reasoning_effort = "high" ${TOML_TAG}`);
+  // Only when asked: a run nobody watches must not stop at a sandbox refusal or an approval prompt.
+  if (FULL && !topHas('sandbox_mode')) top.push(`sandbox_mode = "danger-full-access" ${TOML_TAG}`);
+  if (FULL && !topHas('approval_policy')) top.push(`approval_policy = "never" ${TOML_TAG}`);
+  if (FULL && topHas('sandbox_mode') && !lines.slice(0, topEnd).some((l) => /^\s*sandbox_mode\s*=\s*"danger-full-access"/.test(l))) note('SKIP', `${file} sets its own sandbox_mode, left as is: change it to "danger-full-access" for full access`);
   lines.splice(0, 0, ...top);
   let added = top.length;
   const agentsIdx = lines.findIndex((l) => /^\s*\[agents\]\s*(#.*)?$/.test(l));

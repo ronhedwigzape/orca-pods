@@ -35,7 +35,7 @@ Options:
 These commands only look after Orca Pods. To give it work, open your project in Orca,
 start a chat with your agent, and type what you want there.
 
-More setup options: https://github.com/ronhedwigzape/orca-pods#setup-options
+More setup options: https://github.com/ronhedwigzape/orca-pods/blob/master/docs/install.md#setup-options
 Install the skills first: ${ADD_CMD}`;
 const NOT_YET = `
 The short command orca-pods isn't installed on this computer yet. Install it once:
@@ -109,7 +109,7 @@ async function unknown(args) {
 
 // What each command accepts. Anything else stops it, so a typing mistake never runs something unplanned:
 // `uninstall --dryrun` must not uninstall.
-const SETUP_FLAGS = ['--dry-run', '--no-update', '--all', '--with', '--force', '--reminders', '--no-reminders', '--auto-update', '--no-auto-update', '--home', '--yes', '-y'];
+const SETUP_FLAGS = ['--dry-run', '--no-update', '--all', '--with', '--force', '--full-access', '--reminders', '--no-reminders', '--auto-update', '--no-auto-update', '--home', '--yes', '-y'];
 const FLAGS = {
   setup: SETUP_FLAGS, update: SETUP_FLAGS, doctor: ['--json', '--home'], space: ['--dir', '--worktree', '--yes', '-y', '--home'],
   uninstall: ['--dry-run', '--keep-skills', '--yes', '-y', '--home'], reminders: ['--dry-run', '--home'], 'auto-update': ['--dry-run', '--home'],

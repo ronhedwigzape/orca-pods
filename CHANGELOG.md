@@ -4,6 +4,23 @@ All notable changes to this project are documented here. The format is based on
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project follows
 [Semantic Versioning](https://semver.org/).
 
+## [1.30.0] - 2026-12-19
+
+### Added
+- **Stuck workers are found within minutes.** Orca tells the lead when a worker exits or is lost, and pods
+  leaves that to Orca. It says nothing about a worker that is still alive but has stopped: at a quota, sign-in or
+  permission prompt, or done with its turn without `worker_done`. The keep-going check now runs every 2 minutes
+  instead of 15 and reads Orca's own record of each worker of the run (its state and last message). After 2
+  minutes at rest it asks a silent worker to report, and wakes the lead with a `Worker stuck` escalation, the
+  steps filled in (mark the agent out, stop the worker, give its work to the best agent with quota), for a
+  quota, rate limit, sign-in, full context or prompt, or a worker still silent 10 minutes after it was asked.
+  Each worker is reported once per reason. `crew.mjs watch` looks right away.
+- `orca-pods --full-access`: Codex runs with no sandbox and no approval prompts, for runs nobody watches.
+  The install docs explain Orca's Yolo setting for the same purpose, and its risk.
+
+### Changed
+- crew records the lead's Orca terminal, so a stuck-worker escalation reaches the lead itself.
+
 ## [1.29.0] - 2026-12-19
 
 ### Changed
@@ -489,6 +506,7 @@ Lessons from the reports of a real five-item run.
 - First release: coordinator and worker skills, maker–checker pipeline, per-task effort,
   vendor fallback, cross-platform installer with backup and uninstall, and the doctor.
 
+[1.30.0]: https://github.com/ronhedwigzape/orca-pods/releases/tag/v1.30.0
 [1.29.0]: https://github.com/ronhedwigzape/orca-pods/releases/tag/v1.29.0
 [1.28.0]: https://github.com/ronhedwigzape/orca-pods/releases/tag/v1.28.0
 [1.27.0]: https://github.com/ronhedwigzape/orca-pods/releases/tag/v1.27.0

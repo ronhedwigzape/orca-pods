@@ -499,3 +499,57 @@ test('check: the checker gets the instruction files that bind the diff, and the 
   assert.match(spec, /breaks one of their rules is REVISE: quote the rule with its file:line/);
   assert.ok(base);
 });
+
+test('watch: a worker at rest without worker_done is asked to report, and one at a quota prompt goes to the lead', { skip: process.platform === 'win32' ? 'uses a stand-in for orca' : false }, () => {
+  const bin = fs.mkdtempSync(path.join(os.tmpdir(), 'pods-orca-')); const calls = path.join(bin, 'calls.txt'); const ps = path.join(bin, 'ps.json');
+  fs.writeFileSync(path.join(bin, 'orca'), `#!/bin/sh
+printf '%s\\n' "$*" >> "${calls}"
+case "$2" in
+  worker-list) cat "${bin}/list.json" ;;
+  worker-show) cat "${bin}/show-$4.json" ;;
+  *) echo '{"ok":true,"result":{}}' ;;
+esac
+`, { mode: 0o755 });
+  const c = crew({ env: { PATH: `${bin}:${process.env.PATH}`, ORCA_PODS_PS: ps } });
+  c.run('start'); c.run('status');
+  const here = fs.realpathSync(c.dir); const ago = (m) => Date.now() - m * 6e4;
+  const worker = (id, state = 'running', where = here) => ({ dispatchId: id, taskId: `task_${id}`, state, liveness: 'live', terminal: `structworker_${id}`, workspace: `w::${where}` });
+  const show = (id, spec) => fs.writeFileSync(path.join(bin, `show-${id}.json`), JSON.stringify({ ok: true, result: { dispatch: { id, runId: 'run_1', taskId: `task_${id}`, assigneePaneKey: `pane-${id}` }, worker: { agentTerminalHandle: `structworker_${id}`, startOptions: { specFile: spec }, effects: [{ kind: 'terminal', sessionId: `s-${id}` }] } } }));
+  fs.writeFileSync(path.join(bin, 'list.json'), JSON.stringify({ ok: true, result: { workers: [worker('quiet'), worker('quota'), worker('busy'), worker('done', 'succeeded'), worker('other', 'running', '/elsewhere')] } }));
+  show('quiet', '.pods/fast/A1-check.md'); show('quota', '.pods/fast/B2-check-r2.md'); show('busy', '.pods/fast/C3-check.md');
+  fs.writeFileSync(ps, JSON.stringify({ result: { worktrees: [{ path: here, agents: [
+    { paneKey: 'pane-quiet', agentType: 'codex', state: 'done', stateStartedAt: ago(5), lastAssistantMessage: 'I wrote the report.' },
+    { orcaSessionId: 's-quota', agentType: 'cursor', state: 'done', stateStartedAt: ago(5), lastAssistantMessage: 'You are out of credits. Upgrade your plan to keep going.' },
+    { paneKey: 'pane-busy', agentType: 'claude', state: 'working', stateStartedAt: ago(30) },
+  ] }] } }));
+  const first = c.run('watch', '--json'); assert.equal(first.code, 0, first.err);
+  assert.match(first.out, /quiet \(codex\): ended its turn without worker_done; asked it to report/);
+  assert.match(first.out, /quota \(cursor\): quota; told the lead \(run:run_1\)/);
+  assert.doesNotMatch(first.out, /busy|done \(|other/);
+  const sent = fs.readFileSync(calls, 'utf8');
+  assert.match(sent, /orchestration send --to dispatch:quiet --subject Report your result/);
+  assert.match(sent, /orchestration send --to run:run_1 --type escalation --priority high --dispatch-id quota --task-id task_quota --subject Worker stuck: quota --body Worker quota \(cursor, B2 verifier\)/);
+  assert.match(sent, /crew\.mjs failed --item B2 --role verifier --agent cursor --reason quota --unfinished/);
+  assert.match(sent, /worker-stop --dispatch quota/);
+  assert.match(sent, /claim --item B2 --role verifier --spec \.pods\/fast\/B2-check-r2\.md, then run the worker-start line it prints with --retry-of quota/);
+  fs.writeFileSync(calls, '');
+  assert.match(c.run('watch').out, /No stuck workers/); // each is told once
+  assert.equal(fs.readFileSync(calls, 'utf8').includes(' send '), false);
+  const d = c.data(); d.watch.quiet.at -= 11 * 6e4; c.write(d); // still silent ten minutes after it was asked
+  assert.match(c.run('watch').out, /quiet \(codex\): no-report; told the lead/);
+  assert.match(fs.readFileSync(calls, 'utf8'), /crew\.mjs failed --item A1 --role verifier --agent codex --reason stopped --unfinished/);
+});
+
+test('watch: the lead is told in its own terminal when one ran crew', { skip: process.platform === 'win32' ? 'uses a stand-in for orca' : false }, () => {
+  const bin = fs.mkdtempSync(path.join(os.tmpdir(), 'pods-orca-')); const calls = path.join(bin, 'calls.txt'); const ps = path.join(bin, 'ps.json');
+  fs.writeFileSync(path.join(bin, 'orca'), `#!/bin/sh\nprintf '%s\\n' "$*" >> "${calls}"\ncase "$2" in worker-list) cat "${bin}/list.json" ;; worker-show) cat "${bin}/show.json" ;; *) echo '{"ok":true}' ;; esac\n`, { mode: 0o755 });
+  const c = crew({ env: { PATH: `${bin}:${process.env.PATH}`, ORCA_PODS_PS: ps, ORCA_TERMINAL_HANDLE: 'term_lead' } });
+  c.run('start'); const here = fs.realpathSync(c.dir);
+  fs.writeFileSync(path.join(bin, 'list.json'), JSON.stringify({ ok: true, result: { workers: [{ dispatchId: 'p1', state: 'running', workspace: `w::${here}`, terminal: 'term_w' }] } }));
+  fs.writeFileSync(path.join(bin, 'show.json'), JSON.stringify({ ok: true, result: { dispatch: { runId: 'run_9' }, worker: {} } }));
+  fs.writeFileSync(ps, JSON.stringify({ result: { worktrees: [{ path: here, agents: [{ address: 'term_w', agentType: 'claude', state: 'needs-input', stateStartedAt: Date.now() - 3 * 6e4, lastAssistantMessage: 'Do you want to make this edit?' }] }] } }));
+  const r = c.run('watch'); assert.match(r.out, /p1 \(claude\): permission; told the lead \(term_lead\)/);
+  assert.match(fs.readFileSync(calls, 'utf8'), /send --to term_lead --type escalation[\s\S]*It waits for an answer/);
+  const fresh = Date.now(); fs.writeFileSync(ps, JSON.stringify({ result: { worktrees: [{ path: here, agents: [{ address: 'term_w', state: 'needs-input', stateStartedAt: fresh }] }] } }));
+  assert.match(c.run('watch').out, /No stuck workers/); // not yet two minutes at rest
+});

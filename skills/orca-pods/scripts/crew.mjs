@@ -23,7 +23,9 @@
 //   node crew.mjs back   --agent codex                     it works again (signed in, quota added)
 //   node crew.mjs keep-going on|off                        an Orca automation that starts a new lead when this
 //                        run goes quiet (lead out of quota, Orca restarted); off at the end of the run
-//   node crew.mjs keep-going check                         the automation's precheck: exit 0 = take over now
+//   node crew.mjs keep-going check                         the automation's precheck, every 2 minutes: tells about stuck
+//                        workers, and exit 0 = take over now
+//   node crew.mjs watch                                    the same look for stuck workers, once
 //
 // Reasons: quota, rate-limit, auth, model, start, crash, stuck, context, environment, spec, refused.
 // Options: --dir <repo> (default: current folder), --json, --fresh (with start: don't reuse the last look). Data: .pods/crew.json.
@@ -216,7 +218,7 @@ function printPick(d, id, role, gravity) {
   if (JSON_OUT) say(p); else say([launch(p), ...p.flags.map((f) => `  ${f}`)].join('\n')); return 0;
 }
 const lines = []; const say = (x) => lines.push(typeof x === 'string' ? x : JSON.stringify(x));
-const end = (d, code = 0) => { if (!LOOK_ONLY.has(command)) d.active = NOW; save(d); if (news) console.error(`NOTE: ${news}`); console.log(lines.join('\n')); process.exit(code); };
+const end = (d, code = 0) => { if (!LOOK_ONLY.has(command)) { d.active = NOW; const t = process.env.ORCA_TERMINAL_HANDLE; if (t) d.leadTerminal = t; } save(d); if (news) console.error(`NOTE: ${news}`); console.log(lines.join('\n')); process.exit(code); };
 const role = () => { const r = need('--role'); if (!ROLES[r]) fail(`--role is one of: ${Object.keys(ROLES).join(', ')}.`); return r; };
 const gravity = (it) => { const g = opt('--gravity') || it.gravity || 'normal'; if (!GRAVITY.includes(g)) fail(`--gravity is one of: ${GRAVITY.join(', ')}.`); it.gravity = g; return g; };
 const maker = (d) => {
@@ -228,7 +230,7 @@ const maker = (d) => {
 const QUIET = Number(process.env.ORCA_PODS_QUIET_MINUTES) || 20;
 const TAKEOVER = 'Use orca-pods. Keep going: the lead or a worker in this pods run stopped (out of quota, failed, or Orca restarted), and you take over as lead. With a .pods/RUN.md, run `orca orchestration run-use --id <the Orca run ID in it>` first, then follow team.md "Resuming a run". Run `crew.mjs status`, claim every unclaimed failed/unfinished item with an agent that has available tokens via `crew.mjs claim`, and continue the run. Without RUN.md it was a fast-lane run: `crew.mjs status`, `git log` and .pods/fast show where it stands. Never ask the user what RUN.md already answers; questions only the user can answer go in the report.';
 
-const LOOK_ONLY = new Set(['status', 'keep-going']);
+const LOOK_ONLY = new Set(['status', 'keep-going', 'watch']);
 // The extra flags Orca's automations accept for each agent (Orca 1.4.312); others get none.
 const LEAD_FLAGS = {
   claude: (p) => [...(p.model ? ['--model', p.model] : []), ...(p.effort ? ['--effort', p.effort] : [])],
@@ -237,6 +239,70 @@ const LEAD_FLAGS = {
   cursor: (p) => (p.model ? ['--model', p.model] : []),
 };
 const WORKING_STATES = new Set(['working', 'running', 'active', 'busy', 'starting', 'in_progress']);
+// Orca escalates a worker that exits or is lost, and pods leaves that to Orca. It says nothing about a worker
+// whose process lives on at rest: at a quota, sign-in or permission prompt, or after a turn that ended without
+// worker_done. This finds those from Orca's own records, and tells the worker or the lead at once.
+const SETTLED = new Set(['succeeded', 'failed', 'stopped', 'cancelled', 'canceled', 'completed', 'abandoned', 'released']);
+const STUCK = [
+  ['quota', /usage limit|hit your (?:usage |session |weekly )?limit|out of (?:credits|quota)|quota (?:exceeded|reached)|usage credits|upgrade your plan|insufficient (?:credit|balance)/i],
+  ['rate-limit', /rate.?limit|too many requests|\b429\b|overloaded|\b529\b/i],
+  ['auth', /(?:log|sign) ?in again|please (?:log|sign) ?in|not (?:logged|signed) in|authentication (?:failed|required)|unauthori[sz]ed|\b401\b|invalid api key|run \/login/i],
+  ['context', /context window|prompt is too long|maximum context length|context length exceeded/i],
+  ['permission', /do you want to|allow (?:this|once|always)|\(y\/n\)|press enter to|trust (?:this|the) folder|waiting for (?:your )?(?:approval|permission)/i],
+];
+const STUCK_AFTER = (Number(process.env.ORCA_PODS_STUCK_MINUTES) || 2) * MIN;
+const ROLE_OF = { check: 'verifier', implementer: 'implementer', verifier: 'verifier', 'test-writer': 'test-writer', planner: 'planner', 'plan-critic': 'plan-critic', explorer: 'explorer', judge: 'judge', scanner: 'scanner' };
+function orcaJson(...a) {
+  try { const r = runTool(ORCA, [...a, '--json'], { encoding: 'utf8', timeout: 30000 }); const j = JSON.parse(r.stdout); return j.ok === false ? null : j.result ?? j; } catch { return null; }
+}
+function orcaAgents() {
+  try { const raw = process.env.ORCA_PODS_PS ? fs.readFileSync(process.env.ORCA_PODS_PS, 'utf8') : runTool(ORCA, ['worktree', 'ps', '--json'], { encoding: 'utf8', timeout: 30000 }).stdout;
+    return (JSON.parse(raw).result?.worktrees || []).flatMap((w) => w.agents || []); } catch { return null; }
+}
+function watchWorkers(d) {
+  const list = orcaJson('orchestration', 'worker-list', '--environment', 'local', '--limit', '100')?.workers; if (!Array.isArray(list)) return [];
+  const real = (p) => { try { return fs.realpathSync(p); } catch { return p; } };
+  const trees = new Set([REPO, ...gitRaw(REPO, 'worktree', 'list', '--porcelain').split('\n').filter((l) => l.startsWith('worktree ')).map((l) => l.slice(9))].map(real));
+  const mine = list.filter((w) => !SETTLED.has(String(w.state).toLowerCase()) && trees.has(real(String(w.workspace || '').split('::').pop())));
+  if (!mine.length) return [];
+  const agents = orcaAgents(); if (!agents) return [];
+  const told = []; d.watch ||= {};
+  for (const w of mine) {
+    const shown = orcaJson('orchestration', 'worker-show', '--dispatch', w.dispatchId, '--full') || {}; const disp = shown.dispatch || {}; const wk = shown.worker || {};
+    const sessions = (wk.effects || []).map((e) => e.sessionId).filter(Boolean);
+    const a = agents.find((x) => (disp.assigneePaneKey && x.paneKey === disp.assigneePaneKey) || (x.orcaSessionId && sessions.includes(x.orcaSessionId)) || (x.address && [w.terminal, wk.agentTerminalHandle].includes(x.address)));
+    if (!a) continue;
+    const state = String(a.state || '').toLowerCase();
+    if (WORKING_STATES.has(state)) { delete d.watch[w.dispatchId]; continue; }
+    if (NOW - (a.stateStartedAt || a.updatedAt || NOW) < STUCK_AFTER) continue;
+    const words = `${a.lastAssistantMessage || ''}\n${a.toolInput || ''}`;
+    const reason = (STUCK.find(([, rx]) => rx.test(words)) || [state.includes('input') ? 'permission' : 'no-report'])[0];
+    const seen = d.watch[w.dispatchId];
+    const spec = JSON.stringify(wk.startOptions || {}).match(/\.pods\/[\w./-]+?\.md/)?.[0] || '';
+    const m = path.basename(spec).match(/^(.+?)-(check|implementer|verifier|test-writer|planner|plan-critic|explorer|judge|scanner)(?:-[ab])?(?:-r\d+)?\.md$/);
+    const id = m?.[1] || '<item>'; const r = m ? ROLE_OF[m[2]] : '<role>'; const who = a.agentType || 'the agent';
+    const last = (a.lastAssistantMessage || '').replace(/\s+/g, ' ').trim().slice(-240);
+    if (reason === 'no-report' && !seen) {
+      const sent = orcaJson('orchestration', 'send', '--to', `dispatch:${w.dispatchId}`, '--subject', 'Report your result', '--body', 'Your turn ended, but Orca has no worker_done from you. If the task is done, write your report and send worker_done. If you cannot go on, send worker_done --outcome failed with the reason.');
+      d.watch[w.dispatchId] = { reason, at: NOW, nudged: Boolean(sent) }; told.push(`${w.dispatchId} (${who}): ended its turn without worker_done; ${sent ? 'asked it to report' : 'Orca refused the message'}.`); continue;
+    }
+    if (seen?.reason === reason && (seen.lead || NOW - seen.at < 10 * MIN)) continue; // told, or asked to report less than 10 minutes ago
+    const steps = reason === 'permission'
+      ? [`It waits for an answer. Answer it: orca orchestration send --to dispatch:${w.dispatchId} --subject 'Answer' --body '<answer>'. Or replace it as below.`]
+      : [];
+    const why = reason === 'no-report' ? 'stopped' : reason === 'permission' ? 'stuck' : reason;
+    steps.push(`node scripts/crew.mjs failed --item ${id} --role ${r} --agent ${who}${a.model ? ` --model ${a.model}` : ''} --reason ${why} --unfinished`,
+      `orca orchestration worker-stop --dispatch ${w.dispatchId}`,
+      `node scripts/crew.mjs claim --item ${id} --role ${r}${spec ? ` --spec ${spec}` : ''}, then run the worker-start line it prints with --retry-of ${w.dispatchId}`);
+    const body = [`Worker ${w.dispatchId} (${who}${m ? `, ${id} ${r}` : ''}) is ${state || 'at rest'} without worker_done: ${reason}.`, last && `Its last words: "${last}"`,
+      'Orca escalates only workers that exit, so pods found this one. Act now:', ...steps.map((x, i) => `${i + 1}. ${x}`)].filter(Boolean).join('\n');
+    const to = d.leadTerminal || (disp.runId ? `run:${disp.runId}` : null);
+    const sent = to && orcaJson('orchestration', 'send', '--to', to, '--type', 'escalation', '--priority', 'high', '--dispatch-id', w.dispatchId, ...(disp.taskId ? ['--task-id', disp.taskId] : []), '--subject', `Worker stuck: ${reason}`, '--body', body);
+    d.watch[w.dispatchId] = { reason, at: NOW, lead: Boolean(sent) };
+    told.push(`${w.dispatchId} (${who}): ${reason}; ${sent ? `told the lead (${to})` : 'could not reach the lead'}.`);
+  }
+  return told;
+}
 function quietFor(d) {
   let last = 0; const add = (t) => { if (Number.isFinite(t) && t > last) last = t; };
   add(d.active); add(d.keepGoing?.last);
@@ -577,7 +643,7 @@ const commands = {
       if (kg?.id) { say(`Keep going is already on (${kg.id}).`); end(d); }
       if (lead.nobody) { say('Keep going is off: no agent can lead now.'); end(d); }
       const precheck = [process.execPath, fileURLToPath(import.meta.url), 'keep-going', 'check', '--dir', REPO].map((x) => JSON.stringify(x)).join(' ');
-      const r = orca('automations', 'create', '--name', `pods keep going: ${path.basename(REPO)}`, '--trigger', '*/15 * * * *', '--workspace', `path:${REPO}`,
+      const r = orca('automations', 'create', '--name', `pods keep going: ${path.basename(REPO)}`, '--trigger', '*/2 * * * *', '--workspace', `path:${REPO}`,
         ...argsFor(lead), '--precheck', precheck, '--precheck-timeout', '300', '--fresh-session', '--prompt', TAKEOVER, '--json');
       const id = r.j?.result?.automation?.id || r.j?.result?.id || r.j?.id;
       if (!r.ok || !id) { say(`Keep going is off: Orca couldn't create the automation${r.text ? ` (${r.text.split('\n')[0]})` : ''}. Say so in the report.`); end(d); }
@@ -585,7 +651,8 @@ const commands = {
       say(`Keep going is on (${id}): if this run goes quiet for ${QUIET} minutes, Orca starts ${lead.agent}${lead.model ? ` ${lead.model}` : ''} as the new lead. Turn it off at the end: crew.mjs keep-going off.`); end(d);
     }
     if (sub !== 'check') fail('Use: keep-going on, off or check.');
-    // The precheck. Exit 0 starts the takeover; anything else waits for the next tick.
+    // The precheck. Exit 0 starts the takeover; anything else waits for the next tick. Stuck workers first.
+    for (const t of watchWorkers(d)) say(`Stuck worker ${t}`);
     const quiet = quietFor(d);
     if (!kg?.id || quiet < QUIET) { say(kg?.id ? `Not quiet: last activity ${Math.round(quiet)} min ago.` : 'Keep going is off.'); end(d, 1); }
     if (kg.takeovers >= 5) { say('Five takeovers already: waiting for the user.'); end(d, 1); }
@@ -601,6 +668,7 @@ const commands = {
     }
     kg.takeovers++; kg.last = NOW; say(`Quiet for ${Math.round(quiet)} min: ${lead.agent} takes over.`); end(d, 0);
   },
+  watch() { const d = load(); const t = watchWorkers(d); say(t.length ? t.map((x) => `Stuck worker ${x}`).join('\n') : 'No stuck workers.'); end(d); },
   back() { const d = load({ fresh: true }); const a = need('--agent'); d.out = d.out.filter((o) => o.agent !== a); delete d.quota[a]?.until; say(`${a} is back.`); end(d); },
 };
 if (!Object.hasOwn(commands, command || '')) fail(`Use one of: ${Object.keys(commands).join(', ')}. See the top of this file.`);

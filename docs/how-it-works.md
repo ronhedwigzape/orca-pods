@@ -167,6 +167,21 @@ family each runs, and which ones Orca has enabled. It then fills each role from 
 - **After an update,** a run that is already going keeps its finished work and uses the new rules from
   its next step.
 
+### A worker that is alive but stuck
+
+Orca tells the lead when a worker exits or is lost, and pods leaves that to Orca. Orca says nothing about a worker
+whose process is still alive but has stopped working: waiting at a quota, sign-in or permission prompt, or done
+with its turn without reporting. Pods' keep-going check looks for those every 2 minutes, from Orca's own records
+of each worker (its state and last message), and acts after 2 minutes at rest:
+
+| What it sees | What happens |
+|---|---|
+| the turn ended without `worker_done` | the worker is asked to report; 10 minutes later the lead is told |
+| a quota, rate limit, sign-in or full context message | the lead is woken with the steps filled in: mark the agent out, stop the worker, give its work to the best agent with quota |
+| a question or permission prompt | the lead is woken to answer it, or to replace the worker |
+
+Each worker is reported once per reason. Run `crew.mjs watch` to look right away.
+
 ## Working practices built in
 
 The skills encode working practices described publicly by Andrej Karpathy and by

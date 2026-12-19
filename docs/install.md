@@ -95,6 +95,7 @@ Add these to `orca-pods`:
 | `--with opencode,cursor` | Include extras even if their CLI isn't on `PATH` yet (they're auto-detected when they are) |
 | `--with gemini` | Also set up legacy Gemini CLI. Google ended consumer access in June 2026; it still works with paid Gemini API or Enterprise keys |
 | `--force` | Replace Codex agent files you already have |
+| `--full-access` | Codex runs with no sandbox and asks for nothing (`sandbox_mode = "danger-full-access"`, `approval_policy = "never"`), for runs nobody watches. Uninstall takes it back out |
 
 ### After installing
 
@@ -115,7 +116,10 @@ Once per machine:
    **Update** global skills, do it so Orca's own skills are current.
 2. **Settings → Agents → Installed agents:** enable the agents you have.
 3. **Settings → Agents → Agent permissions:** **Auto** is recommended. With **Manual**, the
-   coordinator approves or denies each worker's in-scope permission prompts. Avoid **Yolo**.
+   coordinator approves or denies each worker's in-scope permission prompts. For runs you leave alone
+   overnight, **Yolo** gives agents full access to the project and your computer, so none of them stops at a
+   prompt nobody answers. Choose it only for projects and machines you'd trust an agent with unwatched: it can
+   run any command, without asking. Add `orca-pods --full-access` so Codex works the same way.
 4. **Settings → Repository** (per repo, optional): add your install command (for example
    `npm ci`) under *Auto-run commands on worktree create*, so new worker worktrees can run tests immediately.
 5. In a terminal **inside Orca**, check everything:
