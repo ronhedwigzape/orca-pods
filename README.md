@@ -112,6 +112,7 @@ Got an error? See [Typed the wrong command?](docs/install.md#typed-the-wrong-com
 | [How it works](docs/how-it-works.md) | Orca's mechanics and pods' policy, the team, the rules it enforces, model and effort, what happens when an agent is missing |
 | [Benchmarks](docs/benchmarks.md) | every benchmarked version: what changed, what was added, hidden checks, time, tokens, checks and merges |
 | [How it compares, and its limits](docs/comparison.md) | pods next to superpowers, gstack, pstack and others; what it can't do yet |
+| [Security audits](docs/security.md) | each skills.sh audit finding, and what the code does now |
 
 ## Contributing
 

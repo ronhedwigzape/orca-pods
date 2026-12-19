@@ -166,6 +166,7 @@ Every modified file is backed up first as `<file>.bak-orca-pods-<timestamp>`.
 
 | Symptom | Fix |
 |---|---|
+| `npx skills add` says `SKILLS_AUDIT_FLAGGED` | That audit predates the current code. [security.md](security.md) shows each finding and what changed |
 | `orca status --json` fails | Open Orca, enable Settings → AI Capabilities → Orchestration (older: Experimental), and run it from a terminal inside Orca |
 | Doctor says `orchestration skill: not available` | Same setting, then **Update** global skills in Orca's Agents settings and restart your sessions |
 | Pods didn't start when it should have | Say "use pods". If it happens often, check that the doctor shows the rules as found for that agent |
