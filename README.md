@@ -697,7 +697,7 @@ workers can open its full principle skills too.
 
 ## Benchmarks
 
-Measured on December 17 to 19, 2026, up to pods 1.26.2. **These are only a few runs**, so read them as first measurements, not as
+Measured on December 17 to 19, 2026, up to pods 1.28.0. **These are only a few runs**, so read them as first measurements, not as
 proof. The agents never see the hidden checks they are graded on.
 
 **A hard task: GPS that goes silent in a React Native app** (timers, retries, two things at once). 11 hidden checks
@@ -713,7 +713,7 @@ and 6 project rules, such as "the original tests still pass".
 
 Time and tokens are averages per run. Opus ran at Claude Code's default effort; the other two at high.
 
-**Pods, by version and lead model** (one run each)
+**Pods, by version and lead model** (one run each; every version's full details are under "Release by release" below)
 
 | Pods | Lead | Time | Tokens | Hidden checks | Original tests still pass | Independent check |
 |---|---|---|---|---|---|---|
@@ -725,26 +725,13 @@ Time and tokens are averages per run. Opus ran at Claude Code's default effort; 
 | **1.21.0** | Neon | 18.1 min | 7.5 million | **11 of 11** | yes | accepted at the 1st check, by Opus |
 | 1.21.0 | Astra | 19 min, unfinished | 13.8 million | | | none: Codex's quota ran out first |
 | **1.24.0** | Opus 5.5 | 13.1 min | 5.2 million | **11 of 11** | yes | accepted at the 1st check, by Gemini |
-| **1.25.1** | Opus 5.5 | 13.7 min | 6.3 million | **11 of 11** | yes | accepted at the 2nd check, by Codex, after the 4 new comments were cut |
-| **1.26.0** | Opus 5.5 | 21.7 min | 8.1 million | **11 of 11** | yes | accepted at the 3rd check, by Codex; then merged into `main` |
-| **1.26.2** | Opus 5.5 | 12.8 min | 5.1 million | **11 of 11** | yes | accepted at the 2nd check, by Codex; merged by `crew.mjs merge` |
+| **1.25.1** | Opus 5.5 | 13.7 min | 6.3 million | **11 of 11** | yes | accepted at the 2nd check, by Codex |
+| **1.26.0** | Opus 5.5 | 21.7 min | 8.1 million | **11 of 11** | yes | accepted at the 3rd check, by Codex |
+| **1.26.2** | Opus 5.5 | 12.8 min | 5.1 million | **11 of 11** | yes | accepted at the 2nd check, by Codex |
+| 1.28.0 | Opus 5.5 | 17.7 min | 8.0 million | **11 of 11** | yes | accepted at the 3rd check, by Codex |
 
 - **On this task, one agent alone is still the better deal.** All three models passed every hidden check alone. Pods
-  can't score higher than that here; it can only cost more. With 1.21.0 it cost less than before: 2.3 times the time
-  and 1.6 times the tokens of Opus alone, and 1.4 and 1.3 times those of Neon alone.
-- **What changed in 1.21.0:** in the 1.19.0 and 1.20.0 runs, the lead broke "Retry GPS" while fixing something else,
-  rewrote the original test that covered it, and in 1.20.0 gave a convincing reason that the checker accepted. Now,
-  after the first check, only you can allow changes to more original tests. The checker must judge every original test
-  that changed before anything else. In both 1.21.0 runs one original test changed, for a reason the task itself
-  asked for, and both checkers confirmed that by running it.
-- **Led by Astra, it didn't finish.** In its sandbox, Codex couldn't reach Orca, so it used a reviewer of its own
-  model instead of another one. Without the sandbox, it fixed the code, then spent most of its 13.8 million tokens
-  trying the app in the iOS simulator and the Android emulator. Codex's quota ran out before any checker started.
-  It also read the agent skills of the real project, which it wasn't meant to see. Neither run counts.
-- **Fixed in 1.22.0:** led by Neon in Antigravity's one-shot mode, the lead stopped while it was still waiting for
-  the checker. The check finished and was right, but nobody read it back to the user. A lead started as one command
-  now waits for the verdict. Leads also stay out of simulators unless `.pods/VERIFY.md` gives the command, as
-  checkers already did.
+  can't score higher than that here; it can only cost more.
 - **Be careful with these numbers.** Pods' rules were tuned on this same task, so it's no longer a fair test for
   pods. Runs differ a lot, and one run per row says little.
 
@@ -756,35 +743,174 @@ webhooks, mentions, tags, links, sync, trash and digests. 16 hidden checks and 5
 |---|---|---|---|---|
 | Claude Opus 5.5 alone | 2 | 0 of 2: both sent no webhooks for private projects, even to people who can see them | **6.2 min** | **2.5 million** |
 | Pods 1.24.0, Opus 5.5 lead | 1 | **1 of 1** | 14.6 min | 4.7 million |
-| Pods 1.25.1, Opus 5.5 lead | 1 | 0 of 1: 15 of 16, missed a webhook check | 14.6 min, then a takeover | 6.3 million, 0.7 of it the takeover |
+| Pods 1.25.1, Opus 5.5 lead | 1 | 0 of 1: 15 of 16, missed a webhook check | 14.6 min, then a takeover | 6.3 million |
 | Pods 1.26.0, Opus 5.5 lead | 1 | 0 of 1: 15 of 16, the same webhook check | 17.7 min | 6.6 million |
 | Pods 1.26.2, Opus 5.5 lead | 1 | **1 of 1** | 14.7 min | 5.4 million |
+| Pods 1.28.0, Opus 5.5 lead | 1 | 0 of 1: 15 of 16, H6 again | 16.5 min | 6.8 million |
+
+- **Pods scores higher than one agent alone here**, in 2 of 5 runs so far, at about 2.4 times the time and 2 times
+  the tokens. The check it misses when it misses is always the same one, H6: people who can't see a private project
+  must get nothing of it through webhooks. One run per version can't tell a change in pods from the spread between runs.
+
+#### Release by release
+
+Every benchmarked version, newest first, in the same shape: what changed, what was added, then each task's result.
+Tokens count every agent in the run (the lead, its checkers and any takeover), with the cache reads.
+"Comments flagged" is the checker's list of new comments, one number per check (measured from 1.25.0 on).
+Versions not listed here were not benchmarked: their changes are in the [changelog](CHANGELOG.md).
+
+##### 1.28.0 (December 19, 2026), with 1.27.0
+
+- **Changed:** workers run the whole test suite before they finish; team specs carry SCOPE and INSTRUCTIONS lines.
+- **Added:** `check --scope` lists every file changed outside the task's scope for the checker; every checker runs
+  the whole suite once; `crew.mjs merge` runs the whole suite itself and refuses while it fails; `skills.mjs rules`
+  gives every worker and checker the project's `AGENTS.md`, the nested ones and the docs they link.
+
+| Task | Hidden checks | Project rules | Time | Tokens | Checks | Merge | Comments flagged |
+|---|---|---|---|---|---|---|---|
+| GPS | **11 of 11** | 6 of 6 | 17.7 min | 8.0 million: lead 4.4, checkers 3.6 | accepted at the 3rd, by Codex | by `crew.mjs merge` after the whole suite passed, branch deleted | 5, then 0, then 0 |
+| Private projects | 15 of 16, missed H6 | 5 of 5 | 16.5 min | 6.8 million: lead 4.6, checkers 2.3 | REVISE three times; the round limit stopped it | refused: no ACCEPT verdict, so left unmerged and the lead asked | 22, then 0, then 3 |
+
+- **The new gates fired.** Every checker got the project's rules: in GPS, `AGENTS.md` and the 12 docs it links; in
+  private projects, `AGENTS.md`. Both got the whole suite to run, and the GPS merge ran it again before merging.
+- **A bug in the scope list.** Both leads gave their scope with spaces between paths, and crew split only on
+  commas, so every changed file was listed as out of scope, even the ones in it. The checkers read the files and
+  judged them anyway. Fixed in 1.29.0.
+- **Private projects stopped unmerged, as it should.** Its checkers kept finding real leaks (objects returned by
+  create calls, old mentions, history after deletes), each fixed with a test. After three rounds the limit sent it
+  to the user, and `crew.mjs merge` refused without an accepted check. H6 was missed again.
+- More tokens and time than 1.26.2: three checks in each run instead of two, and each checker ran the whole suite.
+
+
+##### 1.26.2 (December 19, 2026), with 1.26.1
+
+- **Changed:** a takeover lead runs on the strong tier (Opus), not the top one (Fable). Choosing a lead no longer
+  makes an empty `(lead)` item, and leads merge only through `crew.mjs merge`.
+- **Added:** nothing new.
+
+| Task | Hidden checks | Project rules | Time | Tokens | Checks | Merge | Comments flagged |
+|---|---|---|---|---|---|---|---|
+| GPS | **11 of 11** | 6 of 6 | 12.8 min | 5.1 million | accepted at the 2nd, by Codex | by `crew.mjs merge`, branch deleted | 3, then 0 |
+| Private projects | **16 of 16** | 5 of 5 | 14.7 min | 5.4 million | accepted at the 3rd, by Codex | by `crew.mjs merge`, branch deleted | 17, then 5, then 0 |
+
+- A 1.26.1 attempt doesn't count: the Mac slept and both leads stopped. Keep going took over, but on Claude Fable,
+  which waits at a usage-credits prompt nobody answers. That is why 1.26.2 starts takeovers on Opus.
+
+##### 1.26.0 (December 18, 2026)
+
+- **Changed:** keep going switches the next lead with only the flags Orca allows for it (Cursor takes only
+  `--model`), and skips a lead Orca refuses. A re-check no longer lists comments the work only put back.
+- **Added:** `crew.mjs merge` (merges a verified `pods/` branch into the default branch and deletes it), skills
+  matched to each diff, and workers claimed with Orca's quota in mind.
+
+| Task | Hidden checks | Project rules | Time | Tokens | Checks | Merge | Comments flagged |
+|---|---|---|---|---|---|---|---|
+| GPS | **11 of 11** | original tests pass | 21.7 min | 8.1 million | accepted at the 3rd, by Codex | with plain git: `crew.mjs merge` refused | not recorded |
+| Private projects | 15 of 16, missed H6 | original tests pass | 17.7 min | 6.6 million | its last fix wasn't checked again | left unmerged; the lead asked | 33, then 7 |
+
+- `crew.mjs merge` refused every run because keep going had left an empty `(lead)` item, and the GPS lead went
+  around it with plain git. The work had been accepted, but a lead must never do that. Fixed in 1.26.1.
+
+##### 1.25.1 (December 18, 2026), with 1.25.0
+
+- **Changed:** keep going can take over at last (the quiet timer had been reset every 15 minutes by its own
+  check); refusals from Orca are reported; the fast lane runs the skill finder first.
+- **Added:** all 24 of Lauren Tan's pstack principles for makers and checkers, `slop.mjs` (every comment, lint
+  suppression and AI tell a change adds, listed for the checker), and `check --project` for a project's review rules.
+
+| Task | Hidden checks | Project rules | Time | Tokens | Checks | Merge | Comments flagged |
+|---|---|---|---|---|---|---|---|
+| GPS | **11 of 11** | original tests pass | 13.7 min | 6.3 million | accepted at the 2nd, by Codex | no merge command yet | 4, then 1 |
+| Private projects | 15 of 16, missed H6 | original tests pass | 14.6 min, then a takeover | 6.3 million (0.7 of it the takeover) | 3 checks | no merge command yet | 24, then 9, then 1 |
+
+- **The first real takeover.** The lead ran out of its Claude session as the third check came back. Keep going
+  picked Cursor, but Orca refused the switch because crew also sent `--effort`, so the run waited about 4 hours and
+  50 minutes for Claude's quota. A fresh lead then read the run, found nothing left to fix, and finished. Fixed in 1.26.0.
+
+##### 1.24.0 (December 18, 2026)
+
+- **Changed:** the objective (prompt once, sleep, wake to finished work); lines that repeated Orca's guide removed.
+- **Added:** keep going (an Orca automation starts a new lead when the run goes quiet), and benchmark runs record
+  the pods version, the Orca version and a fingerprint of Orca's orchestration guide.
+
+| Task | Hidden checks | Project rules | Time | Tokens | Checks | Merge | Comments flagged |
+|---|---|---|---|---|---|---|---|
+| GPS | **11 of 11** | original tests pass | 13.1 min | 5.2 million | accepted at the 1st, by Gemini | no merge command yet | not measured yet |
+| Private projects | **16 of 16** | not recorded | 14.6 min | 4.7 million | accepted at the 2nd, by Gemini | no merge command yet | not measured yet |
 
 - **The first task where pods scored higher than one agent alone.** Its Gemini checker found three leaks in the
-  first round; the lead fixed them, and the second check accepted. It cost 2.4 times the time and 1.9 times the
-  tokens. One run is still only one run.
-- **Keep going stayed out of the way:** in both runs its scheduled check ran inside Orca, saw an active run and
-  stepped aside, and the lead removed the automation at the end. A takeover after a real quota stop isn't measured
-  yet. Each run also records Orca's version (1.4.312) and its orchestration guide, which didn't change.
-- **1.25.1: the first real takeover.** The lead ran out of its Claude session just as the third check came back.
-  Keep going picked Cursor to take over, but Orca refused the switch: it accepts only `--model` for Cursor, and
-  crew also sent `--effort`. So the run waited until Claude's quota came back, about 4 hours and 50 minutes later.
-  Then a fresh lead read the run, found nothing left to fix, and finished. Fixed in 1.26.0: each agent gets the
-  flags Orca allows, and a lead Orca refuses is skipped.
-- **1.26.0 merges, and a bug showed up the first time.** Keep going had left an empty `(lead)` item, so
-  `crew.mjs merge` refused: "(lead) has no ACCEPT verdict yet". The GPS lead then merged with plain git. The work had
-  been accepted, so the result was right, but a lead must never go around that refusal. Fixed in 1.26.1: choosing a
-  lead makes no item, and leads merge only through `crew.mjs merge`. In private projects the lead left the branch
-  unmerged and asked, because its last fix hadn't been checked again.
-- **Private projects missed the same webhook check in 1.25.1 and 1.26.0** (H6: people who can't see a private
-  project must get nothing of it through webhooks), which 1.24.0 and 1.26.2 passed. One run per version can't tell
-  a change in pods from the spread between runs.
-- **1.26.2: both runs merged through `crew.mjs merge`** after their last check accepted, and crew deleted the
-  `pods/` branch. The checkers' comment lists went from 3 to none in GPS, and from 17 to 5 to none in private
-  projects. A 1.26.1 attempt doesn't count: the Mac slept and both leads stopped. Keep going took over, but on
-  Claude Fable, which waits for a usage-credits prompt nobody answers, so 1.26.2 starts takeovers on Opus again.
-- **The comment check at work (1.25.1):** the checker's list of new comments went from 24 to 9 to 1 over three
-  rounds; in GPS, the lead cut all 4.
+  first round; the lead fixed them, and the second check accepted.
+- Keep going stayed out of the way: its check ran inside Orca, saw an active run and stepped aside. Orca 1.4.312.
+
+##### 1.21.0 (December 18, 2026)
+
+- **Changed:** after the first check, only you can allow changes to more original tests (`--user-approved`), and
+  a checker no longer asks for a fix that would break what an original test proves.
+- **Added:** nothing new.
+
+| Lead | Hidden checks | Project rules | Time | Tokens | Checks | Merge | Comments flagged |
+|---|---|---|---|---|---|---|---|
+| Opus 5.5 | **11 of 11** | original tests pass | 12.0 min | 3.9 million | accepted at the 1st, by Gemini | no merge command yet | not measured yet |
+| Neon | **11 of 11** | original tests pass | 18.1 min | 7.5 million | accepted at the 1st, by Opus | no merge command yet | not measured yet |
+| Astra | unfinished | | 19 min | 13.8 million | none: Codex's quota ran out first | | |
+
+- In both finished runs one original test changed, for a reason the task itself asked for, and both checkers
+  confirmed that by running it.
+- **Led by Astra, it didn't finish.** In its sandbox Codex couldn't reach Orca, so it used a reviewer of its own
+  model. Without the sandbox it fixed the code, then spent most of its tokens in the iOS simulator and the Android
+  emulator. It also read the agent skills of the real project, which it wasn't meant to see. Neither run counts.
+- Fixed in 1.22.0: a lead started as one command (Neon in Antigravity's one-shot mode) stopped before reading the
+  checker's verdict. Such a lead now waits for it, and leads stay out of simulators unless `.pods/VERIFY.md` says how.
+
+##### 1.20.0 (December 18, 2026)
+
+- **Changed:** a checker stops at a fixed step and reports what it has, and starts no simulators or app builds
+  unless `.pods/VERIFY.md` gives the command.
+- **Added:** original tests are protected: `crew.mjs check` stops when the work changed, removed or switched off a
+  test that was there before it, unless a reason from the request is given, which the checker judges first.
+
+| Task | Hidden checks | Project rules | Time | Tokens | Checks | Merge | Comments flagged |
+|---|---|---|---|---|---|---|---|
+| GPS | 9 of 11 | no, 1 original test fails | 15.3 min | 7.6 million | **wrongly accepted** at the 3rd | no merge command yet | not measured yet |
+
+- The lead broke "Retry GPS" while fixing something else, rewrote the original test that covered it, and gave a
+  convincing reason that the checker accepted. That led to 1.21.0.
+
+##### 1.19.0 (December 18, 2026)
+
+- **Changed:** `orca-pods uninstall` asks first. Nothing changed in how a run works.
+- **Added:** a mistyped command names the one you meant, and `orca-pods` offers to install missing skills.
+
+| Task | Hidden checks | Project rules | Time | Tokens | Checks | Merge | Comments flagged |
+|---|---|---|---|---|---|---|---|
+| GPS | 9 of 11 | no, 2 original tests fail | 21.4 min | 12.7 million | not accepted after 3 | no merge command yet | not measured yet |
+
+- The same pattern as 1.20.0: a fix broke "Retry GPS" and its original test was rewritten. The checker caught it
+  this time, but the run ended unaccepted. That led to 1.20.0.
+
+##### 1.16.0 (December 17, 2026)
+
+- **Changed:** pods starts with the smallest model and effort that fit and raises them only when a check fails;
+  light changes need no second agent; checkers get a rough step limit.
+- **Added:** agents look for their own answers before they ask, a script for the same edit in many places, and
+  `setup` warns when agents could reach production data or keys.
+
+| Task | Hidden checks | Project rules | Time | Tokens | Checks | Merge | Comments flagged |
+|---|---|---|---|---|---|---|---|
+| GPS | **11 of 11** | original tests pass | 14.1 min | 6.5 million | accepted at the 2nd | no merge command yet | not measured yet |
+
+##### 1.14.0 (December 17, 2026)
+
+- **Changed:** the fast lane by default (the agent you chat with builds, one agent from another family checks); the
+  lead reads about 80% less of pods' instructions; team runs use fewer sessions.
+- **Added:** `crew.mjs check` picks the checker and writes its task in one step; a re-check looks only at the fixes.
+
+| Task | Hidden checks | Project rules | Time | Tokens | Checks | Merge | Comments flagged |
+|---|---|---|---|---|---|---|---|
+| GPS | 10 of 11 | original tests pass | 21.5 min | 10.2 million | not accepted after 3 | no merge command yet | not measured yet |
+
+#### Other tasks
+
 - **A task too easy to tell them apart: stale views after a cache change.** Opus alone passed all 11 hidden checks,
   so pods wasn't run on it.
 
