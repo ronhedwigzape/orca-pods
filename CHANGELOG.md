@@ -4,6 +4,16 @@ All notable changes to this project are documented here. The format is based on
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project follows
 [Semantic Versioning](https://semver.org/).
 
+## [1.32.2] - 2026-12-19
+
+### Fixed
+- **Quota takes the whole agent out**, whichever model it ran. After Cursor's plan limit stopped a GPT checker,
+  pods offered Grok on Cursor next, which hit the same limit.
+
+### Changed
+- Benchmarks: private projects passed all 16 hidden checks in all 3 runs on 1.31.0 (6 of 9 overall). GPS on
+  1.31.0 stopped before building, as on 1.29.0, which 1.32.1 fixes.
+
 ## [1.32.1] - 2026-12-19
 
 ### Fixed
@@ -540,6 +550,7 @@ Lessons from the reports of a real five-item run.
 - First release: coordinator and worker skills, maker–checker pipeline, per-task effort,
   vendor fallback, cross-platform installer with backup and uninstall, and the doctor.
 
+[1.32.2]: https://github.com/ronhedwigzape/orca-pods/releases/tag/v1.32.2
 [1.32.1]: https://github.com/ronhedwigzape/orca-pods/releases/tag/v1.32.1
 [1.32.0]: https://github.com/ronhedwigzape/orca-pods/releases/tag/v1.32.0
 [1.31.0]: https://github.com/ronhedwigzape/orca-pods/releases/tag/v1.31.0

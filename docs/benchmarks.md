@@ -53,8 +53,9 @@ webhooks, mentions, tags, links, sync, trash and digests. 16 hidden checks and 5
 | Pods 1.26.2, Opus 5.5 lead | 1 | **1 of 1** | 14.7 min | 5.4 million |
 | Pods 1.28.0, Opus 5.5 lead | 1 | 0 of 1: 15 of 16, H6 again | 16.5 min | 6.8 million |
 | Pods 1.29.0, Opus 5.5 lead | 1 | **1 of 1** | 14.2 min | 7.0 million |
+| Pods 1.31.0, Opus 5.5 lead | 3 | **3 of 3** | 4.7 to 14.7 min | 1.7 to 8.5 million |
 
-- **Pods scores higher than one agent alone here**, in 3 of 6 runs so far, at about 2.4 times the time and 2 times
+- **Pods scores higher than one agent alone here**, in 6 of 9 runs so far, and in all 3 since 1.31.0, at about 2.4 times the time and 2 times
   the tokens. The check it misses when it misses is always the same one, H6: people who can't see a private project
   must get nothing of it through webhooks. One run per version can't tell a change in pods from the spread between runs.
 
@@ -64,6 +65,28 @@ Every benchmarked version, newest first, in the same shape: what changed, what w
 Tokens count every agent in the run (the lead, its checkers and any takeover), with the cache reads.
 "Comments flagged" is the checker's list of new comments, one number per check (measured from 1.25.0 on).
 Versions not listed here were not benchmarked: their changes are in the [changelog](CHANGELOG.md).
+
+#### 1.31.0 (December 19, 2026)
+
+- **Changed:** for a rule about who may see what, the checker lists every place in the code where the data
+  leaves or shows (search, exports, feeds, emails, webhooks, sync, caches, errors) and tests each one as a user
+  who must not see it and as one who must. Every earlier pods miss on private projects was webhooks.
+- **Added (1.30.0):** the keep-going check looks for stuck workers every 2 minutes; `--full-access` setup.
+
+| Task | Hidden checks | Project rules | Time | Tokens | Checks | Merge |
+|---|---|---|---|---|---|---|
+| GPS | 4 of 11 | 5 of 6 | 2.1 min | 0.7 million | none | none |
+| Private projects, run 1 | **16 of 16** | 5 of 5 | 14.7 min | 8.5 million: lead 6.2, checker 1.7 | accepted at the 2nd, Opus after both Cursor checkers ran out of quota | by `crew.mjs merge` after the whole suite passed, branch deleted |
+| Private projects, run 2 | **16 of 16** | 5 of 5 | 4.7 min | 1.7 million | still running when a Claude Code dialog stopped the lead | not merged |
+| Private projects, run 3 | **16 of 16** | 5 of 5 | 10.7 min | 7.9 million: lead 7.4, Codex 0.4 | none: five checkers in a row ran out of quota or weren't signed in | rightly left unmerged |
+
+- **GPS stopped before building.** Claude Code's permission check refused the lead's python rewrite of the
+  source file, as on 1.29.0, and the lead stopped. The 4 checks it passed are code it never changed. 1.32.1
+  tells every agent to edit with its file-edit tool.
+- **Run 2:** Claude Code showed "Teach auto mode about your environment?" in the lead's terminal while it waited
+  for its checker, and the run went no further. The code was already built and committed.
+- **Run 3 found a bug in pods:** after Cursor's plan limit stopped a GPT checker, pods offered Grok on Cursor,
+  which hit the same limit. Since 1.32.2 a quota failure takes the whole agent out.
 
 #### 1.29.0 (December 19, 2026)
 

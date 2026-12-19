@@ -2,7 +2,7 @@
 name: orca-pods
 description: Build software in Orca with a checked team of agents, for heavy work only. Use inside Orca when the user's prompt asks for a change one agent is likely to get wrong - one rule or feature that must hold across many modules, a bug one agent already failed to fix, a project grown complex over many requests, anything touching auth, payments, data loss or releases - or asks to clean up the codebase, set up checks, or learn from past runs. A change one agent can do well (one feature or area, a clear fix, even a tricky one) goes without pods. The user does not need to say "pods", a mode or an objective; read them from the prompt. Also use for "orca-pods", "pods", "/orca-pods". Not for questions, explanations, tiny edits, a plain hand-off or "split this across agents" (Orca's orchestration skill), prompts naming another skill, "no pods", or a task spec headed [ORCA-PODS] (that is orca-pods-worker).
 ---
-<!-- orca-pods-version: 1.32.1 -->
+<!-- orca-pods-version: 1.32.2 -->
 
 # Orca Pods — Coordinator
 

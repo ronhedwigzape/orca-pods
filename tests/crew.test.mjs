@@ -562,3 +562,14 @@ test('check: a rule about who may see what makes the checker test every exit, an
   c.run('check', '--item', 'V2', '--gravity', 'normal', '--base', base, '--agent', 'claude', '--model', 'claude-fable-5', '--criteria', 'Totals round half to even.');
   assert.doesNotMatch(fs.readFileSync(path.join(c.dir, '.pods/fast/V2-check.md'), 'utf8'), /EVERY EXIT/);
 });
+
+test('failed: quota takes the whole agent out, so a Cursor plan limit on GPT does not send the next check to Grok on Cursor', () => {
+  const cursor = { cursor: { strong: { id: 'gpt-6.2-sol', family: 'openai', efforts: E }, top: { id: 'grok-4.7', family: 'xai', efforts: E } } };
+  const c = crew({ agents: ['claude', 'cursor', 'antigravity'], more: { tiers: { ...doctor(['claude', 'antigravity']).tiers, ...cursor }, families: { claude: 'anthropic', cursor: 'unknown', antigravity: 'google' } }, limits: { antigravity: { session: win(90) } } });
+  assert.equal(c.work('failed', 'V', 'implementer', 'claude', 'claude-opus-5', '--reason', 'rate-limit').code, 0);
+  assert.equal(c.pick('V', 'implementer', 'serious').agent, 'cursor');
+  assert.equal(c.work('failed', 'V', 'implementer', 'cursor', 'gpt-6.2-sol', '--reason', 'quota').code, 0);
+  const next = c.pick('V', 'implementer', 'serious');
+  assert.equal(next.agent, 'antigravity', JSON.stringify(next));
+  assert.ok(c.data().out.some((o) => o.agent === 'cursor' && !o.family && o.reason === 'quota'));
+});

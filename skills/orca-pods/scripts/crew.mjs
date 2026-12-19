@@ -347,7 +347,8 @@ const filesOf = (list) => [...new Set(list.map((x) => x.file))];
 // What to do about each reason. `out` says what stops being offered, and for how long.
 const LATER = (m) => () => NOW + m * MIN;
 const REASONS = {
-  quota: { out: (w) => ({ family: w.family }), until: LATER(60), do: 'Out of quota. Another agent continues.' },
+  // Quota belongs to the account, not the model: a Cursor plan limit stops Grok as surely as GPT.
+  quota: { out: () => ({}), until: LATER(60), do: 'Out of quota: the whole agent is out until it resets, whichever model it runs. Another agent continues.' },
   'rate-limit': { out: (w) => ({ family: w.family }), until: LATER(10), do: 'Busy for now. Another agent continues.' },
   auth: { out: () => ({}), do: 'Not signed in. Tell the user once; another agent continues. When it is fixed: back --agent.' },
   model: { out: (w) => (w.model ? { model: w.model } : {}), do: 'That model is not available. Use the next one.' },
