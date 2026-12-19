@@ -4,6 +4,23 @@ All notable changes to this project are documented here. The format is based on
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project follows
 [Semantic Versioning](https://semver.org/).
 
+## [1.29.0] - 2026-12-19
+
+### Changed
+- **Solo first.** Pods now runs only for heavy work: a rule or feature that must hold across many modules, a bug
+  one agent already failed to fix, a project grown complex over many requests, or login, payments, data loss and
+  releases. A change one agent can do well, even a tricky one in one module, is done by that agent alone, with the
+  project's instructions and whole test suite, and pods says so in one line. "use pods" still starts it. The
+  benchmarks are the reason: one Opus 5.5 agent matched pods on every task that stays in one area, in less than
+  half the time and tokens, and pods scored higher only on a rule across 23 modules.
+- The README is short: who needs pods (with the benchmark evidence), a flow diagram, the quick start, and links.
+  The rest moved to `docs/` (install, usage, how it works, benchmarks, comparison), with repeated parts merged,
+  such as the two mode tables.
+
+### Fixed
+- `check --scope` split paths only on commas, so a scope written with spaces listed every changed file as out
+  of scope, also the ones in it. Both 1.28.0 benchmark runs hit this. Spaces, commas and trailing slashes work now.
+
 ## [1.28.0] - 2026-12-19
 
 ### Added
@@ -472,6 +489,7 @@ Lessons from the reports of a real five-item run.
 - First release: coordinator and worker skills, maker–checker pipeline, per-task effort,
   vendor fallback, cross-platform installer with backup and uninstall, and the doctor.
 
+[1.29.0]: https://github.com/ronhedwigzape/orca-pods/releases/tag/v1.29.0
 [1.28.0]: https://github.com/ronhedwigzape/orca-pods/releases/tag/v1.28.0
 [1.27.0]: https://github.com/ronhedwigzape/orca-pods/releases/tag/v1.27.0
 [1.26.2]: https://github.com/ronhedwigzape/orca-pods/releases/tag/v1.26.2

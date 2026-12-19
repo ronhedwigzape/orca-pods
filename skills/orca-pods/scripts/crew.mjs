@@ -330,7 +330,7 @@ function runSuite(cmd) {
 }
 // Files this work changed outside the paths it was given (`src/cart, lib/*.ts`). New test files never count.
 function outOfScope(range, scope) {
-  const parts = scope.split(',').map((s) => s.trim().replace(/^\.\//, '')).filter(Boolean); if (!parts.length) return [];
+  const parts = scope.split(/[\s,]+/).map((s) => s.replace(/^\.\//, '').replace(/\/+$/, '')).filter(Boolean); if (!parts.length) return [];
   const rx = parts.map((p) => new RegExp(`^${p.replace(/[.+^${}()|[\]\\]/g, '\\$&').replace(/\*\*\/?/g, '\0').replace(/\*/g, '[^/]*').replace(/\?/g, '[^/]').replace(/\0/g, '.*')}(/|$)`));
   const lines = git(REPO, '-c', 'core.quotePath=false', 'diff', '--name-status', '--no-renames', range).split('\n').filter(Boolean).map((l) => l.split('\t'));
   return lines.filter(([s, f]) => f && !f.startsWith('.pods/') && !(s === 'A' && TEST_FILE.test(f)) && !rx.some((r) => r.test(f))).map(([s, f]) => `${f}${s === 'D' ? ' (deleted)' : ''}`);

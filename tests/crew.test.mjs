@@ -466,6 +466,9 @@ test('check: files outside the scope go to the checker, and light work outside i
   assert.match(spec, /OUT OF SCOPE: this work may change only src\/cart, package\.json, but it also changes:\n- src\/auth\/login\.js\n/);
   assert.doesNotMatch(spec, /- tests\/total\.test\.js/);
   assert.match(spec, /FULL SUITE: npm test\. Run it once, at the end\./);
+  const spaced = c.run('check', '--item', 'C2', '--gravity', 'normal', '--base', base, '--agent', 'claude', '--model', 'claude-fable-5', '--criteria', 'total works', '--scope', 'src/cart/ tests package.json');
+  assert.equal(spaced.code, 0, spaced.err);
+  assert.match(fs.readFileSync(path.join(c.dir, '.pods/fast/C2-check.md'), 'utf8'), /also changes:\n- src\/auth\/login\.js\nFor each/);
   c.git('rm', '-q', 'src/auth/login.js'); c.git('commit', '-qm', 'fix: undo auth');
   const since = c.git('rev-parse', 'HEAD~1');
   c.run('check', '--item', 'C1', '--base', base, '--since', since, '--agent', 'claude', '--model', 'claude-fable-5', '--criteria', 'total works');

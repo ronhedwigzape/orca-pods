@@ -41,7 +41,7 @@ guide (`orca skills get orchestration --full`), which pods builds on. When the g
 
 One run each with Claude Opus 5.5: plain and placebo both passed every hidden check and project rule,
 in under a minute per task. So on tasks this small, pods can't do better than one agent. Use harder
-tasks to learn more, for example your own. The [main README](../README.md#benchmarks) shows the results on
+tasks to learn more, for example your own. The [benchmarks page](../docs/benchmarks.md) shows the results on
 harder tasks, pods included.
 
 ## Your own tasks
