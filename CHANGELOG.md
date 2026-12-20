@@ -4,6 +4,26 @@ All notable changes to this project are documented here. The format is based on
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project follows
 [Semantic Versioning](https://semver.org/).
 
+## [1.33.0] - 2026-12-20
+
+### Changed
+- **Pods starts only for super complex work**: one rule that must hold across many modules, a bug whose cause
+  runs through many modules or systems, or a project grown complex over many requests. Anything in one module
+  or area stays with one agent, however hard: a hard bug, timers and races, a bug a first try didn't fix, or
+  high stakes in one place. "A bug one agent already failed to fix" and "auth, payments, data loss, releases"
+  no longer start pods by themselves; a one-way door in solo work still waits for the user's yes.
+- **Every pods worker applies all the principles, always**, not only when no principles skill is installed:
+  Lauren Tan's 24 pstack principles, the practices from her talk "All Code Is Slop (Except Mine)" and pstack's
+  playbooks (restate the goal, blast radius, architect from the call site, model state machines and races first,
+  evidence of action and state, corrections become checks, trust before scale, a decision trail), and Andrej
+  Karpathy's four (think before coding, simplicity first, surgical changes, goal-driven execution).
+
+### Fixed
+- README and docs claims checked against the benchmark data: "less than half the time and tokens" was no
+  longer true after the 1.32.3 GPS run, the Node badge said 18 while the skills CLI needs 22.20, pstack's star
+  count was wrong, and the cost of pods is 2 to 3 times one agent's. The benchmark tables now include the GPS
+  runs on 1.29.0, 1.31.0 and 1.32.3.
+
 ## [1.32.3] - 2026-12-19
 
 ### Fixed
@@ -560,6 +580,7 @@ Lessons from the reports of a real five-item run.
 - First release: coordinator and worker skills, maker–checker pipeline, per-task effort,
   vendor fallback, cross-platform installer with backup and uninstall, and the doctor.
 
+[1.33.0]: https://github.com/ronhedwigzape/orca-pods/releases/tag/v1.33.0
 [1.32.3]: https://github.com/ronhedwigzape/orca-pods/releases/tag/v1.32.3
 [1.32.2]: https://github.com/ronhedwigzape/orca-pods/releases/tag/v1.32.2
 [1.32.1]: https://github.com/ronhedwigzape/orca-pods/releases/tag/v1.32.1

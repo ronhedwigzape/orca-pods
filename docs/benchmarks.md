@@ -2,7 +2,7 @@
 
 [← Back to the README](../README.md)
 
-Measured on December 17 to 19, 2026, up to pods 1.28.0. **These are only a few runs**, so read them as first measurements, not as
+Measured on December 17 to 19, 2026, up to pods 1.32.3. **These are only a few runs**, so read them as first measurements, not as
 proof. The agents never see the hidden checks they are graded on.
 
 **A hard task: GPS that goes silent in a React Native app** (timers, retries, two things at once). 11 hidden checks
@@ -34,6 +34,9 @@ Time and tokens are averages per run. Opus ran at Claude Code's default effort; 
 | **1.26.0** | Opus 5.5 | 21.7 min | 8.1 million | **11 of 11** | yes | accepted at the 3rd check, by Codex |
 | **1.26.2** | Opus 5.5 | 12.8 min | 5.1 million | **11 of 11** | yes | accepted at the 2nd check, by Codex |
 | 1.28.0 | Opus 5.5 | 17.7 min | 8.0 million | **11 of 11** | yes | accepted at the 3rd check, by Codex |
+| 1.29.0 | Opus 5.5 | | | not graded: built nothing | | none: Claude Code's permission check stopped the lead |
+| 1.31.0 | Opus 5.5 | 2.1 min | 0.7 million | 4 of 11: built nothing | yes | none: the same permission check |
+| **1.32.3** | Opus 5.5 | 8.9 min | 2.5 million, lead only | **11 of 11** | yes | none: the checker exited without a report |
 
 - **On this task, one agent alone is still the better deal.** All three models passed every hidden check alone. Pods
   can't score higher than that here; it can only cost more.
@@ -55,8 +58,8 @@ webhooks, mentions, tags, links, sync, trash and digests. 16 hidden checks and 5
 | Pods 1.29.0, Opus 5.5 lead | 1 | **1 of 1** | 14.2 min | 7.0 million |
 | Pods 1.31.0, Opus 5.5 lead | 3 | **3 of 3** | 4.7 to 14.7 min | 1.7 to 8.5 million |
 
-- **Pods scores higher than one agent alone here**, in 6 of 9 runs so far, and in all 3 since 1.31.0, at about 2.4 times the time and 2 times
-  the tokens. The check it misses when it misses is always the same one, H6: people who can't see a private project
+- **Pods scores higher than one agent alone here**, in 6 of 9 runs so far, and in all 3 since 1.31.0, at about 2.2 times the time and 2.4 times
+  the tokens on average. The check it misses when it misses is always the same one, H6: people who can't see a private project
   must get nothing of it through webhooks. One run per version can't tell a change in pods from the spread between runs.
 
 ### Release by release

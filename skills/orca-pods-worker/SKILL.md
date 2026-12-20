@@ -2,7 +2,7 @@
 name: orca-pods-worker
 description: Protocol for an agent started by an Orca Pods coordinator — any task spec beginning with [ORCA-PODS] ROLE (explorer, planner, plan-critic, test-writer, implementer, verifier, judge, verification-smith, guardrail-smith, scanner). Use together with Orca's own orchestration worker instructions whenever your task mentions orca-pods.
 ---
-<!-- orca-pods-version: 1.32.3 -->
+<!-- orca-pods-version: 1.33.0 -->
 
 # Orca Pods — Worker
 
@@ -70,8 +70,9 @@ This skill adds the pods *craft rules* and the *report format*.
 
 ## Craft rules (all roles)
 - **Principles and top skills.** Follow every installed skill listed on your spec's `SKILLS:` line (such as
-  `pstack`, `ui-ux-pro-max`, `impeccable`, or `unslop`) for code, UI/UX and prose. When no installed
-  principles skill is listed, apply `principles.md` next to this file (Lauren Tan's engineering principles).
+  `pstack`, `ui-ux-pro-max`, `impeccable`, or `unslop`) for code, UI/UX and prose. Always apply every rule in
+  `principles.md` next to this file (Lauren Tan's principles and practices, Andrej Karpathy's four); a listed
+  skill adds to them and gives the full text.
 - **Edit files with your file-edit tool**, one readable change at a time, never with a shell script that
   rewrites them (heredocs, `sed -i`, python): agents' permission checks refuse those. A step a permission
   check refuses stays refused: finish what doesn't need it, and name the refused step in your report.

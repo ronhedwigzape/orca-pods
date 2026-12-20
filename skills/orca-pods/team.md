@@ -114,8 +114,8 @@ It searches every skill on this machine and in the project, for all agents.
   Never install one unasked.
 - **Every verifier spec** gets the output of `node scripts/slop.mjs --dir <repo> --range <start>..<head>`:
   the comments, lint suppressions, AI tells and UI files the item adds, routed to the best installed skills
-  for the project (`pstack`, `ui-ux-pro-max`, `impeccable`, `unslop`, etc.). When no installed principles
-  skill matches, workers fall back to `principles.md` in the orca-pods-worker skill.
+  for the project (`pstack`, `ui-ux-pro-max`, `impeccable`, `unslop`, etc.). Every worker also applies
+  all of `principles.md` in the orca-pods-worker skill, whatever else is installed.
 - **Every spec** has an INSTRUCTIONS line: the output of `node scripts/skills.mjs rules --dir <repo> --files
   "<the item's scope>"` (for a verifier, `--range <start>..<head>`). Leave none out: they are the project's rules.
 - **Every spec** names the item's scope: the folders and files it may change. The verifier lists each

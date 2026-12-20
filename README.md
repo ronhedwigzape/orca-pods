@@ -2,35 +2,36 @@
 
 # Orca Pods
 
-**Prompt once, go to sleep, wake up to finished work. Orca Pods runs the development skills you already use through the whole pipeline in [Orca](https://github.com/stablyai/orca): the best skill for each step, a model from another family that tries to break every change, and a run that keeps going when an agent runs out.**
+**Built so you can prompt once, go to sleep and wake up to finished work. Orca Pods runs the development skills you already use through the whole pipeline in [Orca](https://github.com/stablyai/orca): the best skill for each step, a checker from another model family (whenever one has quota) that tries to break every change, and a run that keeps going when an agent runs out.**
 
 [![skills.sh](https://skills.sh/b/ronhedwigzape/orca-pods)](https://skills.sh/ronhedwigzape/orca-pods)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
-[![Version](https://img.shields.io/badge/version-1.32.3-green.svg)](https://github.com/ronhedwigzape/orca-pods/releases)
-![Node](https://img.shields.io/badge/node-%E2%89%A518-339933.svg)
+[![Version](https://img.shields.io/badge/version-1.33.0-green.svg)](https://github.com/ronhedwigzape/orca-pods/releases)
+![Node](https://img.shields.io/badge/node-%E2%89%A522.20-339933.svg)
 ![Platforms](https://img.shields.io/badge/platform-macOS%20%7C%20Windows%20%7C%20Linux-lightgrey.svg)
 
 </div>
 
-Orca Pods is for the work one agent gets wrong. It runs a checked team in Orca: the skills you already use for
-each step, a model from another family that tries to break every change, your project's own rules and whole test
+Orca Pods is for super complex work, the kind one agent gets wrong. It runs a checked team in Orca: the skills you
+already use for each step, a checker from another model family (whenever one has quota) that tries to break every change, your project's own rules and whole test
 suite as the bar, and a run that keeps going when an agent runs out. Work one agent can do well stays with one agent.
 
 ## Do you need it?
 
-**Probably not at first.** If a task isn't that complex, use one good agent alone. In our
-[benchmarks](docs/benchmarks.md), one Claude Opus 5.5 agent was as good as pods on every task that stays in one
-area, in less than half the time and tokens:
+**Probably not.** For anything in one module or area, a hard bug included, use one good agent alone. In our
+[benchmarks](docs/benchmarks.md), one Claude Opus 5.5 agent passed every hidden check on every task that stays in
+one area. On the one such task we also gave pods, it was faster and used fewer tokens than every pods run:
 
 | Task | One Opus 5.5 agent | Orca Pods (1.21.0 to 1.32.3) |
 |---|---|---|
 | Five smaller tasks: a rounding bug, CSV import, session tokens, a hidden error, a refused location | **all passed**, 0.8 to 2 min, 0.2 to 1.3 million tokens | not needed, so not run |
-| A hard bug in one module: GPS that goes silent (timers, retries, races) | **3 of 3 passed**, 5.2 min, 2.4 million tokens | 8 of 11 runs passed; those took 8.9 to 22 min, 2.5 to 8.1 million tokens. In 2 runs before 1.32.1, Claude Code's permission check stopped the lead before it built anything |
-| One rule across 23 modules: private projects that must stay hidden in lists, search, exports, feeds, webhooks… | 0 of 2 passed, 6.2 min, 2.5 million tokens | **6 of 9 passed; all 3 on 1.31.0**, since checkers test every way data leaves the app. 4.7 to 17.7 min, 1.7 to 8.5 million tokens |
+| A hard bug in one module: GPS that goes silent (timers, retries, races) | **3 of 3 passed**, 5.2 min, 2.4 million tokens | 8 of 11 runs passed every hidden check; those took 8.9 to 21.7 min, 2.5 to 8.1 million tokens. Of the other 3, Codex ran out of quota in one, and in 2 (before 1.32.1) Claude Code's permission check stopped the lead before it built anything |
+| One rule across 23 modules: private projects that must stay hidden in lists, search, exports, feeds, webhooks… | 0 of 2 passed, 6.2 min, 2.5 million tokens | **6 of 9 runs passed every hidden check, including all 3 on 1.31.0**, the version where the lead and checker must test every way data leaves the app (3 runs are too few to prove that change caused it). All 9 took 4.7 to 17.7 min, 1.7 to 8.5 million tokens |
 
-**Bring the team in when the work gets heavy:** a project that has grown complex over many requests, a rule that
-must hold in many places at once, a bug one agent already failed to fix, or anything touching login, payments,
-data loss or releases. Pods decides this from your prompt: it does light work solo and says so, and you can always
+**Bring the team in only when the work is super complex:** a project that has grown complex over many requests,
+a rule that must hold in many places at once, or a bug whose cause runs through many modules or systems. A hard
+bug in one module stays with one agent, even one touching login, payments,
+data loss or releases. Pods decides this from your prompt: it does everything else solo and says so, and you can always
 say "use pods" or "no pods". In a [routing test](docs/benchmarks.md#routing-test-1323-december-19-2026) without those words,
 the refused location and GPS prompts stayed with one agent, and private projects brought pods in.
 
@@ -38,13 +39,13 @@ the refused location and GPS prompts stayed with one agent, and private projects
 
 ```mermaid
 flowchart TD
-    A["You type what you want in an Orca chat"] --> B{"Heavy work, or you said 'use pods'?"}
+    A["You type what you want in an Orca chat"] --> B{"Super complex work, or you said 'use pods'?"}
     B -- "no" --> S["Solo: one agent builds it, follows AGENTS.md, runs the whole test suite"]
     B -- "yes" --> R["Read the project's AGENTS.md and the docs it links; work on a pods/ branch"]
     R --> L{"Three or more independent items, or critical?"}
     L -- "no: fast lane" --> F["The lead builds it, in scope, with the best installed skills"]
     L -- "yes: team lane" --> T["Plan, your approval, then builders work in parallel"]
-    F --> C["Check: an agent from another model family tries to break it, runs the whole suite, and judges the project rules, the files outside the scope and every new comment"]
+    F --> C["Check: an agent from another model family, when one has quota, tries to break it, runs the whole suite, and judges the project rules, the files outside the scope and every new comment"]
     T --> C
     C -- "REVISE" --> F
     C -- "ACCEPT" --> M["crew merge: the whole suite again, then merge into main and delete the branch; never pushes"]

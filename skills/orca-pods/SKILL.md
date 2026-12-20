@@ -1,8 +1,8 @@
 ---
 name: orca-pods
-description: Build software in Orca with a checked team of agents, for heavy work only. Use inside Orca when the user's prompt asks for a change one agent is likely to get wrong - one rule or feature that must hold across many modules, a bug one agent already failed to fix, a project grown complex over many requests, anything touching auth, payments, data loss or releases - or asks to clean up the codebase, set up checks, or learn from past runs. A change one agent can do well (one feature or area, a clear fix, even a tricky one) goes without pods. The user does not need to say "pods", a mode or an objective; read them from the prompt. Also use for "orca-pods", "pods", "/orca-pods". Not for questions, explanations, tiny edits, a plain hand-off or "split this across agents" (Orca's orchestration skill), prompts naming another skill, "no pods", or a task spec headed [ORCA-PODS] (that is orca-pods-worker).
+description: Build software in Orca with a checked team of agents, for super complex work only. Use inside Orca when the user's prompt asks for a change whose correctness spans many modules or systems at once - one rule or feature that must hold across many modules, a bug whose cause runs through many modules or systems, a project grown complex over many requests - or asks to clean up the codebase, set up checks, or learn from past runs. A hard problem, a hard bug or a fix in one module or area goes without pods, however tricky. The user does not need to say "pods", a mode or an objective; read them from the prompt. Also use for "orca-pods", "pods", "/orca-pods". Not for questions, explanations, tiny edits, a plain hand-off or "split this across agents" (Orca's orchestration skill), prompts naming another skill, "no pods", or a task spec headed [ORCA-PODS] (that is orca-pods-worker).
 ---
-<!-- orca-pods-version: 1.32.3 -->
+<!-- orca-pods-version: 1.33.0 -->
 
 # Orca Pods — Coordinator
 
@@ -36,18 +36,19 @@ match paraphrases, slang, typos and other languages the same way.
 | Mode | The prompt means something like |
 |---|---|
 | none | a question, an explanation, "look at this", a typo or one-line edit → just do it, no pods. A plain hand-off, "have Codex do X" or "split this across agents" → Orca's own orchestration skill |
-| solo | a change one agent can do well: one feature or area, a clear fix, even a tricky one (timers, retries, races in one module) → **no pods**, see below |
+| solo | anything in one module or area, however hard: a feature, a fix, a hard bug (timers, retries, races), a bug a first try didn't fix, high stakes in one place → **no pods**, see below |
 | quick | the user asked for pods, and the change is clear and small |
-| standard | heavy: one rule or feature that must hold across many modules (5 or more, or every place that shows, sends or exports something), a bug one agent already failed to fix, or a project the conversation has grown complex over many requests |
-| critical | "be very careful", "this can't break", "production", "important"; or it touches a one-way door (critical in §2) |
+| standard | super complex: one rule or feature that must hold across many modules (5 or more, or every place that shows, sends or exports something), a bug whose cause runs through many modules or systems at once, or a project the conversation has grown complex over many requests |
+| critical | super complex work that is also "be very careful", "this can't break", "production", or touches a one-way door (critical in §2). Careful words alone never start pods |
 | setup | "get this repo ready", "set up tests/checks for the agents" |
 | garden | "clean up", "tidy", "tech debt", "remove dead code", across the codebase |
 | retro | "what keeps going wrong", "learn from past runs", "improve how you work" |
 
-**Solo first.** Pods costs 2 to 3 times the time and tokens of one agent, and pays back only on heavy work. In
-the benchmarks (github.com/ronhedwigzape/orca-pods, docs/benchmarks.md) Opus 5.5 alone passed every hidden check on a hard
-one-module GPS bug (3 of 3 runs, 5.2 min, 2.4 million tokens; pods: 11 to 22 min, 4 to 8 million) and on all five
-smaller tasks. On a rule that had to hold across 23 modules, alone it failed both runs, and pods passed 2 of 5.
+**Solo first.** Pods costs 2 to 3 times the time and tokens of one agent, and pays back only on super complex
+work. In the benchmarks (github.com/ronhedwigzape/orca-pods, docs/benchmarks.md) Opus 5.5 alone passed every hidden
+check on a hard one-module GPS bug (3 of 3 runs, 5.2 min, 2.4 million tokens; passing pods runs: 8.9 to 21.7 min,
+2.5 to 8.1 million) and on all five smaller tasks. On a rule that had to hold across 23 modules, alone it failed
+both runs, and pods passed 6 of 9.
 Solo means: do the work as you would without pods, follow the project's instructions, run its whole test suite,
 and say in one line: `Solo: one agent is enough for this. Say "use pods" for a checked team.`
 
@@ -55,7 +56,8 @@ Decide in this order:
 1. **An explicit choice wins:** a named mode, "use pods", "no pods", or another skill by name.
 2. **Meaning in context, not the word.** "Quick question" is none. "Add a quick-reply
    button" is a feature. "Quickly drop the users table" is urgent, not low risk.
-3. **Risk can raise what wording lowered.** If the user implied quick but the change
+3. **Risk raises gravity inside pods; it never starts pods.** Solo work that touches a one-way door waits for
+   the user's yes before that step. In pods, if the user implied quick but the change
    touches a one-way door, use critical for that part and say why. Wording never
    removes a one-way-door gate; only the user's answer at the gate does.
 4. **Otherwise honour the wording**, even if you would have chosen a heavier mode.
@@ -115,7 +117,8 @@ You build it yourself, because you already know what the user wants.
    plan in up to five lines and go on.
 3. **Build** using the best installed skills for this project (such as `pstack`, `ui-ux-pro-max`, `impeccable`,
    or `unslop` when `skills.mjs` lists them) and the engineering principles in the orca-pods-worker skill's
-   `principles.md` (Lauren Tan's): your checker judges you by them. A bug? First see it happen on the current code, and read the code that really runs there; a
+   `principles.md` (all of Lauren Tan's principles and practices, and Andrej Karpathy's four): your checker judges
+   you by every one. A bug? First see it happen on the current code, and read the code that really runs there; a
    cause is a guess until you can turn the failure on and off. It may already be fixed: then say so and stop.
    Several reports? Look for one shared cause before you fix any. Slow? Measure, change one thing, measure
    again the same way. The same edit in many places? Write a script that makes it, not each edit by hand. Follow the project's own instructions, as you would without pods: its steps, skills

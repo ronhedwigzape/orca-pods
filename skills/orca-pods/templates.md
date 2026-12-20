@@ -80,7 +80,7 @@ Item <id>. Criteria are the source of truth: <paste>. Range: git diff <start-sha
 1. Run the .pods/VERIFY.md checks for this item, plus any runtime check for changed behavior. Then run the
    whole test suite once (the FULL line in VERIFY.md): a test that passes at <start-sha> and fails now is REVISE.
 2. Read every line of the diff: criteria met; tests real (not tautological, not
-   weakened); root cause fixed; skills on SKILLS (or principles.md when none is listed) kept; boundaries respected;
+   weakened); root cause fixed; skills on SKILLS and every rule in principles.md kept; boundaries respected;
    every rule in the INSTRUCTIONS files kept (a breach is REVISE: quote the rule with file:line);
    no file changed outside SCOPE that the criteria don't need (list each one; it is REVISE); nothing allowed or shown that the plan doesn't name; no test
    expectation reversed without the plan saying so.

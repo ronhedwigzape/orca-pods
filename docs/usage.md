@@ -40,18 +40,18 @@ The whole prompt is the objective, and the mode is the closest match in meaning:
 | You type something like | Mode | What happens |
 |---|---|---|
 | a question, an explanation, a typo or one-line edit | none | the agent just does it |
-| a change one agent can do well: one feature or area, a clear fix, even a tricky one | solo | **no pods**: one agent builds it and runs your whole test suite. Say "use pods" for a checked team |
+| anything in one module or area, however hard: a feature, a fix, a hard bug, a bug a first try didn't fix | solo | **no pods**: one agent builds it and runs your whole test suite. Say "use pods" for a checked team |
 | "use pods" with a clear, small change | `quick` | the lead builds and tries it out → one checker, unless it's light |
-| a rule or feature that must hold across many modules, a bug one agent already failed to fix, a project grown complex over many requests | `standard` | the lead builds → one checker. Three or more independent items: plan → **your approval** → in parallel: implement with tests → verify → whole test run |
-| "be very careful", "this can't break", or anything touching login, payments, data loss or releases | `critical` | plan ⇄ critique → **your approval** → per item: tests → implement → verify → final verify |
+| super complex: a rule or feature that must hold across many modules, a bug whose cause runs through many modules or systems, a project grown complex over many requests | `standard` | the lead builds → one checker. Three or more independent items: plan → **your approval** → in parallel: implement with tests → verify → whole test run |
+| super complex work that must not break, or that touches login, payments, data loss or releases (careful words alone don't start pods) | `critical` | plan ⇄ critique → **your approval** → per item: tests → implement → verify → final verify |
 | "get this repo ready for agents" | `setup` | `.pods/VERIFY.md`, `scripts/verify/*`, a feature map and the first lint guardrails; once per repo |
 | "clean up", "tech debt", "remove dead code" | `garden` | a scanner logs anti-patterns to `.pods/GARDEN.md`; repeated ones become guardrails, then get cleaned up |
 | "what keeps going wrong", "learn from past runs" | `retro` | repeated slips and your corrections become guardrails, or rules that must pass a before/after test |
 | "have Codex do X", "split this across agents" | | Orca's own orchestration skill |
 
-**Why solo first:** in the [benchmarks](benchmarks.md), one Opus 5.5 agent alone passed every task that stays in one
-area, in a third of the time and tokens. Pods scored higher only where a rule had to hold across 23 modules. So
-start without pods, and bring the team in when the project has grown complex over many requests.
+**Why solo first:** in the [benchmarks](benchmarks.md), one Opus 5.5 agent alone passed every hidden check on every
+task that stays in one area, the hard GPS bug included, faster and with fewer tokens than every pods run on it.
+Pods scored higher only where a rule had to hold across 23 modules. So pods is for super complex work only.
 
 - Pods announces its choice in one line and carries on. Reply "no pods", "use pods" or another mode to change it.
 - Risk beats wording: "quickly drop the users table" is still `critical`.
@@ -196,7 +196,7 @@ You don't need to tell pods which skills to use:
    to pick the best installed skills for what actually changed (for example `pstack`, `ui-ux-pro-max`,
    `impeccable`, or `unslop`), without pulling UI skills into backend-only diffs.
 3. During verification, `slop.mjs` routes added comments, AI tells in prose, and changed UI files directly
-   to those matched installed skills, falling back to `principles.md` only when no code/principles skill is installed.
+   to those matched installed skills. Every worker also applies all of `principles.md`, whatever is installed.
 4. The worker gets the exact path, so a skill installed for one agent works for all of them.
 5. Skills that don't help in two tasks (deduplicated per item), and fail more often than they help, stop
    being suggested in that project (`.pods/skills.json`).

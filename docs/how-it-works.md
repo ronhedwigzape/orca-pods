@@ -195,7 +195,7 @@ Each worker is reported once per reason. Run `crew.mjs watch` to look right away
 ## Working practices built in
 
 The skills encode working practices described publicly by Andrej Karpathy and by
-Lauren Tan (pstack, and the GrokBot team's 11,000 PRs a month):
+Lauren Tan (pstack, and the Grok Bot team's 11,000 PRs a month, by her own report):
 
 | Practice | How Orca Pods applies it |
 |---|---|
@@ -231,8 +231,12 @@ Lauren Tan (pstack, and the GrokBot team's 11,000 PRs a month):
 | Review by sampling | the report tells you which hunks and artifacts to check first |
 
 **All 24 of Lauren Tan's pstack principles** (from foundational thinking and model the domain to explain the
-number) are in [`principles.md`](skills/orca-pods-worker/principles.md), with her rules for comments and prose.
-Every maker builds by them and every checker judges by them; a clear breach is REVISE. If pstack is installed,
-workers can open its full principle skills too.
+number) are in [`principles.md`](../skills/orca-pods-worker/principles.md), with her rules for comments and prose,
+the practices from her talk "All Code Is Slop (Except Mine)" (2026) and pstack's playbooks (restate the goal,
+blast radius, architect from the call site, model state machines and races first, evidence of action and state,
+corrections become checks, a decision trail), and Andrej Karpathy's four (think before coding, simplicity first,
+surgical changes, goal-driven execution). Every pods maker builds by all of them and every checker judges by all of
+them, whatever other skills are installed; a clear breach is REVISE. If pstack is installed, workers can open its
+full principle skills too.
 
 **Left out on purpose:** unverified merges, automatic remote pushes/deploys, and starting runs from chat messages. Pods merges `pods/<slug>` into your default/production branch (`main`, `master`, etc.) only after deterministic checks, principles, and independent verdicts pass (cleaning up the `pods/<slug>` branch), and leaves remote pushes to you.

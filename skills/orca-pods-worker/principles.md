@@ -1,6 +1,6 @@
 # Engineering principles
 
-Lauren Tan's principles from pstack, in short. Makers apply them while they work; checkers judge the diff
+Lauren Tan's principles from pstack (all 24), her working practices, and Andrej Karpathy's four, in short. Makers apply them while they work; checkers judge the diff
 against them, and a clear breach of one is REVISE. When pstack is installed, `principle-<name>` is the full rule:
 open it when a principle decides your work.
 
@@ -58,6 +58,33 @@ open it when a principle decides your work.
 - **never-block-on-the-human:** proceed with reversible work and show the result; only irreversible actions wait.
 - **encode-lessons-in-structure:** a lesson becomes a lint rule, type, test or script; prose only when judgment
   can't be encoded.
+
+## How she works with agents (her talk "All Code Is Slop (Except Mine)", 2026, and pstack's playbooks)
+- **in-your-own-words:** before any code, restate the goal and the problem in your own words in the report or
+  plan. A misreading caught here costs nothing.
+- **blast-radius:** before a change, list what else it can break (callers, shared state, other screens), and check
+  that list by running code, not by guessing. Files outside it stay untouched.
+- **architect from the call site:** settle how callers use it and the type shapes before the body. A workaround,
+  cast or escape hatch you need is evidence the design is wrong: change the design.
+- **model the hard parts:** for a state machine, retries, races or concurrency, write the states and allowed
+  transitions first (a statechart, or a TLA+/Lean model when pstack's formal skills are installed), and test
+  against it.
+- **evidence shows the action and the state:** proof runs the real product and shows what was done and what
+  changed (save, then reload and read it back), not only a final screenshot or a green build.
+- **a correction becomes a check:** when an agent got something wrong, add the lint, type or test that catches it,
+  with an error message that says how to fix it. Prose only for what needs judgment, and prune stale prose.
+- **trust before scale:** more agents amplify whatever loop exists. Parallelize only work whose checks you trust.
+- **leave a decision trail:** each decision in RUN.md or the report: what, why, the evidence, the result.
+
+## Andrej Karpathy's four (andrej-karpathy-skills, from his notes on where LLM coding goes wrong)
+- **think before coding:** state your assumptions; when a request reads two ways, name both and pick with a reason,
+  or ask. Say so when a simpler approach exists.
+- **simplicity first:** the least code that solves it: no speculative features, one-use abstractions, unrequested
+  options or handling for cases that can't happen. If 200 lines could be 50, rewrite them.
+- **surgical changes:** touch only what the task needs; match the existing style; leave nearby code, comments and
+  formatting alone. Mention unrelated dead code instead of deleting it; remove only what your change orphaned.
+- **goal-driven execution:** turn the task into a check that can pass ("a test that reproduces the bug, then make it
+  pass"), and loop until it does.
 
 ## Comments and prose (no-comments, unslop)
 - **Code says it, not comments.** Agents read the comment instead of the code, and a stale comment misleads every

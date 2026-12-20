@@ -230,3 +230,21 @@ test('picks the best installed skills for a project and diff (pstack, ui-ux-pro-
   const backendDiff = m.run('find', '--range', `${afterUi}..HEAD`).out;
   assert.deepEqual(backendDiff.skills.map((s) => s.name), ['pstack-principles']);
 });
+
+test('routing: only super complex work starts pods, and every pods worker applies all the principles', () => {
+  const root = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
+  const read = (p) => fs.readFileSync(path.join(root, p), 'utf8');
+  for (const p of ['setup/global/instructions-block.md', 'skills/orca-pods/SKILL.md', 'docs/usage.md', 'README.md']) {
+    const s = read(p);
+    assert.match(s, /super\s+complex/i, p);
+    assert.doesNotMatch(s, /bug one agent already failed to fix/, p);
+  }
+  const principles = read('skills/orca-pods-worker/principles.md');
+  for (const rule of ['laziness-protocol', 'foundational-thinking', 'redesign-from-first-principles', 'attack-the-premise', 'subtract-before-you-add',
+    'minimize-reader-load', 'outcome-oriented-execution', 'experience-first', 'exhaust-the-design-space', 'build-the-lever', 'model-the-domain',
+    'boundary-discipline', 'type-system-discipline', 'make-operations-idempotent', 'migrate-callers-then-delete-legacy-apis',
+    'separate-before-serializing-shared-state', 'prove-it-works', 'fix-root-causes', 'sequence-verifiable-units', 'test-behavior-not-implementation',
+    'explain-the-number', 'guard-the-context-window', 'never-block-on-the-human', 'encode-lessons-in-structure',
+    'in-your-own-words', 'blast-radius', 'think before coding', 'simplicity first', 'surgical changes', 'goal-driven execution']) assert.ok(principles.includes(rule), rule);
+  assert.match(read('skills/orca-pods-worker/SKILL.md'), /Always apply every rule in\s+`principles.md`/);
+});

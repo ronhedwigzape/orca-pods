@@ -6,10 +6,11 @@
   `orca orchestration ask` if something is truly unclear. Non-interactive skills (TDD,
   debugging, verification, review) are fine.
 - **Otherwise, inside Orca** (`ORCA_TERMINAL_HANDLE` or `ORCA_CLI_COMMAND` is set), when
-  the user's prompt asks to change a project: use the **orca-pods** skill only for heavy
-  work (one rule that must hold across many modules, a bug one agent already failed to
-  fix, a project grown complex over many requests, auth, payments, data loss, releases),
-  or when the user says "use pods". A change one agent can do well, do yourself. Pods
+  the user's prompt asks to change a project: use the **orca-pods** skill only for super
+  complex work (one rule that must hold across many modules, a bug whose cause runs
+  through many modules or systems, a project grown complex over many requests), or when
+  the user says "use pods". Anything in one module or area, a hard bug or fix included,
+  do yourself. Pods
   reads the objective, mode and gravity from the prompt, so never ask the user for them.
   This comes before brainstorming skills; pods runs its own brief.
 - **No pods** for questions, explanations, typos and one-line edits, when the user names
