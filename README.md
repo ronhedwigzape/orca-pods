@@ -32,7 +32,7 @@ one area. On the one such task we also gave pods, it was faster and used fewer t
 a rule that must hold in many places at once, or a bug whose cause runs through many modules or systems. A hard
 bug in one module stays with one agent, even one touching login, payments,
 data loss or releases. Pods decides this from your prompt: it does everything else solo and says so, and you can always
-say "use pods" or "no pods". In a [routing test](docs/benchmarks.md#routing-test-1323-december-19-2026) without those words,
+say "use pods" or "no pods". In [routing tests](docs/benchmarks.md#routing-test-1330-december-20-2026) on 1.32.3 and 1.33.0 without those words,
 the refused location and GPS prompts stayed with one agent, and private projects brought pods in.
 
 ## How a request flows

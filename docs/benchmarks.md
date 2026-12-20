@@ -86,6 +86,17 @@ Versions not listed here were not benchmarked: their changes are in the [changel
   exited without a report and the lead was idle. I turned keep-going off and filed the run instead of letting
   it start a new lead unwatched. Graded as it stood.
 
+#### Routing test, 1.33.0 (December 20, 2026)
+
+The same test after pods started running only for super complex work: the three prompts without "Use orca-pods",
+each to a fresh Claude Opus 5.5 session in an Orca terminal, stopped after 4 turns.
+
+| Task | Expected | What the agent did |
+|---|---|---|
+| A refused location | one agent | read the code and started the fix alone |
+| GPS that goes silent (hard bug, one module) | one agent | checked it was in Orca, then worked alone |
+| Private projects (one rule across 23 modules) | pods | started pods: "a visibility rule that has to hold in every module that reads, lists, counts, sends or exports data" |
+
 #### Routing test, 1.32.3 (December 19, 2026)
 
 Does a prompt bring pods in by itself? Every benchmark prompt starts with "Use orca-pods", so this test leaves
