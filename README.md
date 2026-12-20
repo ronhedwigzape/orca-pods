@@ -6,7 +6,7 @@
 
 [![skills.sh](https://skills.sh/b/ronhedwigzape/orca-pods)](https://skills.sh/ronhedwigzape/orca-pods)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
-[![Version](https://img.shields.io/badge/version-1.33.0-green.svg)](https://github.com/ronhedwigzape/orca-pods/releases)
+[![Version](https://img.shields.io/badge/version-1.33.1-green.svg)](https://github.com/ronhedwigzape/orca-pods/releases)
 ![Node](https://img.shields.io/badge/node-%E2%89%A522.20-339933.svg)
 ![Platforms](https://img.shields.io/badge/platform-macOS%20%7C%20Windows%20%7C%20Linux-lightgrey.svg)
 
@@ -22,11 +22,11 @@ suite as the bar, and a run that keeps going when an agent runs out. Work one ag
 [benchmarks](docs/benchmarks.md), one Claude Opus 5.5 agent passed every hidden check on every task that stays in
 one area. On the one such task we also gave pods, it was faster and used fewer tokens than every pods run:
 
-| Task | One Opus 5.5 agent | Orca Pods (1.21.0 to 1.32.3) |
+| Task | One Opus 5.5 agent | Orca Pods (1.21.0 to 1.33.0) |
 |---|---|---|
 | Five smaller tasks: a rounding bug, CSV import, session tokens, a hidden error, a refused location | **all passed**, 0.8 to 2 min, 0.2 to 1.3 million tokens | not needed, so not run |
-| A hard bug in one module: GPS that goes silent (timers, retries, races) | **3 of 3 passed**, 5.2 min, 2.4 million tokens | 8 of 11 runs passed every hidden check; those took 8.9 to 21.7 min, 2.5 to 8.1 million tokens. Of the other 3, Codex ran out of quota in one, and in 2 (before 1.32.1) Claude Code's permission check stopped the lead before it built anything |
-| One rule across 23 modules: private projects that must stay hidden in lists, search, exports, feeds, webhooks… | 0 of 2 passed, 6.2 min, 2.5 million tokens | **6 of 9 runs passed every hidden check, including all 3 on 1.31.0**, the version where the lead and checker must test every way data leaves the app (3 runs are too few to prove that change caused it). All 9 took 4.7 to 17.7 min, 1.7 to 8.5 million tokens |
+| A hard bug in one module: GPS that goes silent (timers, retries, races) | **3 of 3 passed**, 5.2 min, 2.4 million tokens | 9 of 12 runs passed every hidden check; those took 8.9 to 21.7 min, 2.5 to 11.5 million tokens. Of the other 3, Codex ran out of quota in one, and in 2 (before 1.32.1) Claude Code's permission check stopped the lead before it built anything |
+| One rule across 23 modules: private projects that must stay hidden in lists, search, exports, feeds, webhooks… | 0 of 2 passed, 6.2 min, 2.5 million tokens | **6 of 10 runs passed every hidden check, including all 3 on 1.31.0**, the version where the lead and checker must test every way data leaves the app (3 runs are too few to prove that change caused it); the 1.33.0 run missed 1 of 16. All 10 took 4.7 to 20.2 min, 1.7 to 10.3 million tokens |
 
 **Bring the team in only when the work is super complex:** a project that has grown complex over many requests,
 a rule that must hold in many places at once, or a bug whose cause runs through many modules or systems. A hard

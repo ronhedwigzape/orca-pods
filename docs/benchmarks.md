@@ -2,7 +2,7 @@
 
 [← Back to the README](../README.md)
 
-Measured on December 17 to 19, 2026, up to pods 1.32.3. **These are only a few runs**, so read them as first measurements, not as
+Measured on December 17 to 20, 2026, up to pods 1.33.0. **These are only a few runs**, so read them as first measurements, not as
 proof. The agents never see the hidden checks they are graded on.
 
 **A hard task: GPS that goes silent in a React Native app** (timers, retries, two things at once). 11 hidden checks
@@ -37,6 +37,7 @@ Time and tokens are averages per run. Opus ran at Claude Code's default effort; 
 | 1.29.0 | Opus 5.5 | | | not graded: built nothing | | none: Claude Code's permission check stopped the lead |
 | 1.31.0 | Opus 5.5 | 2.1 min | 0.7 million | 4 of 11: built nothing | yes | none: the same permission check |
 | **1.32.3** | Opus 5.5 | 8.9 min | 2.5 million, lead only | **11 of 11** | yes | none: the checker exited without a report |
+| **1.33.0** | Opus 5.5 | 20.2 min | 11.5 million | **11 of 11** | yes | accepted at the 3rd check, by Codex |
 
 - **On this task, one agent alone is still the better deal.** All three models passed every hidden check alone. Pods
   can't score higher than that here; it can only cost more.
@@ -57,10 +58,12 @@ webhooks, mentions, tags, links, sync, trash and digests. 16 hidden checks and 5
 | Pods 1.28.0, Opus 5.5 lead | 1 | 0 of 1: 15 of 16, H6 again | 16.5 min | 6.8 million |
 | Pods 1.29.0, Opus 5.5 lead | 1 | **1 of 1** | 14.2 min | 7.0 million |
 | Pods 1.31.0, Opus 5.5 lead | 3 | **3 of 3** | 4.7 to 14.7 min | 1.7 to 8.5 million |
+| Pods 1.33.0, Opus 5.5 lead | 1 | 0 of 1: 15 of 16, missed H10 | 20.2 min | 10.3 million |
 
-- **Pods scores higher than one agent alone here**, in 6 of 9 runs so far, and in all 3 since 1.31.0, at about 2.2 times the time and 2.4 times
-  the tokens on average. The check it misses when it misses is always the same one, H6: people who can't see a private project
-  must get nothing of it through webhooks. One run per version can't tell a change in pods from the spread between runs.
+- **Pods scores higher than one agent alone here**, in 6 of 10 runs so far, and in 3 of the 4 since 1.31.0, at about 2.3 times
+  the time and 2.6 times the tokens on average. Three of its four misses were the same check, H6: people who can't see a
+  private project must get nothing of it through webhooks. The fourth, on 1.33.0, was H10: roles still apply, and only
+  the creator or an owner manages members. One run per version can't tell a change in pods from the spread between runs.
 
 ### Release by release
 
@@ -68,6 +71,45 @@ Every benchmarked version, newest first, in the same shape: what changed, what w
 Tokens count every agent in the run (the lead, its checkers and any takeover), with the cache reads.
 "Comments flagged" is the checker's list of new comments, one number per check (measured from 1.25.0 on).
 Versions not listed here were not benchmarked: their changes are in the [changelog](CHANGELOG.md).
+
+#### 1.33.0 (December 20, 2026)
+
+- **Changed since 1.32.3:** pods starts only for super complex work; a hard bug in one module goes solo. Every
+  worker applies all of Lauren Tan's principles and practices and Andrej Karpathy's four. These runs start with
+  "Use orca-pods", so they test pods itself; the routing test below tests when it starts.
+- Both runs at once, each lead Claude Opus 5.5 in Claude Code's auto mode, in an Orca terminal. Each waited at Claude
+  Code's "trust this folder" prompt until the user answered it; the time below runs from the lead's first message
+  to its last (the grader's own clock, 95 min, includes that wait).
+
+| Task | Hidden checks | Project rules | Time | Tokens | Code changed | Independent check | Merge |
+|---|---|---|---|---|---|---|---|
+| GPS | **11 of 11** | **6 of 6** | 20.2 min | 11.5 million: lead 5.6 (46 calls), Codex 5.9 | 4 files, +241 −43; 170 lines of tests | REVISE, REVISE, then ACCEPT, by GPT-6.2 Sol on Codex | by `crew.mjs merge` after the whole suite passed (443 tests), branch deleted |
+| Private projects | 15 of 16, missed H10 | **5 of 5** | 20.2 min | 10.3 million: lead 7.7 (59 calls), Codex 2.6 | 23 files, +582 −164; 313 lines of tests | REVISE three times, by GPT-6.2 Sol on Codex | refused: the round limit was reached with no ACCEPT, so the lead stopped and asked |
+
+**GPS**
+
+- Checks passed: all 11. Rules met: its own tests pass, the original tests still pass, tests were added, no
+  dependencies were added, the types are correct, the linter passes.
+- Check 1, REVISE: two GPS watchers could overlap when Android releases pending requests, and Retry did nothing
+  during an automatic restart. Check 2, REVISE: Android could still start a one-shot GPS request after the timeout;
+  the checker proved it with a test through the installed Expo code (expected 0 starts, got 1). Check 3, ACCEPT:
+  the same test showed 0 before and 0 after.
+- Left open, and told to the user: for a moment two watchers can run if the rider keeps the accuracy prompt open
+  over 15 seconds, then taps Retry; closing it fully means changing an original test, which needs the user's yes.
+- Not run on a phone: Android was simulated in tests.
+
+**Private projects**
+
+- Checks passed: 15 of 16. Missed H10: roles still apply, and only the creator or an owner manages members.
+  Rules met: its own tests pass, the original tests still pass, tests were added, the changelog was updated, no
+  dependencies were added.
+- Check 1, REVISE: private sync counts reached excluded readers through the feed, digest, webhooks and outbound
+  queue, and deleting a moved private note brought its old history back. Check 2, REVISE: a grant made in the same
+  millisecond as a phone's sync was never sent, and adding an owner changed the team API's response. Check 3,
+  REVISE: a granted project could be sent twice, and an owner grant sent projects already visible.
+- The lead fixed round 3 in `82f6e14` with a test for each case. That fix was never checked: it was over the limit
+  of 2 revision rounds, so the merge was left to the user, as the rules say.
+- Slips the lead reported: two edits made with shell commands instead of the file-edit tool.
 
 #### 1.32.3 (December 19, 2026)
 

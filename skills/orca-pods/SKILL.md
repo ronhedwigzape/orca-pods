@@ -2,7 +2,7 @@
 name: orca-pods
 description: Build software in Orca with a checked team of agents, for super complex work only. Use inside Orca when the user's prompt asks for a change whose correctness spans many modules or systems at once - one rule or feature that must hold across many modules, a bug whose cause runs through many modules or systems, a project grown complex over many requests - or asks to clean up the codebase, set up checks, or learn from past runs. A hard problem, a hard bug or a fix in one module or area goes without pods, however tricky. The user does not need to say "pods", a mode or an objective; read them from the prompt. Also use for "orca-pods", "pods", "/orca-pods". Not for questions, explanations, tiny edits, a plain hand-off or "split this across agents" (Orca's orchestration skill), prompts naming another skill, "no pods", or a task spec headed [ORCA-PODS] (that is orca-pods-worker).
 ---
-<!-- orca-pods-version: 1.33.0 -->
+<!-- orca-pods-version: 1.33.1 -->
 
 # Orca Pods — Coordinator
 
@@ -47,8 +47,8 @@ match paraphrases, slang, typos and other languages the same way.
 **Solo first.** Pods costs 2 to 3 times the time and tokens of one agent, and pays back only on super complex
 work. In the benchmarks (github.com/ronhedwigzape/orca-pods, docs/benchmarks.md) Opus 5.5 alone passed every hidden
 check on a hard one-module GPS bug (3 of 3 runs, 5.2 min, 2.4 million tokens; passing pods runs: 8.9 to 21.7 min,
-2.5 to 8.1 million) and on all five smaller tasks. On a rule that had to hold across 23 modules, alone it failed
-both runs, and pods passed 6 of 9.
+2.5 to 11.5 million) and on all five smaller tasks. On a rule that had to hold across 23 modules, alone it failed
+both runs, and pods passed 6 of 10.
 Solo means: do the work as you would without pods, follow the project's instructions, run its whole test suite,
 and say in one line: `Solo: one agent is enough for this. Say "use pods" for a checked team.`
 

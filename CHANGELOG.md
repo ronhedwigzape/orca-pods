@@ -4,6 +4,13 @@ All notable changes to this project are documented here. The format is based on
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project follows
 [Semantic Versioning](https://semver.org/).
 
+## [1.33.1] - 2026-12-20
+
+### Fixed
+- The benchmark numbers in the orca-pods skill, the README and the docs now include the 1.33.0 runs: GPS passed
+  11 of 11 and was merged after Codex accepted it; private projects passed 15 of 16 and was rightly left unmerged
+  at the round limit. Pods has now passed 9 of 12 GPS runs and 6 of 10 private-projects runs.
+
 ## [1.33.0] - 2026-12-20
 
 ### Changed
@@ -580,6 +587,7 @@ Lessons from the reports of a real five-item run.
 - First release: coordinator and worker skills, maker–checker pipeline, per-task effort,
   vendor fallback, cross-platform installer with backup and uninstall, and the doctor.
 
+[1.33.1]: https://github.com/ronhedwigzape/orca-pods/releases/tag/v1.33.1
 [1.33.0]: https://github.com/ronhedwigzape/orca-pods/releases/tag/v1.33.0
 [1.32.3]: https://github.com/ronhedwigzape/orca-pods/releases/tag/v1.32.3
 [1.32.2]: https://github.com/ronhedwigzape/orca-pods/releases/tag/v1.32.2

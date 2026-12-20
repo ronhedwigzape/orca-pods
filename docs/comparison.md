@@ -41,5 +41,5 @@ that project's own README describes; – means its README doesn't describe it, n
   but a real suite makes the setup far stronger.
 - Pods pays back only on super complex work. In the [benchmarks](benchmarks.md), one good agent alone passed every task
   that stays in one area, and on the one pods also ran (GPS) it was faster and cheaper than every pods run; pods scored higher only on a rule that had to hold across 23 modules
-  (6 of 9 runs passed, against 0 of 2 alone). That is why it now runs only for super complex work.
+  (6 of 10 runs passed, against 0 of 2 alone). That is why it now runs only for super complex work.
 - Role preferences are sensible defaults, not benchmark results. Tune them with your own reports.
